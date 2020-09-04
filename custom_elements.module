@@ -5,6 +5,8 @@
  * Custom elements hooks.
  */
 
+use Drupal\custom_elements\CustomElement;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Template\Attribute;
@@ -47,7 +49,7 @@ function template_preprocess_custom_element(&$variables) {
   $slots = [];
   $slot_entries = $custom_element->getSortedSlots();
   foreach ($slot_entries as &$slot_entry) {
-    if ($slot_entry['content'] instanceof \Drupal\custom_elements\CustomElement) {
+    if ($slot_entry['content'] instanceof CustomElement) {
       $element = $slot_entry['content'];
       $element->setAttribute('slot', $slot_entry['key']);
       $slots[] = $element->toRenderArray();
@@ -61,7 +63,7 @@ function template_preprocess_custom_element(&$variables) {
     }
     else {
       $slots[] = [
-        '#prefix' => '<div slot=' . $slot_entry['key'] .'>',
+        '#prefix' => '<div slot=' . $slot_entry['key'] . '>',
         '#type' => 'markup',
         '#markup' => $slot_entry['content'],
         '#suffix' => '</div>',
@@ -130,7 +132,7 @@ function custom_elements_entity_view_display_alter(EntityViewDisplayInterface $d
 /**
  * Implements hook_entity_view_alter().
  */
-function custom_elements_entity_view_alter(array &$build, Drupal\Core\Entity\EntityInterface $entity, \Drupal\Core\Entity\Display\EntityViewDisplayInterface $display) {
+function custom_elements_entity_view_alter(array &$build, EntityInterface $entity, EntityViewDisplayInterface $display) {
   // Alter the build array to apply custom elements rendering.
   if (!empty($build['#custom_elements_enabled'])) {
     $build['#theme'] = 'custom_element';

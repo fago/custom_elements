@@ -5,6 +5,9 @@
  * Hooks specific to the module.
  */
 
+use Drupal\custom_elements\CustomElement;
+use Drupal\Core\Entity\EntityInterface;
+
 /**
  * Allows preparing custom element defaults before it is processed.
  *
@@ -15,7 +18,7 @@
  * @param string $view_mode
  *   The view mode.
  */
-function hook_custom_element_entity_defaults_alter(\Drupal\custom_elements\CustomElement $element, \Drupal\Core\Entity\EntityInterface $entity, $view_mode) {
+function hook_custom_element_entity_defaults_alter(CustomElement $element, EntityInterface $entity, $view_mode) {
   $element->setTagPrefix('myVendor');
 }
 
@@ -29,6 +32,6 @@ function hook_custom_element_entity_defaults_alter(\Drupal\custom_elements\Custo
  * @param string $view_mode
  *   The view mode.
  */
-function hook_custom_element_entity_alter(\Drupal\custom_elements\CustomElement $element, \Drupal\Core\Entity\EntityInterface $entity, $view_mode) {
+function hook_custom_element_entity_alter(CustomElement $element, EntityInterface $entity, $view_mode) {
   $element->setTagPrefix('myVendor');
 }
