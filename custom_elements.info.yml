@@ -3,3 +3,4 @@ description: Render fields as custom elements.
 package: Other
 type: module
 core: 8.x
+core_version_requirement: ^8 || ^9
