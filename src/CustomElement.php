@@ -126,6 +126,33 @@ class CustomElement implements CacheableDependencyInterface {
   }
 
   /**
+   * Creates a custom element from the given render array.
+   *
+   * If no custom-element is pre-existing in the render array, the render
+   * array will be rendered and wrapped in a <drupal-markup> element.
+   *
+   * @param array $build
+   *   The render array.
+   *
+   * @return \Drupal\custom_elements\CustomElement|mixed
+   */
+  public static function createFromRenderArray(array $render) {
+    if (isset($render['#custom_element'])) {
+      $element = $render['#custom_element'];
+      if (isset($render['#cache'])) {
+        $element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($render));
+      }
+    }
+    // If no custom-element is pre-existing, wrap the result in a drupal-markup
+    // tag.
+    else {
+      $element = static::create('drupal-markup');
+      $element->setSlotFromRenderArray('default', $render);
+    }
+    return $element;
+  }
+
+  /**
    * Sets the slots of the element.
    *
    * @param array[] $slots
