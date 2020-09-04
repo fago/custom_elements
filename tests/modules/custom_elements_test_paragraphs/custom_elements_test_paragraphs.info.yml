@@ -5,17 +5,17 @@ core: 8.x
 package: Testing
 hidden: true
 dependencies:
-  - drupal:crop
+  - crop:crop
   - drupal:datetime
-  - drupal:paragraphs
+  - paragraphs:paragraphs
   - drupal:image
   - drupal:link
   - drupal:media
-  - drupal:media_entity_instagram
-  - drupal:media_entity_pinterest
-  - drupal:media_entity_slideshow
-  - drupal:media_entity_twitter
-  - drupal:video_embed_media
+  - media_entity_instagram:media_entity_instagram
+  - media_entity_pinterest:media_entity_pinterest
+  - media_entity_slideshow:media_entity_slideshow
+  - media_entity_twitter:media_entity_twitter
+  - video_embed_media:video_embed_media
   - drupal:taxonomy
   - drupal:text
-  - drupal:custom_elements
+  - custom_elements:custom_elements
