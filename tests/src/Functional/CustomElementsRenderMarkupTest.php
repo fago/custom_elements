@@ -148,7 +148,7 @@ EOF;
     $expected_markup = <<<EOF
 <pg-quote type="quote" view-mode="full" class="custom-element">
   <div slot="quote">
-    <p><strong>some</strong> example text</p>
+    <p><strong>Some</strong> example text</p>
   </div>
 </pg-quote>
 EOF;
