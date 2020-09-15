@@ -55,7 +55,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     parent::setUp();
     $this->node = Node::create([
       'type' => 'article',
-      'title' => 'test'
+      'title' => 'test',
     ]);
     \Drupal::service('file_system')->copy($this->root . '/core/misc/druplicon.png', 'public://example.jpg');
     $this->image = File::create([
@@ -68,7 +68,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    * Helper to render a custom element into markup.
    *
    * @param \Drupal\custom_elements\CustomElement $element
-   *   The element
+   *   The element.
    *
    * @return string
    *   The rendered markup.
@@ -117,9 +117,9 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
 <pg-text type="text" view-mode="full" class="custom-element">
-  <h3 slot="title">the title</h3>
+  <h3 slot="title">The title</h3>
   <div slot="content">
-    <p><strong>some</strong> example text</p>
+    <p><strong>Some</strong> example text</p>
 
   </div>
 </pg-text>
@@ -191,7 +191,7 @@ EOF;
         Media::create([
           'bundle' => 'twitter',
           'field_url' => 'https://twitter.com/the_real_fago/status/1189191210709049344',
-        ])
+        ]),
       ],
     ]);
     $this->node->field_paragraphs = [
@@ -217,7 +217,7 @@ EOF;
         Media::create([
           'bundle' => 'video',
           'field_media_video_embed_field' => 'https://www.youtube.com/watch?v=IPR36uraNwc',
-        ])
+        ]),
       ],
     ]);
     $this->node->field_paragraphs = [
@@ -248,7 +248,7 @@ EOF;
           'field_image' => [
             'target_id' => $this->image->id(),
           ],
-        ])
+        ]),
       ],
     ]);
     $this->node->field_paragraphs = [
@@ -288,7 +288,7 @@ EOF;
             0 => ['entity' => $media_image],
             1 => ['entity' => $media_image],
           ],
-        ])
+        ]),
       ],
     ]);
     $this->node->field_paragraphs = [
