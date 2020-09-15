@@ -229,8 +229,8 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
 <pg-video class="custom-element" type="video" view-mode="full">
-  <iframe slot="video" src="https://www.youtube.com/embed/ipr36uranwc"/>
-  <img slot="thumbnail" src="http://img.youtube.com/vi/ipr36uranwc/maxresdefault.jpg"/>
+  <iframe slot="video" src="https://www.youtube.com/embed/IPR36uraNwc"/>
+  <img slot="thumbnail" src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"/>
 </pg-video>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
