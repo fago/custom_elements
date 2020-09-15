@@ -175,7 +175,7 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
 <pg-link class="custom-element" type="link" view-mode="full">
-  <a href="http://example.com" slot="link">example site</a>
+  <a href="http://example.com" slot="link">Example site</a>
 </pg-link>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
