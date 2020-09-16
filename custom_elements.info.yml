@@ -2,5 +2,4 @@ name: Custom Elements
 description: Render fields as custom elements.
 package: Other
 type: module
-core: 8.x
-core_version_requirement: ^8 || ^9
+core_version_requirement: ^8.8 || ^9
