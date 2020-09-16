@@ -23,6 +23,11 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
+  protected $defaultTheme = 'stable';
+
+  /**
+   * {@inheritdoc}
+   */
   public static $modules = [
     'custom_elements_test_paragraphs',
     'custom_elements_everywhere',

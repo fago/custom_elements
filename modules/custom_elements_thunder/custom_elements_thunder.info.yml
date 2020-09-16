@@ -2,8 +2,7 @@ name: Custom Elements Thunder Integration
 description: Provides custom elements markup for thunder paragraphs.
 package: Thunder
 type: module
-core: 8.x
-core_version_requirement: ^8 || ^9
+core_version_requirement: ^8.8 || ^9
 dependencies:
   - custom_elements:custom_elements
   - video_embed_field:video_embed_field
