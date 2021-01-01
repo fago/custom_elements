@@ -32,7 +32,7 @@ class DefaultFieldItemListProcessor implements CustomElementProcessorInterface {
     if ($field_item_list->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1) {
       foreach ($field_item_list as $field_item) {
         $nested_element = new CustomElement();
-        $nested_element->setTagPrefix('field-');
+        $nested_element->setTagPrefix('field');
         $nested_element->setTag($field_item_list->getFieldDefinition()
           ->getType());
         $this->getCustomElementGenerator()

@@ -27,7 +27,7 @@ class FileReferenceFieldItemListProcessor implements CustomElementProcessorInter
     $field_item_list = $data;
 
     $nested_element = CustomElement::createFromRenderArray($field_item_list->view($viewMode))
-      ->setTagPrefix('field-')
+      ->setTagPrefix('field')
       ->setTag($field_item_list->getFieldDefinition()->getType());
 
     $element->setSlotFromCustomElement($field_item_list->getName(), $nested_element);
