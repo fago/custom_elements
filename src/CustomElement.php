@@ -284,11 +284,13 @@ class CustomElement implements CacheableDependencyInterface {
    * @param int|null $index
    *   (optional) The index of the slot entry to set. By default, if no value is
    *   given it's assumed that the slot is single-valued and the index 0 gets
-   *   set.
+   *   set. For adding a slot, use ::addSlot().
    * @param int $weight
    *   (optional) A weight for ordering output slots. Defaults to 0.
    *
    * @return $this
+   *
+   * @see ::addSlot()
    */
   public function setSlot($key, $value, $tag = 'div', $attributes = [], $index = NULL, $weight = 0) {
     if (in_array($tag, static::$noEndTags) && !empty($value)) {
@@ -359,6 +361,8 @@ class CustomElement implements CacheableDependencyInterface {
    *   (optional) A weight for ordering output slots. Defaults to 0.
    *
    * @return $this
+   *
+   * @see ::setSlot()
    */
   public function addSlot($key, $value, $tag = 'div', $attributes = [], $weight = 0) {
     return $this->setSlot($key, $value, $tag, $attributes, $this->getIndexForNewSlotEntry($key), $weight);
@@ -496,14 +500,7 @@ class CustomElement implements CacheableDependencyInterface {
    * @param $key
    *   Name of the slot to set value for.
    * @param \Drupal\custom_elements\CustomElement[] $nestedElements
-   *   The nested custom element.
-   * @param string $tag
-   *   (optional) The tag to use for the slot.
-   * @param array $attributes
-   *   (optional) Attributes to add to the slot tag.
-   * @param int $index
-   *   (optional) The index of the slot entry to set. By default, always the
-   *   first entry is set. Defaults to 0.
+   *   The (ordered) array of nested custom elements.
    * @param int $weight
    *   (optional) A weight for ordering output slots. Defaults to 0.
    *
@@ -511,46 +508,38 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @see ::addSlotFromNestedElements()
    */
-  public function setSlotFromNestedElements($key, array $nestedElements, $tag = 'div', $attributes = [], $index = 0, $weight = 0) {
-    $element = CustomElement::create($tag)
-      ->setAttributes($attributes);
-    foreach ($nestedElements as $delta => $nestedElement) {
-      $element->addSlotFromCustomElement('default', $nestedElement);
-    }
-
+  public function setSlotFromNestedElements($key, array $nestedElements, $weight = 0) {
     $key = $this->fixSlotKey($key);
-    // Normalize the wrapping element only when needed.
-    $this->setSlotNormalizationStyle($key, self::NORMALIZE_AS_SINGLE_VALUE);
-    if (!$attributes && ($tag == 'div' || $tag == 'span')) {
-      $this->setSlotNormalizationStyle($key, self::NORMALIZE_AS_SIMPLE_VALUE);
-    }
-
-    $this->slots[$key][$index] = [
-      'weight' => $weight,
-      'key' => $key,
-      'content' => $element,
-    ];
+    $this->slots[$key] = [];
+    $this->addSlotFromNestedElements($key, $nestedElements, $weight);
     return $this;
   }
 
   /**
-   * Adds the slot content from multiple nested custom elements.
+   * Adds multiple nested custom elements to the given slot.
    *
    * @param $key
    *   Name of the slot to set value for.
    * @param \Drupal\custom_elements\CustomElement[] $nestedElements
-   *   The nested custom element.
-   * @param string $tag
-   *   (optional) The tag to use for the slot.
-   * @param array $attributes
-   *   (optional) Attributes to add to the slot tag.
+   *   The (ordered) array of nested custom elements to append.
    * @param int $weight
    *   (optional) A weight for ordering output slots. Defaults to 0.
    *
    * @return $this
+   *
+   * @see ::setSlotFromNestedElements()
    */
-  public function addSlotFromNestedElements($key, array $nestedElements, $tag = 'div', $attributes = [], $index = 0, $weight = 0) {
-    return $this->setSlotFromNestedElements($key, $nestedElements, $tag, $attributes, $this->getIndexForNewSlotEntry($key), $weight);
+  public function addSlotFromNestedElements($key, array $nestedElements, $weight = 0) {
+    $key = $this->fixSlotKey($key);
+    $offset = $this->getIndexForNewSlotEntry($key);
+    foreach (array_values($nestedElements) as $delta => $nestedElement) {
+      $this->slots[$key][$offset + $delta] = [
+        'weight' => $weight,
+        'key' => $key,
+        'content' => $nestedElement,
+      ];
+    }
+    return $this;
   }
 
   /**
