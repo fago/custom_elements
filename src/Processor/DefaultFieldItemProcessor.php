@@ -5,6 +5,7 @@ namespace Drupal\custom_elements\Processor;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\Exception\UndefinedLinkTemplateException;
+use Drupal\Core\Entity\TypedData\EntityDataDefinitionInterface;
 use Drupal\Core\Field\FieldItemInterface;
 use Drupal\Core\TypedData\DataReferenceInterface;
 use Drupal\Core\TypedData\PrimitiveInterface;
@@ -30,20 +31,22 @@ class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
     $field_item = $data;
 
     // Add all primitive properties by default.
-    foreach ($field_item->getProperties() as $name => $property) {
+    foreach ($field_item->getProperties(TRUE) as $name => $property) {
       if ($property instanceof PrimitiveInterface) {
         $element->setAttribute($name, $property->getValue());
       }
       elseif ($property instanceof DataReferenceInterface) {
         try {
           // Add links to referenced entities as slot.
-          if ($property->getTarget() instanceof EntityInterface && $url = $property->getTarget()->toUrl()) {
+          if (($property->getTargetDefinition() instanceof EntityDataDefinitionInterface && $entity = $property->getTarget()->getValue()) && $url = $entity->toUrl()) {
             $nested_element = new CustomElement();
             $nested_element->setTag('a');
-            $nested_element->setAttribute('href', $url);
-            $nested_element->setAttribute('type', $property->getTarget()->getEntityTypeId());
-            $nested_element->setAttribute('ref', $property->getTargetIdentifier());
-            $nested_element->addCacheableDependency($property->getTarget());
+            $generated_url = $url->toString(TRUE);
+            $nested_element->addCacheableDependency($generated_url);
+            $nested_element->setAttribute('href', $generated_url->getGeneratedUrl());
+            $nested_element->setAttribute('type', $entity->getEntityTypeId());
+            $nested_element->setSlot('default', $entity->label());
+            $nested_element->addCacheableDependency($entity);
             $element->setSlotFromCustomElement($name, $nested_element);
           }
           // For other references just add the id.
