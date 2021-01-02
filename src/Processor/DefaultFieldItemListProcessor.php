@@ -71,9 +71,7 @@ class DefaultFieldItemListProcessor implements CustomElementProcessorInterface {
         $this->getCustomElementGenerator()->process($field_item, $nested_element, $viewMode);
         $nested_elements[] = $nested_element;
       }
-      $element->setSlotFromNestedElements($field_item_list->getName(), $nested_elements, 'div');
-      // Do not add the wrapping div during normalizing.
-      $element->setSlotNormalizationStyle($field_item_list->getName(), CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE);
+      $element->setSlotFromNestedElements($field_item_list->getName(), $nested_elements);
     }
   }
 
