@@ -690,6 +690,8 @@ class CustomElement implements CacheableDependencyInterface {
   /**
    * Sets the tag prefix.
    *
+   * Note that the tag prefix is separated by a dash from the tag.
+   *
    * @param string $tagPrefix
    *   The tag prefix.
    *
@@ -702,12 +704,12 @@ class CustomElement implements CacheableDependencyInterface {
   }
 
   /**
-   * Returns the tag including tag-prefix.
+   * Returns the tag including the prefix, separated by a dash.
    *
    * @return string
    */
   public function getPrefixedTag() {
-    return $this->tagPrefix . $this->tag;
+    return $this->tagPrefix ? $this->tagPrefix . '-' . $this->tag : $this->tag;
   }
 
   /**
