@@ -1,5 +1,5 @@
 name: Custom Elements
-description: Render fields as custom elements.
+description: Renders content as custom elements.
 package: Other
 type: module
 core_version_requirement: ^8.8 || ^9
