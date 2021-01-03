@@ -37,8 +37,10 @@ class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
       }
       elseif ($property instanceof DataReferenceInterface) {
         try {
-          // Add links to referenced entities as slot.
-          if (($property->getTargetDefinition() instanceof EntityDataDefinitionInterface && $entity = $property->getTarget()->getValue()) && $url = $entity->toUrl()) {
+          // Add links to referenced entities as slot if the entity is
+          // accessible and linkable.
+          if (($property->getTargetDefinition() instanceof EntityDataDefinitionInterface && $entity = $property->getTarget()->getValue())
+            && $entity->access('view') && $url = $entity->toUrl()) {
             $nested_element = new CustomElement();
             $nested_element->setTag('a');
             $generated_url = $url->toString(TRUE);
@@ -48,10 +50,6 @@ class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
             $nested_element->setSlot('default', $entity->label());
             $nested_element->addCacheableDependency($entity);
             $element->setSlotFromCustomElement($name, $nested_element);
-          }
-          // For other references just add the id.
-          else {
-            $element->setAttribute($name, $property->getTargetIdentifier());
           }
         }
         catch (UndefinedLinkTemplateException $exception) {
