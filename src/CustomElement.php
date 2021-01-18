@@ -511,6 +511,9 @@ class CustomElement implements CacheableDependencyInterface {
   public function setSlotFromNestedElements($key, array $nestedElements, $weight = 0) {
     $key = $this->fixSlotKey($key);
     $this->slots[$key] = [];
+    if (empty($nestedElements)) {
+      return $this;
+    }
     $this->addSlotFromNestedElements($key, $nestedElements, $weight);
     return $this;
   }
