@@ -102,7 +102,7 @@ class CustomElementGenerator {
     }
     else {
       $tag = $entity->getEntityTypeId();
-      $prefix = 'drupal-';
+      $prefix = 'drupal';
     }
     $custom_element->setTag($tag);
     $custom_element->setTagPrefix($prefix);
