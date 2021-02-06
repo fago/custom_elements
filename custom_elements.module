@@ -5,6 +5,7 @@
  * Custom elements hooks.
  */
 
+use Drupal\Core\Render\Markup;
 use Drupal\custom_elements\CustomElement;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
@@ -45,10 +46,35 @@ function template_preprocess_custom_element(&$variables) {
   $variables['tag_prefix'] = $custom_element->getTagPrefix() ? $custom_element->getTagPrefix() . '-' : '';
   $variables['tag'] = $custom_element->getTag();
 
-  // Prepare slots:
+  $markup_style = \Drupal::config('custom_elements.settings')->get('markup_style');
+  if ($markup_style == 'vue-3') {
+    $variables['slots'] = custom_elements_prepare_slots_as_vue_3($custom_element);
+  }
+  else {
+    $variables['slots'] = custom_elements_prepare_slots_as_web_component($custom_element);
+  }
+
+  // If rendered custom element is not a slot itself, set our class.
+  if (!$variables['attributes']->offsetExists('slot')) {
+    $variables['attributes']->addClass('custom-element');
+  }
+
+  BubbleableMetadata::createFromObject($custom_element)
+    ->applyTo($variables);
+}
+
+/**
+ * Prepares custom elements slots for rendering.
+ *
+ * @param \Drupal\custom_elements\CustomElement $custom_element
+ *
+ * @return array
+ *   A list of renderable slots to be passed to the template.
+ */
+function custom_elements_prepare_slots_as_web_component(CustomElement $custom_element) {
   $slots = [];
   $slot_entries = $custom_element->getSortedSlots();
-  foreach ($slot_entries as &$slot_entry) {
+  foreach ($slot_entries as $slot_entry) {
     if ($slot_entry['content'] instanceof CustomElement) {
       $element = $slot_entry['content'];
       $element->setAttribute('slot', $slot_entry['key']);
@@ -70,15 +96,43 @@ function template_preprocess_custom_element(&$variables) {
       ];
     }
   }
-  $variables['slots'] = $slots;
+  return $slots;
+}
 
-  // If rendered custom element is not a slot itself, set our class.
-  if (!$variables['attributes']->offsetExists('slot')) {
-    $variables['attributes']->addClass('custom-element');
+/**
+ * Prepares custom elements slots for rendering in vue style.
+ *
+ * @param \Drupal\custom_elements\CustomElement $custom_element
+ *
+ * @return array
+ *   A list of renderable slots to be passed to the template.
+ */
+function custom_elements_prepare_slots_as_vue_3(CustomElement $custom_element) {
+  $slots = [];
+  $slots_by_name = $custom_element->getSortedSlotsByName();
+  // If there is only the default slot, skip the wrapping template tag.
+  $skip_wrapper = count($slots_by_name) == 1 && isset($slots_by_name['default']);
+
+  foreach ($slots_by_name as $key => $slot_entries) {
+    $render = [];
+    if (!$skip_wrapper) {
+      $render['#prefix'] = Markup::create('<template #' . $key . '>');
+      $render['#suffix'] = Markup::create('</template>');
+    }
+    foreach ($slot_entries as $slot_entry) {
+      if ($slot_entry['content'] instanceof CustomElement) {
+        $element = $slot_entry['content'];
+        $render[] = $element->toRenderArray();
+      }
+      else {
+        $render[] = [
+          '#markup' => $slot_entry['content'],
+        ];
+      }
+    }
+    $slots[$key] = $render;
   }
-
-  BubbleableMetadata::createFromObject($custom_element)
-    ->applyTo($variables);
+  return $slots;
 }
 
 /**
