@@ -22,3 +22,13 @@ function custom_elements_update_8201() {
   // @see custom_elements_module_implements_alter().
   module_set_weight('custom_elements', 10);
 }
+
+/**
+ * Add new config settings.
+ */
+function custom_elements_update_8202() {
+  \Drupal::configFactory()
+    ->getEditable('custom_elements.settings')
+    ->setData(['markup_style' => 'web_components'])
+    ->save();
+}
