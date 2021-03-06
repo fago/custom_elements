@@ -138,9 +138,9 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-text type="text" view-mode="full" class="custom-element">
+<pg-text type="text" view-mode="full">
   <template #title>
-    <h3 class="custom-element">The title</h3>
+    <h3>The title</h3>
   </template>
   <template #content>
     <p><strong>Some</strong> example text</p>
@@ -169,7 +169,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-quote type="quote" view-mode="full" class="custom-element">
+<pg-quote type="quote" view-mode="full">
   <template #quote>
     <p><strong>Some</strong> example text</p>
   </template>
@@ -197,9 +197,9 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-link type="link" view-mode="full" class="custom-element">
+<pg-link type="link" view-mode="full">
   <template #link>
-    <a href="http://example.com" class="custom-element">Example site</a>
+    <a href="http://example.com">Example site</a>
   </template>
 </pg-link>
 EOF;
@@ -227,7 +227,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-twitter type="twitter" view-mode="full" src="https://twitter.com/the_real_fago/status/1189191210709049344" class="custom-element"></pg-twitter>
+<pg-twitter type="twitter" view-mode="full" src="https://twitter.com/the_real_fago/status/1189191210709049344"></pg-twitter>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
@@ -253,12 +253,12 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-video type="video" view-mode="full" class="custom-element">
+<pg-video type="video" view-mode="full">
   <template #video>
-    <iframe src="https://www.youtube.com/embed/IPR36uraNwc" class="custom-element"></iframe>
+    <iframe src="https://www.youtube.com/embed/IPR36uraNwc"></iframe>
   </template>
   <template #thumbnail>
-    <img src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg" class="custom-element"></img>
+    <img src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></img>
   </template>
 </pg-video>
 EOF;
@@ -288,9 +288,9 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-image type="image" view-mode="full" class="custom-element">
+<pg-image type="image" view-mode="full">
   <template #img>
-    <img src="{$this->image->uri->url}" class="custom-element"></img>
+    <img src="{$this->image->uri->url}"></img>
   </template>
 </pg-image>
 EOF;
@@ -350,10 +350,9 @@ EOF;
     ]));
     $expected_markup = <<<EOF
 <pg-gallery type="gallery" view-mode="full"
-            :sources="$expected_json"
-            class="custom-element">
+            :sources="$expected_json">
   <template #title>
-    <h3 class="custom-element"></h3>
+    <h3></h3>
   </template>
 </pg-gallery>
 EOF;
@@ -387,19 +386,19 @@ EOF;
     $markup = $this->renderCustomElement($listing_element);
 
     $expected_markup = <<<EOF
-<test-list class="custom-element">
+<test-list>
   <template #nested-elements>
-    <pg-text type="text" view-mode="full" class="custom-element">
+    <pg-text type="text" view-mode="full">
       <template #title>
-        <h3 class="custom-element"></h3>
+        <h3></h3>
       </template>
       <template #content><p>Some example text for first paragraph</p>
       </template>
     </pg-text>
 
-    <pg-text type="text" view-mode="full" class="custom-element">
+    <pg-text type="text" view-mode="full">
       <template #title>
-        <h3 class="custom-element"></h3>
+        <h3></h3>
       </template>
       <template #content><p>Some another example text</p>
       </template>
@@ -430,7 +429,7 @@ EOF;
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}" class="custom-element"></node>
+<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}"></node>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
