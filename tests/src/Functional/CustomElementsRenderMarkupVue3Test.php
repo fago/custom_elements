@@ -91,7 +91,7 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
   }
 
   /**
-   * Helper to trim strings.
+   * Helper to trim strings. Removes line-endings.
    *
    * @param string $string
    *   String to trim.
@@ -100,7 +100,9 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
    *   Trimmed sting.
    */
   private function trim($string) {
-    return preg_replace('/\s*/m', '', $string);
+    // Editors strip trailing spaces, so do so for the generated markup.
+    // Besides that drop new lines.
+    return preg_replace("/ *\n/m", "", $string);
   }
 
   /**
@@ -138,13 +140,8 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-text type="text" view-mode="full">
-  <template #title>
-    <h3>The title</h3>
-  </template>
-  <template #content>
-    <p><strong>Some</strong> example text</p>
-  </template>
+<pg-text type="text" view-mode="full" title="The title">
+<p><strong>Some</strong> example text</p>
 </pg-text>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
@@ -170,9 +167,7 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
 <pg-quote type="quote" view-mode="full">
-  <template #quote>
-    <p><strong>Some</strong> example text</p>
-  </template>
+<p><strong>Some</strong> example text</p>
 </pg-quote>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
@@ -197,11 +192,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-link type="link" view-mode="full">
-  <template #link>
-    <a href="http://example.com">Example site</a>
-  </template>
-</pg-link>
+<pg-link type="link" view-mode="full" title="Example site" href="http://example.com"></pg-link>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
@@ -253,14 +244,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-video type="video" view-mode="full">
-  <template #video>
-    <iframe src="https://www.youtube.com/embed/IPR36uraNwc"></iframe>
-  </template>
-  <template #thumbnail>
-    <img src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></img>
-  </template>
-</pg-video>
+<pg-video type="video" view-mode="full" src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
@@ -288,11 +272,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-image type="image" view-mode="full">
-  <template #img>
-    <img src="{$this->image->uri->url}"></img>
-  </template>
-</pg-image>
+<pg-image type="image" view-mode="full" src="{$this->image->uri->url}"></pg-image>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
@@ -349,12 +329,7 @@ EOF;
       ],
     ]));
     $expected_markup = <<<EOF
-<pg-gallery type="gallery" view-mode="full"
-            :sources="$expected_json">
-  <template #title>
-    <h3></h3>
-  </template>
-</pg-gallery>
+<pg-gallery type="gallery" view-mode="full" :sources="$expected_json"></pg-gallery>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
@@ -382,28 +357,19 @@ EOF;
     foreach ($paragraphs as $key => $paragraph) {
       $nested_elements[$key] = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     }
-    $listing_element->setSlotFromNestedElements('nested_elements', $nested_elements);
+    $listing_element->setSlotFromNestedElements('paragraphs', $nested_elements);
     $markup = $this->renderCustomElement($listing_element);
 
     $expected_markup = <<<EOF
 <test-list>
-  <template #nested-elements>
-    <pg-text type="text" view-mode="full">
-      <template #title>
-        <h3></h3>
-      </template>
-      <template #content><p>Some example text for first paragraph</p>
-      </template>
-    </pg-text>
-
-    <pg-text type="text" view-mode="full">
-      <template #title>
-        <h3></h3>
-      </template>
-      <template #content><p>Some another example text</p>
-      </template>
-    </pg-text>
-  </template>
+<template #paragraphs>
+<pg-text type="text" view-mode="full">
+<p>Some example text for first paragraph</p>
+</pg-text>
+<pg-text type="text" view-mode="full">
+<p>Some another example text</p>
+</pg-text>
+</template>
 </test-list>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));

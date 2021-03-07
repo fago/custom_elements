@@ -31,23 +31,27 @@ class ParagraphImageProcessor implements CustomElementProcessorInterface {
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
 
-    // Generally add a title as slot if field_title is there.
-    if (isset($paragraph->field_title)) {
-      $element->setSlot('title', $paragraph->field_title, 'h3');
-      $element->setSlotNormalizationStyle('title', CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE);
+    // Always add a title attribute if field_title is there.
+    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
+      $element->setAttribute('title', $paragraph->field_title->value);
     }
 
     /** @var \Drupal\media_entity\Entity\Media $media_entity */
     $media_entity = $paragraph->field_image->entity;
-    $element->setSlot('img', '', 'img', ['src' => $media_entity->field_image->entity->uri->url]);
+    if (!$media_entity) {
+      return;
+    }
+
+    $element->setAttribute('src', $media_entity->field_image->entity->uri->url);
+
     if (!$media_entity->field_copyright->isEmpty()) {
-      $element->setSlot('copyright', $media_entity->field_copyright->value, 'div');
+      $element->setAttribute('copyright', $media_entity->field_copyright->value);
     }
     if (!$media_entity->field_source->isEmpty()) {
-      $element->setSlot('source', $media_entity->field_source->value, 'div');
+      $element->setAttribute('source', $media_entity->field_source->value);
     }
     if (!$media_entity->field_description->isEmpty()) {
-      $element->setSlot('caption', $media_entity->field_description->value, 'div');
+      $element->setAttribute('caption', $media_entity->field_description->processed);
     }
   }
 

@@ -23,7 +23,7 @@ class ParagraphVideoProcessor implements CustomElementProcessorInterface {
   /**
    * Video embed provider.
    *
-   * @var \Drupal\media\OEmbed\Provider $provider
+   * @var \Drupal\media\OEmbed\Provider
    */
   protected $provider;
 
@@ -56,10 +56,9 @@ class ParagraphVideoProcessor implements CustomElementProcessorInterface {
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
 
-    // Generally add a title as slot if field_title is there.
-    if (isset($paragraph->field_title)) {
-      $element->setSlot('title', $paragraph->field_title, 'h3');
-      $element->setSlotNormalizationStyle('title', CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE);
+    // Always add a title attribute if field_title is there.
+    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
+      $element->setAttribute('title', $paragraph->field_title->value);
     }
 
     /** @var \Drupal\media_entity\Entity\Media $media_entity */
@@ -69,14 +68,9 @@ class ParagraphVideoProcessor implements CustomElementProcessorInterface {
       return;
     }
     $embed_code = $this->provider->renderEmbedCode('0', '0', FALSE);
-
-    $video_element = new CustomElement();
-    $video_element->addCacheableDependency($media_entity);
-    $video_element->setTag('iframe');
-    $video_element->setAttributes(['src' => $embed_code['#url']]);
-
-    $element->setSlotFromCustomElement('video', $video_element);
-    $element->setSlot('thumbnail', '', 'img', ['src' => $this->provider->getRemoteThumbnailUrl()]);
+    $element->addCacheableDependency($media_entity);
+    $element->setAttribute('src', $embed_code['#url']);
+    $element->setAttribute('thumbnail-src', $this->provider->getRemoteThumbnailUrl());
   }
 
 }

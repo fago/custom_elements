@@ -121,12 +121,8 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-text type="text" view-mode="full">
-  <h3 slot="title">The title</h3>
-  <div slot="content">
-    <p><strong>Some</strong> example text</p>
-
-  </div>
+<pg-text title="The title" type="text" view-mode="full">
+  <p><strong>Some</strong> example text</p>
 </pg-text>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
@@ -152,9 +148,7 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
 <pg-quote type="quote" view-mode="full">
-  <div slot="quote">
-    <p><strong>Some</strong> example text</p>
-  </div>
+  <p><strong>Some</strong> example text</p>
 </pg-quote>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
@@ -179,9 +173,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-link type="link" view-mode="full">
-  <a href="http://example.com" slot="link">Example site</a>
-</pg-link>
+<pg-link href="http://example.com" title="Example site" type="link" view-mode="full"/>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
   }
@@ -233,10 +225,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-video type="video" view-mode="full">
-  <iframe slot="video" src="https://www.youtube.com/embed/IPR36uraNwc"/>
-  <img slot="thumbnail" src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"/>
-</pg-video>
+<pg-video src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg" type="video" view-mode="full"/>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
   }
@@ -264,9 +253,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-image type="image" view-mode="full">
-  <img slot="img" src="{$this->image->uri->url}"/>
-</pg-image>
+<pg-image src="{$this->image->uri->url}" type="image" view-mode="full"/>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
   }
@@ -323,9 +310,7 @@ EOF;
       ],
     ]));
     $expected_markup = <<<EOF
-<pg-gallery :sources="$expected_json" type="gallery" view-mode="full">
-  <h3 slot="title"></h3>
-</pg-gallery>
+<pg-gallery :sources="$expected_json" type="gallery" view-mode="full"/>
 EOF;
     // Editors strip trailing spaces, so do so for the generated markup.
     Assert::assertXmlStringEqualsXmlString($expected_markup, str_replace("    \n", "\n", $markup));

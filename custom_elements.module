@@ -111,8 +111,8 @@ function custom_elements_prepare_slots_as_vue_3(CustomElement $custom_element) {
   foreach ($slots_by_name as $key => $slot_entries) {
     $render = [];
     if (!$skip_wrapper) {
-      $render['#prefix'] = Markup::create('<template #' . $key . '>');
-      $render['#suffix'] = Markup::create('</template>');
+      $render['#prefix'] = Markup::create('<template #' . $key . '>' . "\n");
+      $render['#suffix'] = Markup::create('</template>'. "\n");
     }
     foreach ($slot_entries as $slot_entry) {
       if ($slot_entry['content'] instanceof CustomElement) {

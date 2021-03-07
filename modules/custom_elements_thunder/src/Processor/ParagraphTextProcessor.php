@@ -33,13 +33,12 @@ class ParagraphTextProcessor implements CustomElementProcessorInterface {
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
 
-    // Generally add a title as slot if field_title is there.
-    if (isset($paragraph->field_title)) {
-      $element->setSlot('title', $paragraph->field_title->value, 'h3');
-      $element->setSlotNormalizationStyle('title', CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE);
+    // Always add a title attribute if field_title is there.
+    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
+      $element->setAttribute('title', $paragraph->field_title->value);
     }
 
-    $element->setSlot('content', $paragraph->field_text->processed, 'div');
+    $element->setSlot('default', $paragraph->field_text->processed, 'div');
   }
 
 }

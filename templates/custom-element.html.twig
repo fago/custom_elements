@@ -12,9 +12,6 @@
  * @ingroup themeable
  */
 #}
-
 <{{ tag_prefix }}{{ tag }}{{ attributes }}>
-{%- for slot in slots %}
-  {{- slot -}}
-{% endfor -%}
+{%- for slot in slots %}{{ slot }}{% endfor -%}
 </{{ tag_prefix }}{{ tag }}>

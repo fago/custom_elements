@@ -46,8 +46,11 @@ class ParagraphGalleryProcessor implements CustomElementProcessorInterface {
       ];
     }
     $element->setAttribute(':sources', $sources);
-    $element->setSlot('title', $media_entity->name->value, 'h3');
-    $element->setSlotNormalizationStyle('title', CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE);
+
+    // Always add a title attribute if field_title is there.
+    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
+      $element->setAttribute('title', $paragraph->field_title->value);
+    }
   }
 
 }
