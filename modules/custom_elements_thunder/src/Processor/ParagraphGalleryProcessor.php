@@ -45,7 +45,7 @@ class ParagraphGalleryProcessor implements CustomElementProcessorInterface {
         'description' => $media_image->field_description->value,
       ];
     }
-    $element->setAttribute(':sources', $sources);
+    $element->setAttribute('sources', $sources);
 
     // Always add a title attribute if field_title is there.
     if (isset($paragraph->field_title) && $paragraph->field_title->value) {

@@ -310,7 +310,7 @@ EOF;
       ],
     ]));
     $expected_markup = <<<EOF
-<pg-gallery :sources="$expected_json" type="gallery" view-mode="full"/>
+<pg-gallery sources="$expected_json" type="gallery" view-mode="full"/>
 EOF;
     // Editors strip trailing spaces, so do so for the generated markup.
     Assert::assertXmlStringEqualsXmlString($expected_markup, str_replace("    \n", "\n", $markup));

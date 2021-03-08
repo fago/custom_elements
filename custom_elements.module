@@ -38,15 +38,23 @@ function template_preprocess_custom_element(&$variables) {
   // Generate variables for easier usage in the template.
   /** @var \Drupal\custom_elements\CustomElement $custom_element */
   $custom_element = $variables['custom_element'];
+  $markup_style = \Drupal::config('custom_elements.settings')->get('markup_style');
   $variables['attributes'] = new Attribute();
   foreach ($custom_element->getAttributes() as $key => $value) {
     // Take care of struct values and json-encode them as necessary.
-    $variables['attributes'][$key] = is_array($value) ? json_encode($value) : $value;
+    if (is_array($value)) {
+      $value = json_encode($value);
+      // For vue mark-up style let vue evaluate the json to an object.
+      // See https://vuejs.org/v2/guide/components-props.html#Passing-an-Object
+      if ($markup_style == 'vue-3') {
+        $key = ":$key";
+      }
+    }
+    $variables['attributes'][$key] = $value;
   }
   $variables['tag_prefix'] = $custom_element->getTagPrefix() ? $custom_element->getTagPrefix() . '-' : '';
   $variables['tag'] = $custom_element->getTag();
 
-  $markup_style = \Drupal::config('custom_elements.settings')->get('markup_style');
   if ($markup_style == 'vue-3') {
     $variables['slots'] = custom_elements_prepare_slots_as_vue_3($custom_element);
   }
