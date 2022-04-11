@@ -28,7 +28,7 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  public static $modules = [
+  protected static $modules = [
     'custom_elements_test_paragraphs',
     'custom_elements_everywhere',
     'custom_elements_thunder',
@@ -56,7 +56,7 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
     $this->node = Node::create([
       'type' => 'article',
@@ -132,9 +132,6 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
         'format' => 'restricted_html',
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -158,9 +155,6 @@ EOF;
         'format' => 'restricted_html',
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -184,9 +178,6 @@ EOF;
         'title' => 'Example site',
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -210,9 +201,6 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -236,15 +224,12 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-video type="video" view-mode="full" src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
+<pg-video type="video" view-mode="full" src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
@@ -264,9 +249,6 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -302,9 +284,6 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -384,7 +363,7 @@ EOF;
       'title' => 'Title',
       'type' => 'text',
       'field_text' => [
-        'value' => '<p>Some example text</p>',
+        'value' => 'Some example text',
       ],
     ]);
     $this->node->field_paragraphs = [
@@ -395,7 +374,14 @@ EOF;
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}"></node>
+<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
+<template #paragraphs>
+<pg-text type="text" view-mode="full">
+<p>Some example text</p>
+</pg-text>
+</template>
+<template #tags></template>
+</node>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }

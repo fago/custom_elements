@@ -1,9 +1,7 @@
 <?php
 
-
 namespace Drupal\custom_elements\Processor;
 
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\Exception\UndefinedLinkTemplateException;
 use Drupal\Core\Entity\TypedData\EntityDataDefinitionInterface;
 use Drupal\Core\Field\FieldItemInterface;

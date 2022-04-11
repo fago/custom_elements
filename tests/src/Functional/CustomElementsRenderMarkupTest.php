@@ -28,7 +28,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  public static $modules = [
+  protected static $modules = [
     'custom_elements_test_paragraphs',
     'custom_elements_everywhere',
     'custom_elements_thunder',
@@ -56,7 +56,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
     $this->node = Node::create([
       'type' => 'article',
@@ -139,9 +139,6 @@ EOF;
         'format' => 'restricted_html',
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -165,9 +162,6 @@ EOF;
         'title' => 'Example site',
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -191,9 +185,6 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -217,15 +208,12 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-video src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="http://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg" type="video" view-mode="full"/>
+<pg-video src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg" type="video" view-mode="full"/>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
   }
@@ -245,9 +233,6 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -283,9 +268,6 @@ EOF;
         ]),
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -324,18 +306,63 @@ EOF;
       'title' => 'Title',
       'type' => 'text',
       'field_text' => [
-        'value' => '<p>Some example text</p>',
+        'value' => 'Some example text',
       ],
     ]);
     $this->node->field_paragraphs = [
       0 => ['entity' => $paragraph],
     ];
 
+    // Create unpublished media.
+    $media = Media::create([
+      'bundle' => 'image',
+      'status' => FALSE,
+      'field_image' => [
+        'target_id' => $this->image->id(),
+      ],
+    ]);
+    $media->save();
+    $this->node->field_teaser_media = $media;
+    $this->node->field_teaser_text = 'Teaser text';
+
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
+    // The results should not contain unpublished media.
     $expected_markup = <<<EOF
-<node created="{$this->node->created->value}" title="test" type="article" uid="0" view-mode="full"/>
+<node created="{$this->node->created->value}" title="test" type="article" uid="0" view-mode="full" >
+  <pg-text slot="paragraphs" type="text" view-mode="full">
+    <p>Some example text</p>
+  </pg-text>
+</node>
+EOF;
+    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+
+    // Create published media.
+    $media2 = Media::create([
+      'bundle' => 'image',
+      'field_image' => [
+        'target_id' => $this->image->id(),
+      ],
+    ]);
+    $media2->save();
+
+    $this->node->field_teaser_media->setValue($media2);
+    $this->node->field_paragraphs->setValue([]);
+    $custom_element = $this->getCustomElementGenerator()
+      ->generate($this->node, 'full');
+    $markup = $this->renderCustomElement($custom_element);
+    // The results should contain published media.
+    $expected_markup = <<<EOF
+<node created="{$this->node->created->value}" title="test" type="article" uid="0" view-mode="full" >
+  <drupal-media slot="teaser-media" type="image" view-mode="full">
+    <field-image slot="image">
+      <div>
+        <img height="100" loading="lazy" src="{$this->image->uri->url}" width="88"/>
+      </div>
+    </field-image>
+  </drupal-media>
+</node>
 EOF;
     Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
   }

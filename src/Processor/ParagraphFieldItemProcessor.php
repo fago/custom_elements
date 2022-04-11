@@ -1,12 +1,10 @@
 <?php
 
-
 namespace Drupal\custom_elements\Processor;
 
 use Drupal\Core\Field\FieldItemInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
-use Drupal\text\Plugin\Field\FieldType\TextItemBase;
 
 /**
  * Default processor for paragraph field items.
@@ -36,10 +34,15 @@ class ParagraphFieldItemProcessor implements CustomElementProcessorInterface {
     assert($data instanceof FieldItemInterface);
     $field_item = $data;
 
+    /** @var \Drupal\paragraphs\ParagraphInterface $paragraph */
     if ($paragraph = $field_item->entity) {
-      $paragraph_element = $this->getCustomElementGenerator()->generate($paragraph, $viewMode);
-      // Set content without wrapping tag.
-      $element->setFromCustomElement($paragraph_element);
+      $access = $paragraph->access('view', NULL, TRUE);
+      $element->addCacheableDependency($access);
+      if ($access->isAllowed()) {
+        $paragraph_element = $this->getCustomElementGenerator()->generate($paragraph, $viewMode);
+        // Set content without wrapping tag.
+        $element->setFromCustomElement($paragraph_element);
+      }
     }
   }
 

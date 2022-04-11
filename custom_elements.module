@@ -145,7 +145,7 @@ function custom_elements_prepare_slots_as_vue_3(CustomElement $custom_element) {
  */
 function custom_elements_entity_type_alter(array &$entity_types) {
   // Use the right class depending on layout builder being used.
-  $class = class_exists(LayoutBuilderEntityViewDisplay::class) ? CustomElementsLayoutBuilderEntityViewDisplay::class : CustomElementsEntityViewDisplay::class;
+  $class = \Drupal::moduleHandler()->moduleExists('layout_builder') ? CustomElementsLayoutBuilderEntityViewDisplay::class : CustomElementsEntityViewDisplay::class;
   /** @var \Drupal\Core\Entity\EntityTypeInterface[] $entity_types */
   $entity_types['entity_view_display']
     ->setClass($class);

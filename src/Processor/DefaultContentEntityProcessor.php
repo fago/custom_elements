@@ -1,6 +1,5 @@
 <?php
 
-
 namespace Drupal\custom_elements\Processor;
 
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -12,7 +11,6 @@ use Drupal\Core\Render\Element;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay;
-use Drupal\views\Plugin\views\field\Custom;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -82,7 +80,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-    public function addtoElement($data, CustomElement $custom_element, $viewMode) {
+  public function addtoElement($data, CustomElement $element, $viewMode) {
     assert($data instanceof ContentEntityInterface);
     $entity = $data;
 
@@ -91,13 +89,17 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     $display = reset($displays);
 
     if ($display->getThirdPartySetting('layout_builder', 'enabled')) {
-      // Skip processing of the fields and let the layoutbuilder render it all.
-      $this->addLayoutBuilderContent($entity, $custom_element, $display);
+      // Skip processing of the fields and let the layout builder render it all.
+      $this->addLayoutBuilderContent($entity, $element, $display);
     }
     else {
       foreach ($display->getComponents() as $field_name => $options) {
-        if (isset($entity->{$field_name})) {
-          $this->getCustomElementGenerator()->process($entity->get($field_name), $custom_element, $viewMode);
+        if ($entity->hasField($field_name)) {
+          $access = $entity->get($field_name)->access('view', NULL, TRUE);
+          $element->addCacheableDependency($access);
+          if ($access->isAllowed()) {
+            $this->getCustomElementGenerator()->process($entity->get($field_name), $element, $viewMode);
+          }
         }
       }
     }
@@ -147,7 +149,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
    * @param \Drupal\custom_elements\CustomElement $parent_element
    *   The parent custom element to which content will be added.
    *
-   * @return CustomElement[]
+   * @return \Drupal\custom_elements\CustomElement[]
    *   The list of generated custom elements.
    */
   protected function getElementsFromBlockContentRenderArray(array $build, CustomElement $parent_element) {

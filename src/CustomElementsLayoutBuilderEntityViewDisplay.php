@@ -51,4 +51,5 @@ class CustomElementsLayoutBuilderEntityViewDisplay extends LayoutBuilderEntityVi
       return $this->buildSections($entity);
     }
   }
+
 }

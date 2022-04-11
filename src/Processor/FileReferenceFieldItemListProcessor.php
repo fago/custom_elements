@@ -1,6 +1,5 @@
 <?php
 
-
 namespace Drupal\custom_elements\Processor;
 
 use Drupal\Core\Field\FieldItemListInterface;
