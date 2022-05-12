@@ -70,7 +70,12 @@ class ParagraphVideoProcessor implements CustomElementProcessorInterface {
     $embed_code = $this->provider->renderEmbedCode('0', '0', FALSE);
     $element->addCacheableDependency($media_entity);
     $element->setAttribute('src', $embed_code['#url']);
-    $element->setAttribute('thumbnail-src', $this->provider->getRemoteThumbnailUrl());
+    $preview_image_src = $this->provider->getRemoteThumbnailUrl();
+    // Make sure video thumbnail is loaded from https and pre-fetch size.
+    if (strpos($preview_image_src, 'http:') !== FALSE) {
+      $preview_image_src = str_replace('http:', 'https:', $preview_image_src);
+    }
+    $element->setAttribute('thumbnail-src', $preview_image_src);
   }
 
 }

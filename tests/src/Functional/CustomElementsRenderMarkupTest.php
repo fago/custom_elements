@@ -67,6 +67,8 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
       'uri' => 'public://example.jpg',
     ]);
     $this->image->save();
+    $config = $this->config('custom_elements.settings');
+    $config->save();
   }
 
   /**
@@ -84,6 +86,21 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
       '#custom_element' => $element,
     ];
     return (string) $this->container->get('renderer')->renderPlain($render);
+  }
+
+  /**
+   * Helper to trim strings. Removes line-endings.
+   *
+   * @param string $string
+   *   String to trim.
+   *
+   * @return string
+   *   Trimmed sting.
+   */
+  private function trim($string) {
+    // Editors strip trailing spaces, so do so for the generated markup.
+    // Besides that drop new lines.
+    return preg_replace("/ *\n/m", "", $string);
   }
 
   /**
@@ -125,7 +142,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   <p><strong>Some</strong> example text</p>
 </pg-text>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
 
   /**
@@ -148,7 +165,7 @@ EOF;
   <p><strong>Some</strong> example text</p>
 </pg-quote>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
 
   /**
@@ -169,7 +186,7 @@ EOF;
     $expected_markup = <<<EOF
 <pg-link href="http://example.com" title="Example site" type="link" view-mode="full"/>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
 
   /**
@@ -192,7 +209,7 @@ EOF;
     $expected_markup = <<<EOF
 <pg-twitter src="https://twitter.com/the_real_fago/status/1189191210709049344" type="twitter" view-mode="full"/>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
 
   /**
@@ -215,7 +232,7 @@ EOF;
     $expected_markup = <<<EOF
 <pg-video src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg" type="video" view-mode="full"/>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
 
   /**
@@ -240,7 +257,7 @@ EOF;
     $expected_markup = <<<EOF
 <pg-image src="{$this->image->uri->url}" type="image" view-mode="full"/>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
 
   /**
@@ -295,7 +312,7 @@ EOF;
 <pg-gallery sources="$expected_json" type="gallery" view-mode="full"/>
 EOF;
     // Editors strip trailing spaces, so do so for the generated markup.
-    Assert::assertXmlStringEqualsXmlString($expected_markup, str_replace("    \n", "\n", $markup));
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim(str_replace("    \n", "\n", $markup)));
   }
 
   /**
@@ -336,7 +353,7 @@ EOF;
   </pg-text>
 </node>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
 
     // Create published media.
     $media2 = Media::create([
@@ -364,7 +381,7 @@ EOF;
   </drupal-media>
 </node>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($expected_markup, $markup);
+    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
 
 }
