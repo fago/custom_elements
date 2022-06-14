@@ -86,12 +86,12 @@ class CustomElement implements CacheableDependencyInterface {
   /**
    * Array of normalization styles.
    *
-   * @see self::NORMALIZE_AS_SIMPLE_VALUE
-   * @see self::NORMALIZE_AS_SINGLE_VALUE
-   *
    * @var array[][]
    *   Array keyed by slot name and normalization style constant, with the value
    *   indicating whether it's enabled.
+   *
+   * @see self::NORMALIZE_AS_SIMPLE_VALUE
+   * @see self::NORMALIZE_AS_SINGLE_VALUE
    */
   protected $slotNormalizationStyles = [];
 
@@ -131,10 +131,11 @@ class CustomElement implements CacheableDependencyInterface {
    * If no custom-element is pre-existing in the render array, the render
    * array will be rendered and wrapped in a <drupal-markup> element.
    *
-   * @param array $build
+   * @param array $render
    *   The render array.
    *
    * @return \Drupal\custom_elements\CustomElement|mixed
+   *   Returns the custom element data model.
    */
   public static function createFromRenderArray(array $render) {
     if (isset($render['#custom_element'])) {
@@ -205,7 +206,7 @@ class CustomElement implements CacheableDependencyInterface {
    */
   public function getSortedSlotsByName() {
     $slots = $this->getSlots();
-    foreach ($slots as $slot_key => &$entries) {
+    foreach ($slots as &$entries) {
       $i = 0;
       $count = count($entries);
       foreach ($entries as &$entry) {
@@ -262,7 +263,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @return $this
    */
-  public function setSlotFromRenderArray($key, array $build, $tag = 'div', $attributes = [], $index = NULL, $weight = 0) {
+  public function setSlotFromRenderArray($key, array $build, $tag = 'div', array $attributes = [], $index = NULL, $weight = 0) {
     $markup = \Drupal::service('renderer')->renderPlain($build);
     // Add cache metadata as needed from the cache metadata attached to the
     // render array.
@@ -292,14 +293,14 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @see ::addSlot()
    */
-  public function setSlot($key, $value, $tag = 'div', $attributes = [], $index = NULL, $weight = 0) {
+  public function setSlot($key, $value, $tag = 'div', array $attributes = [], $index = NULL, $weight = 0) {
     if (in_array($tag, static::$noEndTags) && !empty($value)) {
       throw new \LogicException(sprintf('Tag %s is no-end tag and should not have a content.', $tag));
     }
 
-    // We do not support passing render arrays directly any more.
+    // We do not support passing render arrays directly anymore.
     if (is_array($value)) {
-      trigger_error('Setting slot value to an array is not supported. Provide a CustomElement, MarkupInterface or a markup string. Treating content as a render array.', E_USER_DEPRECATED);
+      trigger_error('Setting slot value to an array is deprecated in custom_elements:8.x-2.0 (alpha13) and is removed from custom_elements:8.x-3.0. Provide a CustomElement, MarkupInterface or a markup string. Treating content as a render array. See https://www.drupal.org/project/custom_elements/issues/3144191', E_USER_DEPRECATED);
       return $this->setSlotFromRenderArray($key, $value, $tag, $attributes, $index, $weight);
     }
 
@@ -319,7 +320,8 @@ class CustomElement implements CacheableDependencyInterface {
       $value = Markup::create((string) $value);
     }
 
-    // If markup and attributes are given, we need to wrap the content in another custom element.
+    // If markup and attributes are given, we need to wrap the content in
+    // another custom element.
     if ($value && ($attributes || ($tag != 'div' && $tag != 'span'))) {
       $slot = CustomElement::create($tag)
         ->setAttributes($attributes)
@@ -340,7 +342,7 @@ class CustomElement implements CacheableDependencyInterface {
     $this->slots[$key][$index] = [
       'weight' => $weight,
       'key' => $key,
-      'content' => $slot
+      'content' => $slot,
     ];
 
     return $this;
@@ -364,7 +366,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @see ::setSlot()
    */
-  public function addSlot($key, $value, $tag = 'div', $attributes = [], $weight = 0) {
+  public function addSlot($key, $value, $tag = 'div', array $attributes = [], $weight = 0) {
     return $this->setSlot($key, $value, $tag, $attributes, $this->getIndexForNewSlotEntry($key), $weight);
   }
 
@@ -375,12 +377,13 @@ class CustomElement implements CacheableDependencyInterface {
    *   The slot key.
    *
    * @return int
+   *   Return index for new slot entry.
    */
   private function getIndexForNewSlotEntry($key) {
     // Determine last index.
     if (isset($this->slots[$key])) {
       // Determine array index by appending a new one. ::setSlot() will
-      //  overwrite the array with the right slot array afterwards.
+      // overwrite the array with the right slot array afterwards.
       $this->slots[$key][] = [];
       end($this->slots[$key]);
       return key($this->slots[$key]);
@@ -391,14 +394,14 @@ class CustomElement implements CacheableDependencyInterface {
   }
 
   /**
-   * Sets the slot with a single custom element on a certain index
+   * Sets the slot with a single custom element on a certain index.
    *
    * Note: This is overwriting possibly already existing slots.
    *
    * This method avoids a wrapper div as necessary by the helper for multiple
    * elements.
    *
-   * @param $key
+   * @param string $key
    *   Name of the slot to set value for.
    * @param \Drupal\custom_elements\CustomElement $nestedElement
    *   The nested custom element.
@@ -435,9 +438,9 @@ class CustomElement implements CacheableDependencyInterface {
    *   The slot name.
    * @param string $style
    *   One of the following constants:
-   *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SIMPLE_VALUE
-   *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_VALUE
-   *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE
+   *   - Drupal\custom_elements\CustomElement::NORMALIZE_AS_SIMPLE_VALUE
+   *   - Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_VALUE
+   *   - Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE.
    * @param bool $enable
    *   Whether to enable the style (default) or disable it.
    *
@@ -464,7 +467,7 @@ class CustomElement implements CacheableDependencyInterface {
    * @param string $style
    *   One of the following constants:
    *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SIMPLE_VALUE
-   *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_VALUE
+   *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_VALUE.
    *
    * @return bool
    *   Whether the style is enabled.
@@ -479,7 +482,7 @@ class CustomElement implements CacheableDependencyInterface {
    * This method avoids a wrapper div as necessary by the helper for multiple
    * elements.
    *
-   * @param $key
+   * @param string $key
    *   Name of the slot to set value for.
    * @param \Drupal\custom_elements\CustomElement $nestedElement
    *   The nested custom element.
@@ -497,7 +500,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * Note: This is overwriting possibly already existing slots.
    *
-   * @param $key
+   * @param string $key
    *   Name of the slot to set value for.
    * @param \Drupal\custom_elements\CustomElement[] $nestedElements
    *   The (ordered) array of nested custom elements.
@@ -521,7 +524,7 @@ class CustomElement implements CacheableDependencyInterface {
   /**
    * Adds multiple nested custom elements to the given slot.
    *
-   * @param $key
+   * @param string $key
    *   Name of the slot to set value for.
    * @param \Drupal\custom_elements\CustomElement[] $nestedElements
    *   The (ordered) array of nested custom elements to append.
@@ -566,6 +569,7 @@ class CustomElement implements CacheableDependencyInterface {
    * Gets html tags which don't have an end-tag.
    *
    * @return string[]
+   *   List of no-end tags.
    */
   public static function getNoEndTags() {
     return static::$noEndTags;
@@ -593,6 +597,7 @@ class CustomElement implements CacheableDependencyInterface {
    * Gets the custom element tag name.
    *
    * @return string
+   *   Custom element tag.
    */
   public function getTag() {
     return $this->tag;
@@ -619,6 +624,7 @@ class CustomElement implements CacheableDependencyInterface {
    *   Name of the attribute to get value for.
    *
    * @return string
+   *   Value for a given attribute.
    */
   public function getAttribute($key) {
     return $this->attributes[$key] ?? NULL;
@@ -652,6 +658,7 @@ class CustomElement implements CacheableDependencyInterface {
    * Gets all attributes.
    *
    * @return array
+   *   All attributes.
    */
   public function getAttributes() {
     return $this->attributes;
@@ -674,6 +681,7 @@ class CustomElement implements CacheableDependencyInterface {
    * Gets the tag prefix.
    *
    * @return string
+   *   Tag prefix.
    */
   public function getTagPrefix() {
     return $this->tagPrefix;
@@ -699,6 +707,7 @@ class CustomElement implements CacheableDependencyInterface {
    * Returns the tag including the prefix, separated by a dash.
    *
    * @return string
+   *   The tag with prefix.
    */
   public function getPrefixedTag() {
     return $this->tagPrefix ? $this->tagPrefix . '-' . $this->tag : $this->tag;
@@ -708,6 +717,7 @@ class CustomElement implements CacheableDependencyInterface {
    * Gets a render array for rendering the custom element into markup.
    *
    * @return array
+   *   Render array for the custom element.
    */
   public function toRenderArray() {
     return [

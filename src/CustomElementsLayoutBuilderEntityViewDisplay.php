@@ -16,6 +16,7 @@ class CustomElementsLayoutBuilderEntityViewDisplay extends LayoutBuilderEntityVi
    * Returns whether the entity is rendered via custom elements.
    *
    * @return bool
+   *   TRUE if custom element enabled, otherwise FALSE.
    */
   public function isCustomElementsEnabled() {
     return (bool) $this->getThirdPartySetting('custom_elements', 'enabled', 0);

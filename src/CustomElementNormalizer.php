@@ -3,10 +3,9 @@
 namespace Drupal\custom_elements;
 
 use Drupal\Component\Render\MarkupInterface;
-use Drupal\Component\Serialization\Json;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Template\Attribute;
-use \Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
  * Formats a custom element structure into an array.
@@ -14,7 +13,7 @@ use \Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 class CustomElementNormalizer implements NormalizerInterface {
 
   /**
-   * @inheritDoc
+   * {@inheritdoc}
    */
   public function normalize($object, $format = NULL, array $context = []) {
     $cache_metadata = isset($context['cache_metadata']) ? $context['cache_metadata'] : new BubbleableMetadata();
@@ -23,7 +22,7 @@ class CustomElementNormalizer implements NormalizerInterface {
   }
 
   /**
-   * @inheritDoc
+   * {@inheritdoc}
    */
   public function supportsNormalization($data, $format = NULL) {
     return $data instanceof CustomElement;
@@ -33,11 +32,12 @@ class CustomElementNormalizer implements NormalizerInterface {
    * Normalize custom element.
    *
    * @param \Drupal\custom_elements\CustomElement $element
-   *  The custom element.
+   *   The custom element.
    * @param \Drupal\Core\Render\BubbleableMetadata $cache_metadata
-   *  The cache metadata.
+   *   The cache metadata.
    *
    * @return array
+   *   Normalized custom element.
    */
   protected function normalizeCustomElement(CustomElement $element, BubbleableMetadata $cache_metadata) {
     $result = ['element' => $element->getPrefixedTag()];
@@ -73,6 +73,7 @@ class CustomElementNormalizer implements NormalizerInterface {
    *   The cache metadata.
    *
    * @return array
+   *   Normalized custom element attributes.
    */
   protected function normalizeAttributes(array $attributes, BubbleableMetadata $cache_metadata) {
     $result = [];
@@ -95,6 +96,7 @@ class CustomElementNormalizer implements NormalizerInterface {
    *   The cache metadata.
    *
    * @return array
+   *   Normalized slots.
    */
   protected function normalizeSlots(CustomElement $element, BubbleableMetadata $cache_metadata) {
     $data = [];
@@ -139,8 +141,10 @@ class CustomElementNormalizer implements NormalizerInterface {
    * Converts keys to camel case.
    *
    * @param array $array
+   *   Array of keys to convert.
    *
    * @return array
+   *   Converted keys.
    */
   protected function convertKeysToCamelCase(array $array) {
     $keys = array_map(function ($key) use (&$array) {

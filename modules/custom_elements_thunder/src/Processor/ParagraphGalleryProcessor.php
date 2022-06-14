@@ -1,6 +1,5 @@
 <?php
 
-
 namespace Drupal\custom_elements_thunder\Processor;
 
 use Drupal\custom_elements\CustomElement;
@@ -31,7 +30,7 @@ class ParagraphGalleryProcessor implements CustomElementProcessorInterface {
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
 
-    /** @var \Drupal\media_entity\Entity\Media $media_entity */
+    /** @var \Drupal\media\Entity\Media $media_entity */
     $media_entity = $paragraph->field_media->entity;
     $sources = [];
     foreach ($media_entity->field_media_images as $media_reference) {

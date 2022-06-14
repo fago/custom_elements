@@ -13,6 +13,7 @@ trait CustomElementGeneratorTrait {
    * @var \Drupal\custom_elements\CustomElementGenerator
    */
   protected $customElementGenerator;
+
   /**
    * Sets custom element generator.
    *
@@ -25,6 +26,7 @@ trait CustomElementGeneratorTrait {
     $this->customElementGenerator = $custom_element_generator;
     return $this;
   }
+
   /**
    * Gets custom element generator.
    *

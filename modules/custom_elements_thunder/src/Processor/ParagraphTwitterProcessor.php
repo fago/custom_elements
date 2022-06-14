@@ -1,6 +1,5 @@
 <?php
 
-
 namespace Drupal\custom_elements_thunder\Processor;
 
 use Drupal\custom_elements\CustomElement;
@@ -18,7 +17,7 @@ class ParagraphTwitterProcessor implements CustomElementProcessorInterface {
   public function supports($data, $viewMode) {
     if ($data instanceof ParagraphInterface) {
       return $data->getEntityTypeId() == 'paragraph' &&
-        $data->bundle() =='twitter';
+        $data->bundle() == 'twitter';
     }
     else {
       return FALSE;
@@ -36,7 +35,7 @@ class ParagraphTwitterProcessor implements CustomElementProcessorInterface {
       $element->setAttribute('title', $paragraph->field_title->value);
     }
 
-    /** @var \Drupal\media_entity\Entity\Media $media_entity */
+    /** @var \Drupal\media\Entity\Media $media_entity */
     $media_entity = $paragraph->field_media->entity;
     $element->setAttribute('src', $media_entity->field_url->uri);
   }

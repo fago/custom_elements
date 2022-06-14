@@ -1,6 +1,5 @@
 <?php
 
-
 namespace Drupal\custom_elements_thunder\Processor;
 
 use Drupal\custom_elements\CustomElement;
@@ -61,7 +60,7 @@ class ParagraphVideoProcessor implements CustomElementProcessorInterface {
       $element->setAttribute('title', $paragraph->field_title->value);
     }
 
-    /** @var \Drupal\media_entity\Entity\Media $media_entity */
+    /** @var \Drupal\media\Entity\Media $media_entity */
     $media_entity = $paragraph->field_video->entity;
     $this->provider = $this->providerManager->loadProviderFromInput($media_entity->field_media_video_embed_field->value);
     if (!$this->provider) {

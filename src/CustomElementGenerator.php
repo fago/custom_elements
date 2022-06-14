@@ -60,13 +60,15 @@ class CustomElementGenerator {
    * Gets an array of processors, sorted by their priority.
    *
    * @return \Drupal\custom_elements\Processor\CustomElementProcessorInterface[]
+   *   Returns sorted processors.
    */
   public function getSortedProcessors() {
     if (!isset($this->sortedProcessors)) {
       // Sort the processors according to priority.
       krsort($this->processorByPriority);
 
-      // Merge nested processors from $this->processors into $this->sortedProviders.
+      // Merge nested processors from $this->processors
+      // into $this->sortedProviders.
       $this->sortedProcessors = [];
       foreach ($this->processorByPriority as $processors) {
         $this->sortedProcessors = array_merge($this->sortedProcessors, $processors);
@@ -125,11 +127,11 @@ class CustomElementGenerator {
   /**
    * Process the given data and adds it to the custom element.
    *
-   * @param $data
+   * @param mixed $data
    *   The data.
    * @param \Drupal\custom_elements\CustomElement $custom_element
    *   The custom element to which to add it.
-   * @param $viewMode
+   * @param string $viewMode
    *   The current view-mode.
    */
   public function process($data, CustomElement $custom_element, $viewMode) {

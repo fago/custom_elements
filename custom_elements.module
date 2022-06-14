@@ -13,7 +13,6 @@ use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Template\Attribute;
 use Drupal\custom_elements\CustomElementsEntityViewDisplay;
 use Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay;
-use Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay;
 
 /**
  * Implements hook_theme().
@@ -70,6 +69,7 @@ function template_preprocess_custom_element(&$variables) {
  * Prepares custom elements slots for rendering.
  *
  * @param \Drupal\custom_elements\CustomElement $custom_element
+ *   The custom element.
  *
  * @return array
  *   A list of renderable slots to be passed to the template.
@@ -106,6 +106,7 @@ function custom_elements_prepare_slots_as_web_component(CustomElement $custom_el
  * Prepares custom elements slots for rendering in vue style.
  *
  * @param \Drupal\custom_elements\CustomElement $custom_element
+ *   The custom element.
  *
  * @return array
  *   A list of renderable slots to be passed to the template.
@@ -120,7 +121,7 @@ function custom_elements_prepare_slots_as_vue_3(CustomElement $custom_element) {
     $render = [];
     if (!$skip_wrapper) {
       $render['#prefix'] = Markup::create('<template #' . $key . '>' . "\n");
-      $render['#suffix'] = Markup::create('</template>'. "\n");
+      $render['#suffix'] = Markup::create('</template>' . "\n");
     }
     foreach ($slot_entries as $slot_entry) {
       if ($slot_entry['content'] instanceof CustomElement) {

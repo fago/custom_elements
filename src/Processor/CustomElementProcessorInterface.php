@@ -2,7 +2,6 @@
 
 namespace Drupal\custom_elements\Processor;
 
-
 use Drupal\custom_elements\CustomElement;
 
 /**
@@ -19,6 +18,7 @@ interface CustomElementProcessorInterface {
    *   The view mode used for current rendering.
    *
    * @return bool
+   *   Returns TRUE if supports, otherwise FALSE.
    */
   public function supports($data, $viewMode);
 
