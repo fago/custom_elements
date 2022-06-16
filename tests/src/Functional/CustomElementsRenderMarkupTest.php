@@ -247,6 +247,9 @@ EOF;
           'field_image' => [
             'target_id' => $this->image->id(),
           ],
+          'field_copyright' => 'custom elements copyright',
+          'field_description' => '<strong>Custom Elements</strong> <p>image</p> description',
+          'field_source' => 'custom elements images source',
         ]),
       ],
     ]);
@@ -255,7 +258,7 @@ EOF;
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-image src="{$this->image->uri->url}" type="image" view-mode="full"/>
+<pg-image caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" copyright="custom elements copyright" src="{$this->image->uri->url}" type="image" view-mode="full"/>
 EOF;
     Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
   }
@@ -264,7 +267,7 @@ EOF;
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
    */
   public function doTestGalleryParagraph() {
-    $media_image = Media::create([
+    $media_image_data = [
       'bundle' => 'image',
       'thumbnail' => [
         'target_id' => $this->image->id(),
@@ -272,15 +275,22 @@ EOF;
       'field_image' => [
         'target_id' => $this->image->id(),
       ],
-    ]);
+    ];
+    $media_image_1 = Media::create($media_image_data);
+    $media_image_2 = Media::create($media_image_data +
+      [
+        'field_copyright' => 'copyright',
+        'field_description' => 'description',
+        'field_source' => 'source',
+      ]);
     $paragraph = Paragraph::create([
       'type' => 'gallery',
       'field_media' => [
         Media::create([
           'bundle' => 'gallery',
           'field_media_images' => [
-            0 => ['entity' => $media_image],
-            1 => ['entity' => $media_image],
+            0 => ['entity' => $media_image_1],
+            1 => ['entity' => $media_image_2],
           ],
         ]),
       ],
@@ -295,17 +305,14 @@ EOF;
         'url' => $image_url,
         'thumbnail-url' => $image_url,
         'alt' => '',
-        'copyright' => NULL,
-        'source' => NULL,
-        'description' => NULL,
       ],
       [
         'url' => $image_url,
         'thumbnail-url' => $image_url,
         'alt' => '',
-        'copyright' => NULL,
-        'source' => NULL,
-        'description' => NULL,
+        'copyright' => 'copyright',
+        'description' => '<p>description</p>
+',
       ],
     ]));
     $expected_markup = <<<EOF

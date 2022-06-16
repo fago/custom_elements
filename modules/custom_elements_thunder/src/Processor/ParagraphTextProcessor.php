@@ -3,7 +3,6 @@
 namespace Drupal\custom_elements_thunder\Processor;
 
 use Drupal\custom_elements\CustomElement;
-use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\Processor\CustomElementProcessorInterface;
 use Drupal\paragraphs\ParagraphInterface;
 
@@ -12,7 +11,7 @@ use Drupal\paragraphs\ParagraphInterface;
  */
 class ParagraphTextProcessor implements CustomElementProcessorInterface {
 
-  use CustomElementGeneratorTrait;
+  use ParagraphProcessorTrait;
 
   /**
    * {@inheritdoc}
@@ -20,7 +19,7 @@ class ParagraphTextProcessor implements CustomElementProcessorInterface {
   public function supports($data, $viewMode) {
     if ($data instanceof ParagraphInterface) {
       return $data->getEntityTypeId() == 'paragraph' &&
-        $data->bundle() == 'text';
+        in_array($data->bundle(), ['quote', 'text']);
     }
     else {
       return FALSE;
@@ -32,13 +31,12 @@ class ParagraphTextProcessor implements CustomElementProcessorInterface {
    */
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
+    if ($this->fieldIsAccessible($paragraph, 'field_text', $element)) {
+      // Add common data with trait.
+      $this->addtoElementCommon($paragraph, $element);
 
-    // Always add a title attribute if field_title is there.
-    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
-      $element->setAttribute('title', $paragraph->field_title->value);
+      $element->setSlot('default', $paragraph->field_text->processed);
     }
-
-    $element->setSlot('default', $paragraph->field_text->processed, 'div');
   }
 
 }

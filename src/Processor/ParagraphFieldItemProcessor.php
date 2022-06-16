@@ -5,6 +5,7 @@ namespace Drupal\custom_elements\Processor;
 use Drupal\Core\Field\FieldItemInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
+use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 
 /**
  * Default processor for paragraph field items.
@@ -12,6 +13,7 @@ use Drupal\custom_elements\CustomElementGeneratorTrait;
 class ParagraphFieldItemProcessor implements CustomElementProcessorInterface {
 
   use CustomElementGeneratorTrait;
+  use CustomElementsProcessorFieldUtilsTrait;
 
   /**
    * {@inheritdoc}
@@ -35,14 +37,11 @@ class ParagraphFieldItemProcessor implements CustomElementProcessorInterface {
     $field_item = $data;
 
     /** @var \Drupal\paragraphs\ParagraphInterface $paragraph */
-    if ($paragraph = $field_item->entity) {
-      $access = $paragraph->access('view', NULL, TRUE);
-      $element->addCacheableDependency($access);
-      if ($access->isAllowed()) {
-        $paragraph_element = $this->getCustomElementGenerator()->generate($paragraph, $viewMode);
-        // Set content without wrapping tag.
-        $element->setFromCustomElement($paragraph_element);
-      }
+    $paragraph = $field_item->entity;
+    if ($this->entityIsAccessible($paragraph, $element)) {
+      $paragraph_element = $this->getCustomElementGenerator()->generate($paragraph, $viewMode);
+      // Set content without wrapping tag.
+      $element->setFromCustomElement($paragraph_element);
     }
   }
 

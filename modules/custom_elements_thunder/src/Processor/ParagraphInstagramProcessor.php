@@ -2,14 +2,17 @@
 
 namespace Drupal\custom_elements_thunder\Processor;
 
-use Drupal\custom_elements\CustomElement;
-use Drupal\custom_elements\Processor\CustomElementProcessorInterface;
 use Drupal\paragraphs\ParagraphInterface;
 
 /**
- * Default processor for thunder instagram, pintereset and twitter paragraphs.
+ * Default processor for thunder instagram, pinterest and twitter paragraphs.
+ *
+ * @deprecated in custom_elements:1.0.0 and is removed from custom_elements:2.0.0.
+ *   Use ParagraphSocialMediaProcessor instead.
+ *
+ * @see https://www.drupal.org/project/custom_elements/issues/3273275
  */
-class ParagraphInstagramProcessor implements CustomElementProcessorInterface {
+class ParagraphInstagramProcessor extends ParagraphSocialMediaProcessor {
 
   /**
    * {@inheritdoc}
@@ -22,22 +25,6 @@ class ParagraphInstagramProcessor implements CustomElementProcessorInterface {
     else {
       return FALSE;
     }
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function addtoElement($paragraph, CustomElement $element, $viewMode) {
-    assert($paragraph instanceof ParagraphInterface);
-
-    // Always add a title attribute if field_title is there.
-    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
-      $element->setAttribute('title', $paragraph->field_title->value);
-    }
-
-    /** @var \Drupal\media\Entity\Media $media_entity */
-    $media_entity = $paragraph->field_media->entity;
-    $element->setAttribute('src', $media_entity->field_url->uri);
   }
 
 }

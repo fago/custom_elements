@@ -11,6 +11,8 @@ use Drupal\paragraphs\ParagraphInterface;
  */
 class ParagraphImageProcessor implements CustomElementProcessorInterface {
 
+  use ParagraphProcessorTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -29,28 +31,27 @@ class ParagraphImageProcessor implements CustomElementProcessorInterface {
    */
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
+    if ($this->fieldIsAccessible($paragraph, 'field_image', $element)) {
+      /** @var \Drupal\media\Entity\Media $media_entity */
+      $media_entity = $paragraph->field_image->entity;
+      if ($this->entityIsAccessible($media_entity, $element)) {
+        // Add common data with trait.
+        $this->addtoElementCommon($paragraph, $element);
 
-    // Always add a title attribute if field_title is there.
-    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
-      $element->setAttribute('title', $paragraph->field_title->value);
-    }
-
-    /** @var \Drupal\media\Entity\Media $media_entity */
-    $media_entity = $paragraph->field_image->entity;
-    if (!$media_entity) {
-      return;
-    }
-
-    $element->setAttribute('src', $media_entity->field_image->entity->uri->url);
-
-    if (!$media_entity->field_copyright->isEmpty()) {
-      $element->setAttribute('copyright', $media_entity->field_copyright->value);
-    }
-    if (!$media_entity->field_source->isEmpty()) {
-      $element->setAttribute('source', $media_entity->field_source->value);
-    }
-    if (!$media_entity->field_description->isEmpty()) {
-      $element->setAttribute('caption', $media_entity->field_description->processed);
+        if ($this->fieldIsAccessible($media_entity, 'field_image', $element)) {
+          $element->setAttribute('src', $media_entity->field_image->entity->uri->url);
+          // Add attributes for media entity fields.
+          if ($this->fieldIsAccessible($media_entity, 'field_copyright', $element)) {
+            $element->setAttribute('copyright', $media_entity->field_copyright->value);
+          }
+          if ($this->fieldIsAccessible($media_entity, 'field_source', $element)) {
+            $element->setAttribute('source', $media_entity->field_source->value);
+          }
+          if ($this->fieldIsAccessible($media_entity, 'field_description', $element)) {
+            $element->setAttribute('caption', $media_entity->field_description->processed);
+          }
+        }
+      }
     }
   }
 

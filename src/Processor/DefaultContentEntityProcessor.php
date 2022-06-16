@@ -11,6 +11,7 @@ use Drupal\Core\Render\Element;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay;
+use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -19,6 +20,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
 
   use CustomElementGeneratorTrait;
+  use CustomElementsProcessorFieldUtilsTrait;
 
   /**
    * The entity type manager.
@@ -94,12 +96,8 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     }
     else {
       foreach ($display->getComponents() as $field_name => $options) {
-        if ($entity->hasField($field_name)) {
-          $access = $entity->get($field_name)->access('view', NULL, TRUE);
-          $element->addCacheableDependency($access);
-          if ($access->isAllowed()) {
-            $this->getCustomElementGenerator()->process($entity->get($field_name), $element, $viewMode);
-          }
+        if ($this->fieldIsAccessible($entity, $field_name, $element)) {
+          $this->getCustomElementGenerator()->process($entity->get($field_name), $element, $viewMode);
         }
       }
     }

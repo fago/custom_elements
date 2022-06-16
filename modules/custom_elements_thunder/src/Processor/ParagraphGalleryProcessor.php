@@ -11,6 +11,8 @@ use Drupal\paragraphs\ParagraphInterface;
  */
 class ParagraphGalleryProcessor implements CustomElementProcessorInterface {
 
+  use ParagraphProcessorTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -29,26 +31,42 @@ class ParagraphGalleryProcessor implements CustomElementProcessorInterface {
    */
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
+    if ($this->fieldIsAccessible($paragraph, 'field_media', $element)) {
+      /** @var \Drupal\media\Entity\Media $media_entity */
+      $media_entity = $paragraph->get('field_media')->entity;
+      if ($this->entityIsAccessible($media_entity, $element)) {
+        // Add common data with trait.
+        $this->addtoElementCommon($paragraph, $element);
 
-    /** @var \Drupal\media\Entity\Media $media_entity */
-    $media_entity = $paragraph->field_media->entity;
-    $sources = [];
-    foreach ($media_entity->field_media_images as $media_reference) {
-      $media_image = $media_reference->entity;
-      $sources[] = [
-        'url' => $media_image->field_image->entity->uri->url,
-        'thumbnail-url' => $media_image->thumbnail->entity->uri->url,
-        'alt' => $media_image->field_image->alt->value ?? '',
-        'copyright' => $media_image->field_copyright->value,
-        'source' => $media_image->field_source->value,
-        'description' => $media_image->field_description->value,
-      ];
-    }
-    $element->setAttribute('sources', $sources);
-
-    // Always add a title attribute if field_title is there.
-    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
-      $element->setAttribute('title', $paragraph->field_title->value);
+        $sources = [];
+        if ($this->fieldIsAccessible($media_entity, 'field_media_images', $element)) {
+          foreach ($media_entity->field_media_images as $media_reference) {
+            $media_image = $media_reference->entity;
+            if ($this->entityIsAccessible($media_image, $element)) {
+              if ($this->fieldIsAccessible($media_image, 'field_image', $element)) {
+                $source = [];
+                if ($this->fieldIsAccessible($media_image, 'field_copyright', $element)) {
+                  $source['copyright'] = $media_image->field_copyright->value;
+                }
+                if ($this->fieldIsAccessible($media_image, 'field_source', $element)) {
+                  $source['source'] = $media_image->field_source->value;
+                }
+                if ($this->fieldIsAccessible($media_image, 'field_description', $element)) {
+                  $source['description'] = $media_image->field_description->processed;
+                }
+                $sources[] = [
+                  'url' => $media_image->field_image->entity->uri->url,
+                  'thumbnail-url' => $media_image->thumbnail->entity->uri->url,
+                  'alt' => $media_image->field_image->alt->value ?? '',
+                ] + $source;
+              }
+            }
+          }
+          if ($sources) {
+            $element->setAttribute('sources', $sources);
+          }
+        }
+      }
     }
   }
 

@@ -16,8 +16,9 @@ use Drupal\Core\Access\AccessResult;
  * @see \Drupal\Tests\rest\Functional\EntityResource\EntityResourceTestBase::setUp()
  */
 function custom_elements_test_paragraphs_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL) {
+  // @see \Drupal\Tests\custom_elements\Functional\CustomElementsRenderMarkupTest::doTestImageParagraph()
   // @see \Drupal\Tests\custom_elements\Functional\CustomElementsRenderMarkupTest::testNodeRendering()
-  if ($field_definition->getName() === 'field_teaser_text') {
+  if ($field_definition->getName() === 'field_teaser_text' || $field_definition->getName() === 'field_source') {
     switch ($operation) {
       case 'view':
         // Never ever allow this field to be viewed: this lets

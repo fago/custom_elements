@@ -3,7 +3,6 @@
 namespace Drupal\custom_elements_thunder\Processor;
 
 use Drupal\custom_elements\CustomElement;
-use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\Processor\CustomElementProcessorInterface;
 use Drupal\paragraphs\ParagraphInterface;
 
@@ -12,7 +11,7 @@ use Drupal\paragraphs\ParagraphInterface;
  */
 class ParagraphLinkProcessor implements CustomElementProcessorInterface {
 
-  use CustomElementGeneratorTrait;
+  use ParagraphProcessorTrait;
 
   /**
    * {@inheritdoc}
@@ -32,14 +31,13 @@ class ParagraphLinkProcessor implements CustomElementProcessorInterface {
    */
   public function addtoElement($paragraph, CustomElement $element, $viewMode) {
     assert($paragraph instanceof ParagraphInterface);
+    if ($this->fieldIsAccessible($paragraph, 'field_link', $element)) {
+      // Add common data with trait.
+      $this->addtoElementCommon($paragraph, $element);
 
-    // Always add a title attribute if field_title is there.
-    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
-      $element->setAttribute('title', $paragraph->field_title->value);
+      $element->setAttribute('title', $paragraph->field_link->title);
+      $element->setAttribute('href', $paragraph->field_link->uri);
     }
-
-    $element->setAttribute('title', $paragraph->field_link->title);
-    $element->setAttribute('href', $paragraph->field_link->uri);
   }
 
 }

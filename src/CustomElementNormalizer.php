@@ -16,7 +16,7 @@ class CustomElementNormalizer implements NormalizerInterface {
    * {@inheritdoc}
    */
   public function normalize($object, $format = NULL, array $context = []) {
-    $cache_metadata = isset($context['cache_metadata']) ? $context['cache_metadata'] : new BubbleableMetadata();
+    $cache_metadata = $context['cache_metadata'] ?? new BubbleableMetadata();
     $result = $this->normalizeCustomElement($object, $cache_metadata);
     return $this->convertKeysToCamelCase($result);
   }

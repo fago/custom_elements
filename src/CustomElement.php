@@ -263,7 +263,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @return $this
    */
-  public function setSlotFromRenderArray($key, array $build, $tag = 'div', array $attributes = [], $index = NULL, $weight = 0) {
+  public function setSlotFromRenderArray($key, array $build, string $tag = 'div', array $attributes = [], int $index = NULL, int $weight = 0) {
     $markup = \Drupal::service('renderer')->renderPlain($build);
     // Add cache metadata as needed from the cache metadata attached to the
     // render array.
@@ -276,7 +276,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @param string $key
    *   Name of the slot to set value for.
-   * @param \Drupal\Core\Render\MarkupInterface|string $value
+   * @param \Drupal\Component\Render\MarkupInterface|string $value
    *   Slot value or markup.
    * @param string $tag
    *   (optional) The element tag to use for the slot.
@@ -293,7 +293,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @see ::addSlot()
    */
-  public function setSlot($key, $value, $tag = 'div', array $attributes = [], $index = NULL, $weight = 0) {
+  public function setSlot(string $key, $value, string $tag = 'div', array $attributes = [], int $index = NULL, int $weight = 0) {
     if (in_array($tag, static::$noEndTags) && !empty($value)) {
       throw new \LogicException(sprintf('Tag %s is no-end tag and should not have a content.', $tag));
     }
@@ -416,7 +416,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @see ::addSlotFromCustomElement()
    */
-  public function setSlotFromCustomElement($key, CustomElement $nestedElement, $index = NULL, $weight = 0) {
+  public function setSlotFromCustomElement(string $key, CustomElement $nestedElement, $index = NULL, $weight = 0) {
     if (!isset($index)) {
       $index = 0;
       $this->setSlotNormalizationStyle($key, self::NORMALIZE_AS_SINGLE_VALUE);

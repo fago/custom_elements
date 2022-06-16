@@ -2,17 +2,17 @@
 
 namespace Drupal\custom_elements_thunder\Processor;
 
-use Drupal\custom_elements\CustomElement;
-use Drupal\custom_elements\CustomElementGeneratorTrait;
-use Drupal\custom_elements\Processor\CustomElementProcessorInterface;
 use Drupal\paragraphs\ParagraphInterface;
 
 /**
  * Processor for thunder quote paragraphs.
+ *
+ * @deprecated in custom_elements:1.0.0 and is removed from custom_elements:2.0.0.
+ *   Use ParagraphTextProcessor instead.
+ *
+ * @see https://www.drupal.org/project/custom_elements/issues/3273275
  */
-class ParagraphQuoteProcessor implements CustomElementProcessorInterface {
-
-  use CustomElementGeneratorTrait;
+class ParagraphQuoteProcessor extends ParagraphTextProcessor {
 
   /**
    * {@inheritdoc}
@@ -25,20 +25,6 @@ class ParagraphQuoteProcessor implements CustomElementProcessorInterface {
     else {
       return FALSE;
     }
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function addtoElement($paragraph, CustomElement $element, $viewMode) {
-    assert($paragraph instanceof ParagraphInterface);
-
-    // Always add a title attribute if field_title is there.
-    if (isset($paragraph->field_title) && $paragraph->field_title->value) {
-      $element->setAttribute('title', $paragraph->field_title->value);
-    }
-
-    $element->setSlot('default', $paragraph->field_text->processed);
   }
 
 }

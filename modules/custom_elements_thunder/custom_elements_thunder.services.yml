@@ -26,6 +26,8 @@ services:
       - { name: custom_elements_processor, priority: -50 }
   custom_elements.processor.thunder_quote:
     class: Drupal\custom_elements_thunder\Processor\ParagraphQuoteProcessor
+  custom_elements.processor.thunder_social_media:
+    class: Drupal\custom_elements_thunder\Processor\ParagraphSocialMediaProcessor
     tags:
       - { name: custom_elements_processor, priority: -50 }
   custom_elements.processor.thunder_text:

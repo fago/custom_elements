@@ -5,6 +5,7 @@ namespace Drupal\custom_elements\Processor;
 use Drupal\Core\Field\FieldItemInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
+use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 
 /**
  * Default processor for media field items.
@@ -12,6 +13,7 @@ use Drupal\custom_elements\CustomElementGeneratorTrait;
 class MediaReferenceFieldItemProcessor implements CustomElementProcessorInterface {
 
   use CustomElementGeneratorTrait;
+  use CustomElementsProcessorFieldUtilsTrait;
 
   /**
    * {@inheritdoc}
@@ -35,15 +37,11 @@ class MediaReferenceFieldItemProcessor implements CustomElementProcessorInterfac
     $field_item = $data;
 
     /** @var \Drupal\media\MediaInterface $media_entity */
-    if ($media_entity = $field_item->entity) {
-      $access = $media_entity->access('view', NULL, TRUE);
-      $element->addCacheableDependency($access);
-      if ($access->isAllowed()) {
-        $media_element = $this->getCustomElementGenerator()->generate($media_entity, $viewMode);
-        // Set element content from media element to avoid a wrapper tag.
-        $element->setFromCustomElement($media_element);
-        $element->addCacheableDependency($media_entity);
-      }
+    $media_entity = $field_item->entity;
+    if ($this->entityIsAccessible($media_entity, $element)) {
+      $media_element = $this->getCustomElementGenerator()->generate($media_entity, $viewMode);
+      // Set element content from media element to avoid a wrapper tag.
+      $element->setFromCustomElement($media_element);
     }
   }
 
