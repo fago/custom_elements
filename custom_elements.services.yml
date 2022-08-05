@@ -1,7 +1,7 @@
 services:
   custom_elements.generator:
     class: Drupal\custom_elements\CustomElementGenerator
-    arguments: ['@module_handler']
+    arguments: ['@module_handler', '@entity.repository']
     tags:
       - { name: service_collector, tag: custom_elements_processor, call: addProcessor }
   custom_elements.normalizer:
