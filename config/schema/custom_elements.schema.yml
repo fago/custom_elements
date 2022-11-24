@@ -1,0 +1,34 @@
+core.entity_view_display.*.*.*.third_party_settings.custom_elements:
+  type: mapping
+  label: 'Per-view-mode Custom elements settings'
+  mapping:
+    enabled:
+      type: boolean
+      label: 'Whether the custom elements rendering is enabled for view display mode'
+    custom_element_name:
+      type: string
+      label: 'Custom element name'
+    custom_element_fields:
+      type: sequence
+      sequence:
+        type: custom_elements.field
+
+custom_elements.field:
+  type: mapping
+  label: 'Custom element field '
+  mapping:
+    label:
+      type: string
+      label: 'Custom element name'
+    is_slot:
+      type: bool
+      label: 'is Slot'
+    type:
+      type: string
+      label: 'Custom element renderer'
+    weight:
+      type: integer
+      label: 'Weight'
+    region:
+      type: string
+      label: 'Region'

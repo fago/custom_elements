@@ -1,0 +1,6 @@
+services:
+  custom_elements_ui.subscriber:
+    class: Drupal\custom_elements_ui\Routing\RouteSubscriber
+    arguments: [ '@entity_type.manager' ]
+    tags:
+      - { name: event_subscriber }

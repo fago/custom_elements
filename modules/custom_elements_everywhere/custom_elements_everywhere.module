@@ -16,7 +16,7 @@ function custom_elements_everywhere_entity_prepare_view($entity_type_id, array $
     // such that custom elements processor may use it to render
     // individual fields.
     foreach ($displays as $display) {
-      $display->setThirdPartySetting('custom_elements', 'enabled', 1);
+      $display->setThirdPartySetting('custom_elements', 'enabled', TRUE);
     }
   }
 }

@@ -183,7 +183,7 @@ function custom_elements_module_implements_alter(&$implementations, $hook) {
 function custom_elements_entity_view_display_alter(EntityViewDisplayInterface $display, array $context) {
   // Enable for all view-modes named appropriately by default.
   if (strpos($context['view_mode'], 'custom_elements') === 0) {
-    $display->setThirdPartySetting('custom_elements', 'enabled', 1);
+    $display->setThirdPartySetting('custom_elements', 'enabled', TRUE);
   }
 }
 
