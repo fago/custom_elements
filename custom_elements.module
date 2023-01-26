@@ -5,6 +5,7 @@
  * Custom elements hooks.
  */
 
+use Drupal\Component\Render\MarkupInterface;
 use Drupal\Core\Render\Markup;
 use Drupal\custom_elements\CustomElement;
 use Drupal\Core\Entity\EntityInterface;
@@ -48,6 +49,10 @@ function template_preprocess_custom_element(&$variables) {
       if ($markup_style == 'vue-3') {
         $key = ":$key";
       }
+    }
+    // Attributes with html markup get html stripped, so we convert to string.
+    if ($value instanceof MarkupInterface) {
+      $value = (string) $value;
     }
     $variables['attributes'][$key] = $value;
   }
