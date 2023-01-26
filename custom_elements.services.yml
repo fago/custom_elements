@@ -23,6 +23,10 @@ services:
     class: Drupal\custom_elements\Processor\FileReferenceFieldItemListProcessor
     tags:
       - { name: custom_elements_processor, priority: -50 }
+  custom_elements.processor.link_field_item:
+    class: Drupal\custom_elements\Processor\LinkFieldItemProcessor
+    tags:
+      - { name: custom_elements_processor, priority: -40 }
   custom_elements.processor.media_reference_field_item:
     class: Drupal\custom_elements\Processor\MediaReferenceFieldItemProcessor
     tags:
