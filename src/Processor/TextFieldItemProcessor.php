@@ -25,10 +25,10 @@ class TextFieldItemProcessor implements CustomElementProcessorInterface {
     assert($data instanceof FieldItemInterface);
     $field_item = $data;
 
-    $element->setSlot('default', $field_item->processed);
-    if (!empty($field_item->summary_processed)) {
-      $element->setSlot('summary', $field_item->summary_processed);
-    }
+    // Render the field using the selected view mode.
+    $build = $field_item->view($viewMode);
+
+    $element->setSlotFromRenderArray('default', $build);
   }
 
 }
