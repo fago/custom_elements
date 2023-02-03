@@ -37,7 +37,7 @@ class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
         try {
           // Add links to referenced entities as slot if the entity is
           // accessible and linkable.
-          if (($property->getTargetDefinition() instanceof EntityDataDefinitionInterface && $entity = $property->getTarget()->getValue())
+          if (($property->getTargetDefinition() instanceof EntityDataDefinitionInterface && $property->getTarget() && $entity = $property->getTarget()->getValue())
             && $entity->access('view') && $url = $entity->toUrl()) {
             $nested_element = new CustomElement();
             $nested_element->setTag('a');
