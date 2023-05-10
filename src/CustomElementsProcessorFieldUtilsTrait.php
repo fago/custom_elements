@@ -3,6 +3,7 @@
 namespace Drupal\custom_elements;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Session\AccountInterface;
 
 /**
@@ -49,7 +50,7 @@ trait CustomElementsProcessorFieldUtilsTrait {
   /**
    * Check an entity accessibility.
    *
-   * @param \Drupal\Core\Entity\ContentEntityInterface|null $entity
+   * @param \Drupal\Core\Entity\EntityInterface|null $entity
    *   Entity to check fields for.
    * @param \Drupal\custom_elements\CustomElement $element
    *   The custom element to be rendered.
@@ -66,7 +67,7 @@ trait CustomElementsProcessorFieldUtilsTrait {
    *   returned, i.e. TRUE means access is explicitly allowed, FALSE means
    *   access is either explicitly forbidden or "no opinion".
    */
-  public function entityIsAccessible(?ContentEntityInterface $entity, CustomElement $element, AccountInterface $account = NULL, bool $return_as_object = FALSE) {
+  public function entityIsAccessible(?EntityInterface $entity, CustomElement $element, AccountInterface $account = NULL, bool $return_as_object = FALSE) {
     if (!empty($entity)) {
       $element->addCacheableDependency($entity);
       $entity_access = $entity->access('view', $account, TRUE);
