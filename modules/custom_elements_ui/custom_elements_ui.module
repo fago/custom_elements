@@ -5,6 +5,7 @@
  * Provides hook implementations for Custom Elements UI.
  */
 
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\custom_elements_ui\Form\EntityCustomElementsDisplayForm;
@@ -36,13 +37,7 @@ function custom_elements_ui_form_entity_view_display_edit_form_alter(&$form, For
     $form['#extra'] = [];
   }
 
-  $entity_type = \Drupal::entityTypeManager()->getDefinition($display_entity->getTargetEntityTypeId());
-  $route_parameters = FieldUI::getRouteBundleParameter($entity_type, $display_entity->getTargetBundle());
-  $route_parameters['view_mode_name'] = $display_entity->getMode();
-  $mode = $display_entity->getMode();
-  $mode_component = ($mode === 'default') ? $mode : 'view_mode';
-  $route_name = "entity.entity_ce_display.{$display_entity->getTargetEntityTypeId()}.{$mode_component}";
-  $ce_builder_url = Url::fromRoute($route_name, $route_parameters);
+  $ce_builder_url = _custom_elements_ui_get_ce_display_form_url($display_entity);
 
   $form['manage_custom_element'] = [
     '#type' => 'link',
@@ -81,6 +76,40 @@ function _custom_elements_ui_entity_view_display_edit_form_submit($form, FormSta
   /** @var \Drupal\Core\Entity\Entity\EntityViewDisplay $display_entity */
   $display_entity = $display_form->getEntity();
   $display_entity->setThirdPartySetting('custom_elements', 'enabled', $enabled);
-  // @todo Autogenerate fields and names from view display entity?
+  if (!$enabled) {
+    // Delete also related third party configuration from display entity.
+    // @todo Implement hook_uninstall?
+    $display_entity->unsetThirdPartySetting('custom_elements', 'custom_element_name');
+    $display_entity->unsetThirdPartySetting('custom_elements', 'custom_element_fields');
+  }
+  // @todo Autogenerate fields and names from view display entity? Otherwise
+  //   it stays required to submit form at least once.
   $display_entity->save();
+  // Redirect the user to CE form page.
+  if ($enabled) {
+    $url = _custom_elements_ui_get_ce_display_form_url($display_entity);
+    $form_state->setRedirectUrl($url);
+  }
+}
+
+/**
+ * Get custom element configuration form url.
+ *
+ * @param \Drupal\Core\Entity\Entity\EntityViewDisplay $display_entity
+ *   Entity view display entity.
+ *
+ * @return \Drupal\Core\Url
+ *   Custom element configuration form url.
+ *
+ * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
+ */
+function _custom_elements_ui_get_ce_display_form_url(EntityViewDisplay $display_entity): Url {
+  // Redirect the user to CE form page.
+  $entity_type = \Drupal::entityTypeManager()->getDefinition($display_entity->getTargetEntityTypeId());
+  $route_parameters = FieldUI::getRouteBundleParameter($entity_type, $display_entity->getTargetBundle());
+  $route_parameters['view_mode_name'] = $display_entity->getMode();
+  $mode = $display_entity->getMode();
+  $mode_component = ($mode === 'default') ? $mode : 'view_mode';
+  $route_name = "entity.entity_ce_display.{$display_entity->getTargetEntityTypeId()}.{$mode_component}";
+  return Url::fromRoute($route_name, $route_parameters);
 }

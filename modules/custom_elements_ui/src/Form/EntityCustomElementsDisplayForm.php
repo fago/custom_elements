@@ -36,6 +36,28 @@ class EntityCustomElementsDisplayForm extends EntityDisplayFormBase {
   /**
    * {@inheritdoc}
    */
+  public function form(array $form, FormStateInterface $form_state) {
+    $entity = $this->getEntity();
+    // @todo Or maybe set default name to be only entity_type_id?
+    //   i.e. default node processor generates custom_element with name "node".
+    $default_name = implode('-', [
+      $entity->getTargetEntityTypeId(),
+      $entity->getTargetBundle(),
+      $entity->getMode(),
+    ]);
+    $form['ce_name'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Element name'),
+      '#default_value' => $this->entity->getThirdPartySetting('custom_elements', 'custom_element_name', $default_name),
+      '#size' => 20,
+      '#required' => TRUE,
+    ];
+    return parent::form($form, $form_state);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getBaseFormId() {
     return $this->getEntity()->getEntityTypeId() . '_ce_builder_form';
   }
@@ -46,23 +68,34 @@ class EntityCustomElementsDisplayForm extends EntityDisplayFormBase {
   protected function buildFieldRow(FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state) {
     $field_row = parent::buildFieldRow($field_definition, $form, $form_state);
     $field_name = $field_definition->getName();
-    $display_component_options = $this->entity->getComponent($field_name);
-    $display_options = $this->entity->getThirdPartySetting('custom_elements', 'custom_element_fields', []);
-    $display_options = $display_options[$field_name] ?? [];
+    $ce_fields = $this->entity->getThirdPartySetting('custom_elements', 'custom_element_fields', []);
+    $display_options = $ce_fields[$field_name] ?? [];
 
-    // Override default values.
-    $field_row['weight']['#default_value'] = $display_options['weight'] ?? 0;
-    $field_row['region']['#default_value'] = $display_options['region'] ?? $display_component_options['region'] ?? 'hidden';
-    $field_row['type']['#default_value'] = $display_options['type'] ?? 'hidden';
+    // Set default values. If there is no any field configured yet let's take
+    // default values from display configuration.
+    $region_default = $display_options['region'] ?? 'hidden';
+    $weight_default = $display_options['weight'] ?? 0;
+    if (empty($ce_fields)) {
+      $display_component_options = $this->entity->getComponent($field_name);
+      $region_default = $display_component_options['region'] ?? 'hidden';
+      $weight_default = $display_component_options['weight'] ?? 0;
+    }
+    $field_row['region']['#default_value'] = $region_default;
+    $field_row['weight']['#default_value'] = $weight_default;
 
+    // Build default field value.
+    $field_prefix = 'field_';
+    // @todo Check if php 7 support is still needed.
+    if (str_starts_with($field_name, $field_prefix)) {
+      $field_name = substr($field_name, strlen($field_prefix));
+    }
     // Insert the label column.
     $label = [
       'label' => [
         '#type' => 'textfield',
         '#title' => $this->t('Name'),
         '#title_display' => 'invisible',
-        '#default_value' => $display_options['label'] ?? '',
-        '#placeholder' => str_replace('_', '-', substr($field_name, 6)),
+        '#default_value' => $display_options['label'] ?? $field_name,
         '#size' => 20,
         '#required' => $field_row['region']['#default_value'] !== 'hidden',
       ],
@@ -99,7 +132,11 @@ class EntityCustomElementsDisplayForm extends EntityDisplayFormBase {
     $field_row = array_slice($field_row, 0, $label_position + 2, TRUE) + $formatters + array_slice($field_row, $label_position, count($field_row) - 1, TRUE);
 
     // Hide plugin field as it was replaced with custom one.
-    $field_row['plugin']['#access'] = FALSE;
+    // @todo View display formatter select fields only visually hidden bu stay
+    //   on the form to not break draggable feature.
+    //   See .field-plugin-type class in Drupal.fieldUIDisplayOverview.field
+    //   If use #access = FALSE it will stop working.
+    $field_row['plugin']['type']['#attributes']['class'][] = 'hidden';
     $field_row['settings_edit']['#access'] = FALSE;
     $field_row['settings_summary']['#access'] = FALSE;
 
@@ -129,6 +166,7 @@ class EntityCustomElementsDisplayForm extends EntityDisplayFormBase {
       else {
         $options = $ce_fields[$field_name] ?? [];
         $options['type'] = $values['formatter'] ?? 'auto';
+        // @todo Better if slots automatically move to the end of the form?
         $options['weight'] = (int) $values['weight'];
         $options['region'] = $values['region'];
         // Only formatters have configurable label visibility.
@@ -163,20 +201,6 @@ class EntityCustomElementsDisplayForm extends EntityDisplayFormBase {
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state) {
-    $form['ce_name'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Element name'),
-      '#default_value' => $this->entity->getThirdPartySetting('custom_elements', 'custom_element_name', ''),
-      '#size' => 20,
-      '#required' => TRUE,
-    ];
-    return parent::buildForm($form, $form_state);
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function getEntityFromRouteMatch(RouteMatchInterface $route_match, $entity_type_id) {
     $route_parameters = $route_match->getParameters()->all();
     $bundle = $route_parameters['entity_type_id'];
@@ -205,7 +229,7 @@ class EntityCustomElementsDisplayForm extends EntityDisplayFormBase {
    * {@inheritdoc}
    */
   protected function getDefaultPlugin($field_type) {
-    return 'auto';
+    return $this->fieldTypes[$field_type]['default_formatter'] ?? NULL;
   }
 
   /**
@@ -254,6 +278,16 @@ class EntityCustomElementsDisplayForm extends EntityDisplayFormBase {
    * {@inheritdoc}
    */
   protected function alterSettingsSummary(array &$summary, PluginSettingsInterface $plugin, FieldDefinitionInterface $field_definition) {
+  }
+
+  /***
+   * Allows all fields and not only whose display is configurable.
+   *
+   * @return \Drupal\Core\Field\FieldDefinitionInterface[]
+   *   The array of field definitions
+   */
+  protected function getFieldDefinitions() {
+    return $this->entityFieldManager->getFieldDefinitions($this->entity->getTargetEntityTypeId(), $this->entity->getTargetBundle());
   }
 
 }

@@ -5,3 +5,4 @@ type: module
 core_version_requirement: ^9 || ^10
 dependencies:
   - custom_elements:custom_elements
+  - drupal:field_ui

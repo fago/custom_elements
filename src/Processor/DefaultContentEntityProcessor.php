@@ -95,6 +95,14 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
 
     // If custom element for given view mode was configured in UI then render it
     // accordingly.
+    // @todo I don't like to check if any fields are configured. Would be better
+    //   to check if it's enabled like
+    //   $display->getThirdPartySetting('custom_elements', 'enabled', FALSE);
+    //   But the problem is that it's not only about custom_elements_ui but more
+    //   generic. Wouldn't be better to have separate custom_elements_ui config?
+    //   Currently all custom_elements_ui third-party settings are under
+    //   custom_elements module that's probably not good and can confuse.
+
     $ce_display_fields = $display->getThirdPartySetting('custom_elements', 'custom_element_fields', []);
     if (!empty($ce_display_fields)) {
       $this->buildConfiguredCustomElement($entity, $element, $display);
@@ -174,7 +182,8 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
         switch ($field_options['type']) {
           // @todo Move implementation to separate service/plugin.
           case 'auto':
-            $this->processAuto($field_items, $custom_element, $field_options['is_slot'], $field_options['label'], $display->getMode());
+            $this->getCustomElementGenerator()->process($field_items, $custom_element, $display->getMode());
+
             break;
 
           case 'raw':
@@ -220,53 +229,6 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
       $elements[] = $block_element;
     }
     return $elements;
-  }
-
-  /**
-   * Automatically process field items and adds to the custom element.
-   *
-   * @param \Drupal\Core\Field\FieldItemListInterface $field_items
-   *   Field item list object.
-   * @param \Drupal\custom_elements\CustomElement $custom_element
-   *   The custom element to which to add it.
-   * @param bool $is_slot
-   *   Whether it should be rendered as slot.
-   * @param string $element_name
-   *   Configured element name.
-   * @param string $view_mode
-   *   The current view-mode.
-   */
-  protected function processAuto(FieldItemListInterface $field_items, CustomElement $custom_element, bool $is_slot, string $element_name, string $view_mode) {
-    if ($is_slot) {
-      $nested_elements = [];
-      foreach ($field_items as $field_item) {
-        $nested_element = new CustomElement();
-        $nested_element->setTagPrefix('field');
-        $nested_element->setTag($field_items->getFieldDefinition()->getType());
-        $this->getCustomElementGenerator()->process($field_item, $nested_element, $view_mode);
-        $nested_elements[] = $nested_element;
-      }
-      $custom_element->setSlotFromNestedElements($element_name, $nested_elements);
-    }
-    else {
-      if ($field_items instanceof EntityReferenceFieldItemListInterface) {
-        $entities = $field_items->referencedEntities();
-        array_filter($entities, function ($entity) {
-          return $entity->access('view');
-        });
-        $values = array_map(function ($entity) {
-          return $entity->label();
-        }, $entities);
-      }
-      else {
-        $property = $field_items->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName();
-        $values = array_column($field_items->getValue(), $property);
-      }
-      if (count($values) === 1) {
-        $values = reset($values);
-      }
-      $custom_element->setAttribute($element_name, $values);
-    }
   }
 
   /**
