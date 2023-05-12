@@ -1,7 +1,7 @@
 name: Custom Elements Test Paragraphs
 type: module
 description: Paragraphs as provided by Thunder.
-core_version_requirement: ^8.8 || ^9
+core_version_requirement: ^8.8 || ^9 || ^10
 package: Testing
 hidden: true
 dependencies:
