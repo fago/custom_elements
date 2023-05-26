@@ -1,0 +1,62 @@
+<?php
+
+namespace Drupal\Tests\custom_elements\Kernel;
+
+use Drupal\custom_elements\Entity\EntityCeDisplay;
+use Drupal\KernelTests\KernelTestBase;
+
+/**
+ * Tests the entity custom element display configuration entities.
+ *
+ * @group custom_elements
+ */
+class EntityCeDisplayTest extends KernelTestBase {
+
+  /**
+   * Modules to install.
+   *
+   * @var string[]
+   */
+  protected static $modules = [
+    'custom_elements',
+    'entity_test',
+    'user',
+    'field_test',
+  ];
+
+  /**
+   * Tests basic CRUD operations on entity custom element display objects.
+   */
+  public function testEntityCeDisplayCrud() {
+    $ce_display = EntityCeDisplay::create([
+      'targetEntityType' => 'entity_test',
+      'customElementName' => 'name_test',
+      'bundle' => 'entity_test',
+      'mode' => 'default',
+    ]);
+
+    // Check that arbitrary options are correctly stored.
+    $expected['component_1'] = [
+      'weight' => 10,
+      'third_party_settings' => ['field_test' => ['foo' => 'bar']],
+      'settings' => [],
+    ];
+    $ce_display->setComponent('component_1', $expected['component_1']);
+    $this->assertEquals($expected['component_1'], $ce_display->getComponent('component_1'));
+
+    // Check that the display can be properly saved and read back.
+    $ce_display->save();
+
+    // Load the entity.
+    $ce_display = EntityCeDisplay::load($ce_display->id());
+    $this->assertNotNull($ce_display, 'The entity was loaded successfully.');
+    $expected['component_1']['region'] = 'content';
+    $this->assertEquals($expected['component_1'], $ce_display->getComponent('component_1'));
+
+    // Delete the entity.
+    $ce_display_id = $ce_display->id();
+    $ce_display->delete();
+    $this->assertNull(EntityCeDisplay::load($ce_display_id), 'The entity was deleted successfully.');
+  }
+
+}

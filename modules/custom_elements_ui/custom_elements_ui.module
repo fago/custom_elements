@@ -6,19 +6,11 @@
  */
 
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
-use Drupal\custom_elements_ui\Form\EntityCustomElementsDisplayForm;
 use Drupal\field_ui\FieldUI;
-
-/**
- * Implements hook_entity_type_alter().
- */
-function custom_elements_ui_entity_type_alter(array &$entity_types) {
-  /** @var \Drupal\Core\Entity\EntityTypeInterface[] $entity_types */
-  $entity_types['entity_view_display']
-    ->setFormClass('custom_elements_builder', EntityCustomElementsDisplayForm::class);
-}
+use Drupal\custom_elements_ui\Plugin\Derivative\CustomElementsUiLocalTask;
 
 /**
  * Implements hook_form_FORM_ID_alter() for \Drupal\field_ui\Form\EntityViewDisplayEditForm.
@@ -30,21 +22,14 @@ function custom_elements_ui_form_entity_view_display_edit_form_alter(&$form, For
   $display_entity = $display_form->getEntity();
   $is_enabled = $display_entity->getThirdPartySetting('custom_elements', 'enabled', FALSE);
 
-  // Hide the table of fields custom_elements display is activated.
-  if ($is_enabled) {
-    $form['fields']['#access'] = FALSE;
-    $form['#fields'] = [];
-    $form['#extra'] = [];
-  }
-
-  $ce_builder_url = _custom_elements_ui_get_ce_display_form_url($display_entity);
-
+  // @todo Is needed here.
+  $ce_display_url = _custom_elements_ui_get_ce_display_form_url($display_entity);
   $form['manage_custom_element'] = [
     '#type' => 'link',
     '#title' => t('Manage custom element'),
     '#weight' => -10,
     '#attributes' => ['class' => ['button']],
-    '#url' => $ce_builder_url,
+    '#url' => $ce_display_url,
     '#access' => $is_enabled,
   ];
 
@@ -76,12 +61,6 @@ function _custom_elements_ui_entity_view_display_edit_form_submit($form, FormSta
   /** @var \Drupal\Core\Entity\Entity\EntityViewDisplay $display_entity */
   $display_entity = $display_form->getEntity();
   $display_entity->setThirdPartySetting('custom_elements', 'enabled', $enabled);
-  if (!$enabled) {
-    // Delete also related third party configuration from display entity.
-    // @todo Implement hook_uninstall?
-    $display_entity->unsetThirdPartySetting('custom_elements', 'custom_element_name');
-    $display_entity->unsetThirdPartySetting('custom_elements', 'custom_element_fields');
-  }
   // @todo Autogenerate fields and names from view display entity? Otherwise
   //   it stays required to submit form at least once.
   $display_entity->save();
@@ -112,4 +91,45 @@ function _custom_elements_ui_get_ce_display_form_url(EntityViewDisplay $display_
   $mode_component = ($mode === 'default') ? $mode : 'view_mode';
   $route_name = "entity.entity_ce_display.{$display_entity->getTargetEntityTypeId()}.{$mode_component}";
   return Url::fromRoute($route_name, $route_parameters);
+}
+
+/**
+ * Implements hook_entity_type_build().
+ */
+function custom_elements_ui_entity_type_build(array &$entity_types) {
+  /** @var \Drupal\Core\Entity\EntityTypeInterface[] $entity_types */
+  $entity_types['entity_ce_display']->setFormClass('edit', 'Drupal\custom_elements_ui\Form\EntityCustomElementsDisplayEditForm');
+}
+
+/**
+ * Implements hook_entity_operation().
+ */
+function custom_elements_ui_entity_operation(EntityInterface $entity) {
+  $operations = [];
+  $info = $entity->getEntityType();
+  // Add custom element display link if this entity type is the bundle of
+  // another and that type has field UI enabled.
+  if (($bundle_of = $info->getBundleOf()) && \Drupal::entityTypeManager()->getDefinition($bundle_of)->get('field_ui_base_route')) {
+    // @todo Check if CE activated?
+    if (\Drupal::currentUser()->hasPermission('administer ' . $bundle_of . ' custom elements display')) {
+      $operations['manage-ce-display'] = [
+        'title' => t('Manage CE display'),
+        'weight' => 25,
+        'url' => Url::fromRoute("entity.entity_ce_display.{$bundle_of}.default", [
+          $entity->getEntityTypeId() => $entity->id(),
+        ]),
+      ];
+    }
+  }
+
+  return $operations;
+}
+
+/**
+ * Implements hook_local_tasks_alter().
+ */
+function custom_elements_ui_local_tasks_alter(&$local_tasks) {
+  $container = \Drupal::getContainer();
+  $local_task = CustomElementsUiLocalTask::create($container, 'custom_elements_ui.local_tasks');
+  $local_task->alterLocalTasks($local_tasks);
 }

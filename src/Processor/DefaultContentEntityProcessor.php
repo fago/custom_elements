@@ -3,11 +3,9 @@
 namespace Drupal\custom_elements\Processor;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\Element;
@@ -15,6 +13,7 @@ use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay;
 use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
+use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -93,19 +92,19 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     $displays = EntityViewDisplay::collectRenderDisplays([$entity], $viewMode);
     $display = reset($displays);
 
-    // If custom element for given view mode was configured in UI then render it
-    // accordingly.
-    // @todo I don't like to check if any fields are configured. Would be better
-    //   to check if it's enabled like
-    //   $display->getThirdPartySetting('custom_elements', 'enabled', FALSE);
-    //   But the problem is that it's not only about custom_elements_ui but more
-    //   generic. Wouldn't be better to have separate custom_elements_ui config?
-    //   Currently all custom_elements_ui third-party settings are under
-    //   custom_elements module that's probably not good and can confuse.
+    // If for given $viewMode exists appropriate entity_ce_display then render
+    // it accordingly to that config.
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity_ce_display */
+    $entity_ce_display = $this->getEntityTypeManager()->getStorage('entity_ce_display')->load($display->id());
+    // Fallback to default view mode.
+    // @todo Little unsure if it's the best place for fallback logic.
+    if (empty($entity_ce_display) || !$entity_ce_display->status()) {
+      $default_id = $entity->getEntityTypeId() . '.' . $entity->bundle() . '.' . 'default';
+      $entity_ce_display = $this->getEntityTypeManager()->getStorage('entity_ce_display')->load($default_id);
+    }
 
-    $ce_display_fields = $display->getThirdPartySetting('custom_elements', 'custom_element_fields', []);
-    if (!empty($ce_display_fields)) {
-      $this->buildConfiguredCustomElement($entity, $element, $display);
+    if (!empty($entity_ce_display)) {
+      $this->buildConfiguredCustomElement($entity, $element, $entity_ce_display);
     }
     // Otherwise render it from layout builder config if enabled.
     elseif ($display->getThirdPartySetting('layout_builder', 'enabled')) {
@@ -165,30 +164,39 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
    *   The entity.
    * @param \Drupal\custom_elements\CustomElement $custom_element
    *   The custom element.
-   * @param \Drupal\Core\Entity\Display\EntityViewDisplayInterface $display
-   *   Entity view display entity.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $display
+   *   Entity custom element display entity.
    */
-  protected function buildConfiguredCustomElement(EntityInterface $entity, CustomElement $custom_element, EntityViewDisplayInterface $display) {
+  protected function buildConfiguredCustomElement(EntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display) {
     // Set custom element name if configured.
-    // @todo Should custom element name be optional in the form?
-    $ce_name = $display->getThirdPartySetting('custom_elements', 'custom_element_name');
-    if (!empty($ce_name)) {
-      $custom_element->setTag($ce_name);
-    }
-    $ce_display_fields = $display->getThirdPartySetting('custom_elements', 'custom_element_fields', []);
-    foreach ($ce_display_fields as $field_name => $field_options) {
+    $custom_element->setTag($display->getCustomElementName());
+    foreach ($display->getComponents() as $field_name => $field_component) {
       if ($this->fieldIsAccessible($entity, $field_name, $custom_element)) {
         $field_items = $entity->get($field_name);
-        switch ($field_options['type']) {
-          // @todo Move implementation to separate service/plugin.
+        switch ($field_component['type']) {
           case 'auto':
             $this->getCustomElementGenerator()->process($field_items, $custom_element, $display->getMode());
-
             break;
 
           case 'raw':
+            $this->processRaw($field_items, $custom_element, $field_component['is_slot'], $field_component['name']);
+
           default:
-            $this->processRaw($field_items, $custom_element, $field_options['is_slot'], $field_options['label']);
+            // Render the field using the selected view mode.
+            if ($field_component['is_slot']) {
+              $build = $field_items->view($display->getMode());
+              $custom_element->setSlotFromRenderArray($field_component['name'], $build);
+            }
+            else {
+              // @todo If it's just attribute then take raw value. It seems no a
+              // usecase but better have raw values for now.
+              $property = $field_items->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName();
+              $values = array_column($field_items->getValue(), $property);
+              if (count($values) === 1) {
+                $values = reset($values);
+              }
+              $custom_element->setAttribute($field_component['name'], $values);
+            }
             break;
         }
       }

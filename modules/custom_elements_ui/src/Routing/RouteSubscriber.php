@@ -59,37 +59,30 @@ class RouteSubscriber extends RouteSubscriberBase {
 
         // If the entity type has no bundles and it doesn't use {bundle} in its
         // admin path, use the entity type.
-        if (!str_contains($path, '{bundle}')) {
-          if (!$entity_type->hasKey('bundle')) {
-            $defaults['bundle'] = $entity_type_id;
-          }
-          else {
-            $defaults['bundle_key'] = $entity_type->getBundleEntityType();
-          }
+        if (strpos($path, '{bundle}') === FALSE) {
+          $defaults['bundle'] = !$entity_type->hasKey('bundle') ? $entity_type_id : '';
         }
 
         $route = new Route(
-          "$path/display/ce",
+          "$path/ce-display",
           [
-            '_entity_form' => 'entity_view_display.custom_elements_builder',
-            '_title' => 'Manage custom element',
+            '_entity_form' => 'entity_ce_display.edit',
+            '_title' => 'Manage Custom Element',
             'view_mode_name' => 'default',
           ] + $defaults,
-          // @todo Own access checking.
-          ['_field_ui_view_mode_access' => 'administer ' . $entity_type_id . ' display'],
+          ['_custom_elements_ui_view_mode_access' => 'administer ' . $entity_type_id . ' custom element display'],
           $options
         );
         $collection->add("entity.entity_ce_display.{$entity_type_id}.default", $route);
 
         $route = new Route(
-          "$path/display/{view_mode_name}/ce",
+          "$path/ce-display/{view_mode_name}",
           [
-            '_entity_form' => 'entity_view_display.custom_elements_builder',
-            // @todo Title callback.
-            '_title' => 'Manage custom element',
+            '_entity_form' => 'entity_ce_display.edit',
+            // @todo Title callback?
+            '_title' => 'Manage Custom Element',
           ] + $defaults,
-          // @todo Own access checking.
-          ['_field_ui_view_mode_access' => 'administer ' . $entity_type_id . ' display'],
+          ['_custom_elements_ui_view_mode_access' => 'administer ' . $entity_type_id . ' custom element display'],
           $options
         );
         $collection->add("entity.entity_ce_display.{$entity_type_id}.view_mode", $route);
@@ -102,7 +95,7 @@ class RouteSubscriber extends RouteSubscriberBase {
    */
   public static function getSubscribedEvents(): array {
     $events = parent::getSubscribedEvents();
-    $events[RoutingEvents::ALTER] = ['onAlterRoutes', -150];
+    $events[RoutingEvents::ALTER] = ['onAlterRoutes', -120];
     return $events;
   }
 
