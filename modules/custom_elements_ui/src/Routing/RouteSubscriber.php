@@ -67,7 +67,7 @@ class RouteSubscriber extends RouteSubscriberBase {
           "$path/ce-display",
           [
             '_entity_form' => 'entity_ce_display.edit',
-            '_title' => 'Manage Custom Element',
+            '_title' => 'Manage custom element display',
             'view_mode_name' => 'default',
           ] + $defaults,
           ['_custom_elements_ui_view_mode_access' => 'administer ' . $entity_type_id . ' custom element display'],
@@ -80,7 +80,7 @@ class RouteSubscriber extends RouteSubscriberBase {
           [
             '_entity_form' => 'entity_ce_display.edit',
             // @todo Title callback?
-            '_title' => 'Manage Custom Element',
+            '_title' => 'Manage custom element display',
           ] + $defaults,
           ['_custom_elements_ui_view_mode_access' => 'administer ' . $entity_type_id . ' custom element display'],
           $options

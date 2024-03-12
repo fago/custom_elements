@@ -26,7 +26,7 @@ function custom_elements_ui_form_entity_view_display_edit_form_alter(&$form, For
   $ce_display_url = _custom_elements_ui_get_ce_display_form_url($display_entity);
   $form['manage_custom_element'] = [
     '#type' => 'link',
-    '#title' => t('Manage custom element'),
+    '#title' => t('Manage custom element display'),
     '#weight' => -10,
     '#attributes' => ['class' => ['button']],
     '#url' => $ce_display_url,
@@ -113,7 +113,7 @@ function custom_elements_ui_entity_operation(EntityInterface $entity) {
     // @todo Check if CE activated?
     if (\Drupal::currentUser()->hasPermission('administer ' . $bundle_of . ' custom elements display')) {
       $operations['manage-ce-display'] = [
-        'title' => t('Manage CE display'),
+        'title' => t('Manage custom element display'),
         'weight' => 25,
         'url' => Url::fromRoute("entity.entity_ce_display.{$bundle_of}.default", [
           $entity->getEntityTypeId() => $entity->id(),

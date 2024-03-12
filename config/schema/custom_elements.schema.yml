@@ -25,8 +25,6 @@ custom_elements.entity_ce_display.*.*.*:
     customElementName:
       type: string
       label: 'Custom element name'
-    # @todo For is_slot logic we can consider collect fields in
-    # different region instead of checkbox.
     content:
       type: sequence
       label: 'Field custom element formatters'

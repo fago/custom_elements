@@ -7,8 +7,10 @@ use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\Element;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay;
@@ -39,13 +41,33 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
   protected $requestStack;
 
   /**
+   * The renderer.
+   *
+   * @var \Drupal\Core\Render\RendererInterface
+   */
+  protected $renderer;
+
+  /**
+   * The logger.
+   *
+   * @var \Drupal\Core\Logger\LoggerChannelFactoryInterface
+   */
+  protected $logger;
+
+  /**
    * DefaultContentEntityProcessor constructor.
    *
    * @param \Symfony\Component\HttpFoundation\RequestStack $request_stack
    *   The request stack.
+   * @param \Drupal\Core\Render\RendererInterface $renderer
+   *   The renderer.
+   * @param \Drupal\Core\Logger\LoggerChannelFactoryInterface $logger
+   *   The logger.
    */
-  public function __construct(RequestStack $request_stack) {
+  public function __construct(RequestStack $request_stack, RendererInterface $renderer, LoggerChannelFactoryInterface $logger) {
     $this->requestStack = $request_stack;
+    $this->renderer = $renderer;
+    $this->logger = $logger;
   }
 
   /**
@@ -103,23 +125,21 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
       $entity_ce_display = $this->getEntityTypeManager()->getStorage('entity_ce_display')->load($default_id);
     }
 
-    if (!empty($entity_ce_display)) {
-      $this->buildConfiguredCustomElement($entity, $element, $entity_ce_display);
-    }
-    // Otherwise render it from layout builder config if enabled.
-    elseif ($display->getThirdPartySetting('layout_builder', 'enabled')) {
+    // Render it from layout builder config if enabled.
+    // @todo: Solve it in issue #3426888.
+    if ($display->getThirdPartySetting('layout_builder', 'enabled')) {
       // Skip processing of the fields and let the layout builder render it all.
       $this->addLayoutBuilderContent($entity, $element, $display);
     }
-    // Or render every view mode component automatically.
-    else {
-      foreach ($display->getComponents() as $field_name => $options) {
-        if ($this->fieldIsAccessible($entity, $field_name, $element)) {
-          $this->getCustomElementGenerator()->process($entity->get($field_name), $element, $viewMode);
-        }
-      }
+    elseif (!empty($entity_ce_display)) {
+      $this->buildConfiguredCustomElement($entity, $element, $entity_ce_display);
     }
+    else {
+      $this->logger->get('custom_elements')->error('Default CE config is not available.');
+    }
+
   }
+
 
   /**
    * Add content of layout builder to the element.
@@ -157,6 +177,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     $custom_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build));
   }
 
+
   /**
    * Builds custom element from configuration.
    *
@@ -188,10 +209,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
               $custom_element->setSlotFromRenderArray($field_component['name'], $build);
             }
             else {
-              // @todo If it's just attribute then take raw value. It seems no a
-              // usecase but better have raw values for now.
-              $property = $field_items->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName();
-              $values = array_column($field_items->getValue(), $property);
+              $values = $field_items->getValue();
               if (count($values) === 1) {
                 $values = reset($values);
               }
@@ -238,6 +256,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     }
     return $elements;
   }
+
 
   /**
    * Fetch raw field items data and adds to the custom element.

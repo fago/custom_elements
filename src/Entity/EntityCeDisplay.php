@@ -54,7 +54,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   public function __construct(array $values, $entity_type) {
-    $this->pluginManager = \Drupal::service('plugin.manager.field.formatter');
+    $this->pluginManager = $this->getPluginManager();
 
     parent::__construct($values, $entity_type);
   }
@@ -105,7 +105,6 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   public function getPluginCollections() {
-    // @todo Check/correct.
     $configurations = [];
     foreach ($this->getComponents() as $field_name => $configuration) {
       if (!empty($configuration['type']) && ($field_definition = $this->getFieldDefinition($field_name))) {
@@ -131,13 +130,27 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
       $this->fieldDefinitions = $definitions;
       foreach ($this->fieldDefinitions as $field_definition) {
         if ($field_definition instanceof BaseFieldDefinition || $field_definition instanceof FieldDefinition) {
-          // Override displayConfigurable to true for all field definitions.
+          // We'd like to be able to configure all the fields thus override
+          // displayConfigurable to true for all field definitions.
           $field_definition->setDisplayConfigurable($this->displayContext, TRUE);
         }
       }
     }
 
     return $this->fieldDefinitions;
+  }
+
+  /**
+   * Gets the plugin manager.
+   *
+   * @return \Drupal\Component\Plugin\PluginManagerBase
+   *   The plugin manager.
+   */
+  public function getPluginManager() {
+    if (empty($this->pluginManager)) {
+      $this->pluginManager = \Drupal::service('plugin.manager.field.formatter');
+    }
+    return $this->pluginManager;
   }
 
 }
