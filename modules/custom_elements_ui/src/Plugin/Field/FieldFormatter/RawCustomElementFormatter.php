@@ -2,8 +2,8 @@
 
 namespace Drupal\custom_elements_ui\Plugin\Field\FieldFormatter;
 
-use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Field\FormatterBase;
 
 /**
  * Dummy plugin implementation of the 'raw' formatter.

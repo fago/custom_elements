@@ -9,8 +9,8 @@ use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
-use Drupal\field_ui\FieldUI;
 use Drupal\custom_elements_ui\Plugin\Derivative\CustomElementsUiLocalTask;
+use Drupal\field_ui\FieldUI;
 
 /**
  * Implements hook_form_FORM_ID_alter() for \Drupal\field_ui\Form\EntityViewDisplayEditForm.

@@ -5,8 +5,8 @@
  * Hooks specific to the module.
  */
 
-use Drupal\custom_elements\CustomElement;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\custom_elements\CustomElement;
 
 /**
  * Allows preparing custom element defaults before it is processed.

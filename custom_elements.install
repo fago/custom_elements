@@ -12,6 +12,11 @@ function custom_elements_install() {
   // Make sure our module comes after layout_builder.
   // @see custom_elements_module_implements_alter().
   module_set_weight('custom_elements', 10);
+
+  // Auto-generate default CE display config per entity type.
+  /** @var \Drupal\custom_elements\CustomElementsConfigGenerator $config_generator */
+  $config_generator = \Drupal::service('custom_elements.default_config_generator');
+  $config_generator->initializeConfig();
 }
 
 /**
@@ -31,4 +36,13 @@ function custom_elements_update_8202() {
     ->getEditable('custom_elements.settings')
     ->setData(['markup_style' => 'web_component'])
     ->save();
+}
+
+/**
+ * Auto-generate default CE display config per entity type.
+ */
+function custom_elements_update_8301() {
+  /** @var \Drupal\custom_elements\CustomElementsConfigGenerator $config_generator */
+  $config_generator = \Drupal::service('custom_elements.default_config_generator');
+  $config_generator->initializeConfig();
 }

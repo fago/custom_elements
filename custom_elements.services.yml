@@ -4,6 +4,11 @@ services:
     arguments: ['@module_handler', '@entity.repository']
     tags:
       - { name: service_collector, tag: custom_elements_processor, call: addProcessor }
+  custom_elements.default_config_generator:
+    class: Drupal\custom_elements\CustomElementsConfigGenerator
+    arguments: ['@entity_type.manager', '@entity_type.bundle.info']
+    tags:
+      - { name: 'event_subscriber' }
   custom_elements.normalizer:
     class: Drupal\custom_elements\CustomElementNormalizer
   custom_elements.processor.default_content_entity:
