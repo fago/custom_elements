@@ -120,6 +120,7 @@ class CustomElement implements CacheableDependencyInterface {
    *   The created custom element.
    */
   public static function create($tag = 'div') {
+    // @phpstan-ignore-next-line
     $element = new static();
     $element->setTag($tag);
     return $element;
@@ -264,6 +265,7 @@ class CustomElement implements CacheableDependencyInterface {
    * @return $this
    */
   public function setSlotFromRenderArray($key, array $build, string $tag = 'div', array $attributes = [], int $index = NULL, int $weight = 0) {
+    // @phpstan-ignore-next-line
     $markup = \Drupal::service('renderer')->renderPlain($build);
     // Add cache metadata as needed from the cache metadata attached to the
     // render array.

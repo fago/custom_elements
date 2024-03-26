@@ -81,13 +81,26 @@ class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInte
           $id = $entity_type_id . '.' . $bundle . '.default';
           $element_name = $entity_type_id . '-' . $bundle . '-default';
 
+          /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $config */
           $config = $storage->create([
             'id' => $id,
             'targetEntityType' => $entity_type_id,
             'bundle' => $bundle,
             'customElementName' => $element_name,
             'mode' => 'default',
+            'status' => TRUE,
           ]);
+
+          // These components must be set
+          // otherwise it breaks item generation.
+          $components = $config->getComponents();
+          if (!empty($components)) {
+            foreach ($components as $key => $component) {
+              $component['name'] = $key;
+              $component['is_slot'] = FALSE;
+              $config->setComponent($key, $component);
+            }
+          }
 
           $config->save();
         }

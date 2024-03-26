@@ -9,6 +9,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Provides dynamic permissions of the custom_elements_ui module.
+ *
+ * @phpstan-consistent-constructor
  */
 class CustomElementsUiPermissions implements ContainerInjectionInterface {
 

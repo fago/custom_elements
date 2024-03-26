@@ -69,6 +69,9 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     $this->image->save();
     $config = $this->config('custom_elements.settings');
     $config->save();
+
+    $config_generator = \Drupal::service('custom_elements.default_config_generator');
+    $config_generator->initializeConfig();
   }
 
   /**

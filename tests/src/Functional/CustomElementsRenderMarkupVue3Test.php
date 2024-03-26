@@ -71,6 +71,9 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
     $config = $this->config('custom_elements.settings');
     $config->set('markup_style', 'vue-3');
     $config->save();
+
+    $config_generator = \Drupal::service('custom_elements.default_config_generator');
+    $config_generator->initializeConfig();
   }
 
   /**

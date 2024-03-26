@@ -91,6 +91,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
    */
   public function getEntityTypeManager() {
     if (empty($this->entityTypeManager)) {
+      // @phpstan-ignore-next-line
       $this->entityTypeManager = \Drupal::entityTypeManager();
     }
     return $this->entityTypeManager;
@@ -126,7 +127,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     }
 
     // Render it from layout builder config if enabled.
-    // @todo: Solve it in issue #3426888.
+    // @todo Solve it in issue #3426888.
     if ($display->getThirdPartySetting('layout_builder', 'enabled')) {
       // Skip processing of the fields and let the layout builder render it all.
       $this->addLayoutBuilderContent($entity, $element, $display);
@@ -139,7 +140,6 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     }
 
   }
-
 
   /**
    * Add content of layout builder to the element.
@@ -176,7 +176,6 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     $custom_element->setSlotFromNestedElements('sections', $section_elements);
     $custom_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build));
   }
-
 
   /**
    * Builds custom element from configuration.
@@ -256,7 +255,6 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     }
     return $elements;
   }
-
 
   /**
    * Fetch raw field items data and adds to the custom element.
