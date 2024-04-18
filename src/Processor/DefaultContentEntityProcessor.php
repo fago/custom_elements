@@ -4,15 +4,16 @@ namespace Drupal\custom_elements\Processor;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
+use Drupal\custom_elements\CustomElementsFieldFormatterPluginManager;
 use Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay;
 use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
@@ -25,6 +26,20 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
 
   use CustomElementGeneratorTrait;
   use CustomElementsProcessorFieldUtilsTrait;
+
+  /**
+   * Custom element plugin manager.
+   *
+   * @var \Drupal\custom_elements\CustomElementsFieldFormatterPluginManager
+   */
+  protected $cePluginManager;
+
+  /**
+   * The entity field manager.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected $entityFieldManager;
 
   /**
    * The entity type manager.
@@ -63,11 +78,17 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
    *   The renderer.
    * @param \Drupal\Core\Logger\LoggerChannelFactoryInterface $logger
    *   The logger.
+   * @param \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager
+   *   The entity field manager.
+   * @param \Drupal\custom_elements\CustomElementsFieldFormatterPluginManager $ce_plugin_manager
+   *   Custom element plugin manager.
    */
-  public function __construct(RequestStack $request_stack, RendererInterface $renderer, LoggerChannelFactoryInterface $logger) {
+  public function __construct(RequestStack $request_stack, RendererInterface $renderer, LoggerChannelFactoryInterface $logger, EntityFieldManagerInterface $entity_field_manager, CustomElementsFieldFormatterPluginManager $ce_plugin_manager) {
     $this->requestStack = $request_stack;
     $this->renderer = $renderer;
     $this->logger = $logger;
+    $this->entityFieldManager = $entity_field_manager;
+    $this->cePluginManager = $ce_plugin_manager;
   }
 
   /**
@@ -133,7 +154,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
       $this->addLayoutBuilderContent($entity, $element, $display);
     }
     elseif (!empty($entity_ce_display)) {
-      $this->buildConfiguredCustomElement($entity, $element, $entity_ce_display);
+      $this->buildConfiguredCustomElement($entity, $element, $entity_ce_display, $viewMode);
     }
     else {
       $this->logger->get('custom_elements')->error('Default CE config is not available.');
@@ -178,49 +199,6 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
   }
 
   /**
-   * Builds custom element from configuration.
-   *
-   * @param \Drupal\Core\Entity\EntityInterface $entity
-   *   The entity.
-   * @param \Drupal\custom_elements\CustomElement $custom_element
-   *   The custom element.
-   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $display
-   *   Entity custom element display entity.
-   */
-  protected function buildConfiguredCustomElement(EntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display) {
-    // Set custom element name if configured.
-    $custom_element->setTag($display->getCustomElementName());
-    foreach ($display->getComponents() as $field_name => $field_component) {
-      if ($this->fieldIsAccessible($entity, $field_name, $custom_element)) {
-        $field_items = $entity->get($field_name);
-        switch ($field_component['type']) {
-          case 'auto':
-            $this->getCustomElementGenerator()->process($field_items, $custom_element, $display->getMode());
-            break;
-
-          case 'raw':
-            $this->processRaw($field_items, $custom_element, $field_component['is_slot'], $field_component['name']);
-
-          default:
-            // Render the field using the selected view mode.
-            if ($field_component['is_slot']) {
-              $build = $field_items->view($display->getMode());
-              $custom_element->setSlotFromRenderArray($field_component['name'], $build);
-            }
-            else {
-              $values = $field_items->getValue();
-              if (count($values) === 1) {
-                $values = reset($values);
-              }
-              $custom_element->setAttribute($field_component['name'], $values);
-            }
-            break;
-        }
-      }
-    }
-  }
-
-  /**
    * Converts the block content render array into custom elements.
    *
    * @param array $build
@@ -256,29 +234,40 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     return $elements;
   }
 
+
+
   /**
-   * Fetch raw field items data and adds to the custom element.
+   * Builds custom element from configuration.
    *
-   * @param \Drupal\Core\Field\FieldItemListInterface $field_items
-   *   Field item list object.
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity.
    * @param \Drupal\custom_elements\CustomElement $custom_element
-   *   The custom element to which to add it.
-   * @param bool $is_slot
-   *   Whether it should be rendered as slot.
-   * @param string $element_name
-   *   Configured element name.
+   *   The custom element.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $display
+   *   Entity custom element display entity.
+   * @param string $viewMode
+   *   Entity view mode.
    */
-  protected function processRaw(FieldItemListInterface $field_items, CustomElement $custom_element, bool $is_slot, string $element_name) {
-    $property = $field_items->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName();
-    $values = array_column($field_items->getValue(), $property);
-    if (count($values) === 1) {
-      $values = reset($values);
-    }
-    if ($is_slot) {
-      $custom_element->addSlot($element_name, $values);
-    }
-    else {
-      $custom_element->setAttribute($element_name, $values);
+  protected function buildConfiguredCustomElement(EntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display, string $viewMode) {
+    $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity->getEntityTypeId(), $entity->bundle());
+
+    // Set custom element name if configured.
+    $custom_element->setTag($display->getCustomElementName());
+    foreach ($display->getComponents() as $field_name => $field_component) {
+      if ($this->fieldIsAccessible($entity, $field_name, $custom_element)) {
+        if (isset($field_definitions[$field_name])) {
+          $field_definition = $entity->get($field_name)->getFieldDefinition();
+          /** @var \Drupal\custom_elements\CustomElementsFieldFormatterInterface $formatter */
+          $formatter = $this->cePluginManager->createInstance($field_component['ce_formatter'] ?? 'auto', [
+            'field_definition' => $field_definition,
+            'view_mode' => $viewMode,
+          ] + $field_component
+          );
+
+          $formatter->prepareBuild([$entity->get($field_name)]);
+          $formatter->build($entity->get($field_name), $custom_element);
+        }
+      }
     }
   }
 

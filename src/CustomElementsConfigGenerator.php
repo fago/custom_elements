@@ -98,6 +98,7 @@ class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInte
             foreach ($components as $key => $component) {
               $component['name'] = $key;
               $component['is_slot'] = FALSE;
+              $component['ce_formatter'] = 'auto';
               $config->setComponent($key, $component);
             }
           }

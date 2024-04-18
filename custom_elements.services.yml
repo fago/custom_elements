@@ -9,11 +9,15 @@ services:
     arguments: ['@entity_type.manager', '@entity_type.bundle.info']
     tags:
       - { name: 'event_subscriber' }
+  custom_elements.plugin.manager.field.custom_element_formatter:
+    class: Drupal\custom_elements\CustomElementsFieldFormatterPluginManager
+    arguments: ['@container.namespaces', '@cache.discovery', '@module_handler', '@plugin.manager.field.field_type']
+
   custom_elements.normalizer:
     class: Drupal\custom_elements\CustomElementNormalizer
   custom_elements.processor.default_content_entity:
     class: Drupal\custom_elements\Processor\DefaultContentEntityProcessor
-    arguments: ['@request_stack', '@renderer', '@logger.factory']
+    arguments: ['@request_stack', '@renderer', '@logger.factory', '@entity_field.manager', '@custom_elements.plugin.manager.field.custom_element_formatter']
     tags:
       - { name: custom_elements_processor, priority: -100 }
   custom_elements.processor.default_field_item_list:

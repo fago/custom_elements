@@ -384,13 +384,13 @@ EOF;
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
+<node-article-default type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
 <template #paragraphs>
 <pg-text type="text" view-mode="full">
 <p>Some example text</p>
 </pg-text>
 </template>
-</node>
+</node-article-default>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
