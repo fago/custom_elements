@@ -2,23 +2,23 @@
 
 namespace Drupal\custom_elements;
 
-use Drupal\Core\Entity\ContentEntityTypeInterface;
-
 /**
  * Custom Elements default config auto generator.
  */
 interface CustomElementsConfigGeneratorInterface {
 
   /**
-   * Auto-generate default CE display for a certain entity type.
+   * Creates default CE display for a certain entity type and bundle.
    *
-   * @param \Drupal\Core\Entity\ContentEntityTypeInterface $entity_type
-   *   Content entity type.
+   * @param string $entity_type_id
+   *   Entity type ID.
+   * @param string $bundle
+   *   Bundle name.
    */
-  public function createDefaultConfig(ContentEntityTypeInterface $entity_type): void;
+  public function createBundleDefaultConfig(string $entity_type_id, string $bundle): void;
 
   /**
-   * Auto-generate default CE display config per entity type.
+   * Auto-generates default CE display config per entity type.
    *
    * It only includes content entities.
    *

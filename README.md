@@ -39,7 +39,7 @@ syntax which can be enabled via config:
 ## Default rendering
 
 The module comes with Custom element processors that try to implement
-a reasonable default for content entities. This defaults can be further
+a reasonable default for content entities. These defaults can be further
 customized with custom modules as suiting, as shown by the included
 `custom_elements_thunder`example module.
 
@@ -55,12 +55,54 @@ and allows the contained blocks to render into custom elements markup.
 
 ## Custom element view modes
 
-By default, the modules does nothing unless an entity view-mode is prefixed
+By default, the module does nothing unless an entity view-mode is prefixed
 with `custom_elements. Every entity rendered with such a view mode is then
 automatically processed via the module, what might be useful for progressively
 decoupling parts of Drupal only. For that use case any Javascript libraries
 needed for rendering the markup may be added to the custom_elements/main
 library, which the module is attaching to custom element markup.
+
+## Custom element displays
+
+The default processor that renders a whole entity, makes use of "Custom element
+displays". When the custom_elements_ui module is enabled, these can be
+configured next to the "Manage display" option for Drupal's regular displays
+for entity bundles / view modes. There are some subtleties in when/how these
+displays are applied, when an entity is being rendered:
+
+* If an entity is rendered by Drupal's standard pipeline (e.g. as part of a
+  list of node teasers), custom elements only becomes active if Drupal's
+  regular display for the specified (or default) view mode has the "Use Custom
+  Element Display" option enabled.
+  * Other ways of rendering entities (which include "Rendering complete pages"
+    specified below) ignore this option and always activate custom elements.
+
+* If custom elements is activated and uses the default entity processor, it
+  ignores any custom element displays if Drupal's regular display has the "Use
+  Layout Builder" option enabled. Instead, custom elements are built according
+  to the configured layout.
+  * Unlike Drupal's regular displays, custom element displays are still visible
+    and available to be configured in this case, so they can be used by other
+    non-default processors.
+
+* When not using layout builder, custom elements renders a certain entity using
+  a display specific to the entity type/bundle, similarly to Drupal's standard
+  pipeline:
+  * If a custom elements display is available/enabled for the specified view
+    mode, then it is used.
+  * Otherwise, if a 'default' custom elements display is enabled, then it is
+    used.
+  * Otherwise, Drupal's regular display (for the specified view mode or
+    default) is taken as a basis: all enabled fields are rendered, with a
+    processor being automatically selected for each field (i.e. like the "Auto"
+    option in a custom elements display).
+
+So, unlike regular displays, the 'default' custom elements display is not
+always enabled.
+
+Regular displays are used (i.e. the default custom element display is disabled)
+by all Drupal installations that upgraded from v2, but any new entities/bundles
+created after the upgrade will have an enabled default.
 
 ## Rendering complete pages
 

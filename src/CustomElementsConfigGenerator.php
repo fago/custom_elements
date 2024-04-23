@@ -6,16 +6,13 @@ namespace Drupal\custom_elements;
 
 use Drupal\Core\Entity\ContentEntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
-use Drupal\Core\Entity\EntityTypeEvent;
-use Drupal\Core\Entity\EntityTypeEvents;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Custom elements default config generator service.
  */
-class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInterface, EventSubscriberInterface {
+class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInterface {
 
   /**
    * EntityTypeManager service.
@@ -47,65 +44,21 @@ class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInte
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents():array {
-    return [
-      EntityTypeEvents::CREATE => 'entityTypeCreate',
-    ];
-  }
+  public function createBundleDefaultConfig(string $entity_type_id, string $bundle):void {
+    if (!$this->configExists($entity_type_id, $bundle)) {
+      $id = $entity_type_id . '.' . $bundle . '.default';
+      $element_name = $entity_type_id . '-' . $bundle . '-default';
 
-  /**
-   * Applies config generation to entity type create.
-   */
-  public function entityTypeCreate(EntityTypeEvent $event):void {
-    $entity_type = $event->getEntityType();
-    // Just to make sure it always receives content entity type.
-    if ($this->isContentEntityType($entity_type)) {
-      $this->createDefaultConfig($event->getEntityType());
-    }
-  }
+      $config = $this->entityTypeManager->getStorage('entity_ce_display')->create([
+        'id' => $id,
+        'targetEntityType' => $entity_type_id,
+        'bundle' => $bundle,
+        'customElementName' => $element_name,
+        'mode' => 'default',
+        'status' => TRUE,
+      ]);
 
-  /**
-   * {@inheritdoc}
-   */
-  public function createDefaultConfig(ContentEntityTypeInterface $entity_type):void {
-    if ($this->isContentEntityType($entity_type) && $this->hasBundles($entity_type)) {
-      $entity_type_id = $entity_type->id();
-      $bundles = $this->getEntityBundles($entity_type);
-      $storage = $this->entityTypeManager->getStorage('entity_ce_display');
-
-      if (!empty($bundles)) {
-        foreach ($bundles as $bundle) {
-          if ($this->configExists($entity_type_id, $bundle)) {
-            continue;
-          }
-          $id = $entity_type_id . '.' . $bundle . '.default';
-          $element_name = $entity_type_id . '-' . $bundle . '-default';
-
-          /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $config */
-          $config = $storage->create([
-            'id' => $id,
-            'targetEntityType' => $entity_type_id,
-            'bundle' => $bundle,
-            'customElementName' => $element_name,
-            'mode' => 'default',
-            'status' => TRUE,
-          ]);
-
-          // These components must be set
-          // otherwise it breaks item generation.
-          $components = $config->getComponents();
-          if (!empty($components)) {
-            foreach ($components as $key => $component) {
-              $component['name'] = $key;
-              $component['is_slot'] = FALSE;
-              $component['ce_formatter'] = 'auto';
-              $config->setComponent($key, $component);
-            }
-          }
-
-          $config->save();
-        }
-      }
+      $config->save();
     }
   }
 
@@ -115,7 +68,11 @@ class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInte
   public function initializeConfig():void {
     $entities = $this->getContentEntityTypes();
     foreach ($entities as $entity_type) {
-      $this->createDefaultConfig($entity_type);
+      if ($this->isContentEntityType($entity_type) && $this->hasBundles($entity_type)) {
+        foreach ($this->getEntityBundles($entity_type) as $bundle) {
+          $this->createBundleDefaultConfig($entity_type->id(), $bundle);
+        }
+      }
     }
   }
 

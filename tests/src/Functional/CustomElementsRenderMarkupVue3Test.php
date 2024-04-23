@@ -72,8 +72,14 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
     $config->set('markup_style', 'vue-3');
     $config->save();
 
-    $config_generator = \Drupal::service('custom_elements.default_config_generator');
-    $config_generator->initializeConfig();
+    // Make paragraph field visible in CE display.
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display')->load('node.article.default');
+    $ce_display->setComponent('field_paragraphs', [
+      'ce_formatter' => 'auto',
+      'is_slot' => TRUE,
+    ]);
+    $ce_display->save();
   }
 
   /**
@@ -105,7 +111,8 @@ class CustomElementsRenderMarkupVue3Test extends BrowserTestBase {
   private function trim($string) {
     // Editors strip trailing spaces, so do so for the generated markup.
     // Besides that drop new lines.
-    return preg_replace("/ *\n/m", "", $string);
+    $string = preg_replace("/ *\n */m", "", $string);
+    return preg_replace("/> +</", "><", $string);
   }
 
   /**
@@ -385,12 +392,32 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
 <node-article-default type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-<template #paragraphs>
-<pg-text type="text" view-mode="full">
-<p>Some example text</p>
-</pg-text>
-</template>
+  <template #paragraphs>
+    <pg-text type="text" view-mode="full">
+      <p>Some example text</p>
+    </pg-text>
+  </template>
 </node-article-default>
+EOF;
+    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+
+    // Test behavior with missing CE display (situation post-upgrade-from-v2).
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display')->load('node.article.default');
+    $ce_display->setStatus(FALSE);
+    $ce_display->save();
+
+    $custom_element = $this->getCustomElementGenerator()
+      ->generate($this->node, 'full');
+    $markup = $this->renderCustomElement($custom_element);
+    $expected_markup = <<<EOF
+<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
+  <template #paragraphs>
+    <pg-text type="text" view-mode="full">
+      <p>Some example text</p>
+    </pg-text>
+  </template>
+</node>
 EOF;
     Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }

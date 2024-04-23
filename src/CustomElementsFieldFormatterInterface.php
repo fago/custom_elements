@@ -51,10 +51,8 @@ interface CustomElementsFieldFormatterInterface extends ConfigurableInterface, D
   public function prepareBuild(array $entities_items);
 
   /**
-   * Formats the field by building the custom element.
-   * The field data is formatted according the plugin configuration
-   * and the result added to the given custom element.
-   * 
+   * Adds formatted field items into a custom element.
+   *
    * @param \Drupal\Core\Field\FieldItemListInterface $items
    *   The field values to be rendered.
    * @param \Drupal\custom_elements\CustomElement $custom_element

@@ -302,7 +302,7 @@ class CustomElement implements CacheableDependencyInterface {
 
     // We do not support passing render arrays directly anymore.
     if (is_array($value)) {
-      trigger_error('Setting slot value to an array is deprecated in custom_elements:8.x-2.0 (alpha13) and is removed from custom_elements:8.x-3.0. Provide a CustomElement, MarkupInterface or a markup string. Treating content as a render array. See https://www.drupal.org/project/custom_elements/issues/3144191', E_USER_DEPRECATED);
+      @trigger_error('Setting slot value to an array is deprecated in custom_elements:8.x-2.0 (alpha13) and is removed from custom_elements:8.x-3.0. Provide a CustomElement, MarkupInterface or a markup string. Treating content as a render array. See https://www.drupal.org/project/custom_elements/issues/3144191', E_USER_DEPRECATED);
       return $this->setSlotFromRenderArray($key, $value, $tag, $attributes, $index, $weight);
     }
 

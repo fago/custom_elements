@@ -39,10 +39,7 @@ function custom_elements_update_8202() {
 }
 
 /**
- * Auto-generate default CE display config per entity type.
+ * Outdated - no action.
  */
 function custom_elements_update_8301() {
-  /** @var \Drupal\custom_elements\CustomElementsConfigGenerator $config_generator */
-  $config_generator = \Drupal::service('custom_elements.default_config_generator');
-  $config_generator->initializeConfig();
 }

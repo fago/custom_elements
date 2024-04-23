@@ -97,10 +97,7 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
    */
   protected function isSlot() {
     $config = $this->configuration;
-    if (array_key_exists('is_slot', $config)) {
-      return (bool) $config['is_slot'];
-    }
-    return FALSE;
+    return (bool) ($config['is_slot'] ?? FALSE);
   }
 
 }

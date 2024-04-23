@@ -70,8 +70,26 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     $config = $this->config('custom_elements.settings');
     $config->save();
 
-    $config_generator = \Drupal::service('custom_elements.default_config_generator');
-    $config_generator->initializeConfig();
+    // Enable fields that are also enabled in Core entity view displays.
+    $ce_storage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $ce_storage->load('node.article.default');
+    $ce_display->setComponent('field_paragraphs', [
+      'ce_formatter' => 'auto',
+      'is_slot' => TRUE,
+    ]);
+    $ce_display->setComponent('field_teaser_media', [
+      'ce_formatter' => 'auto',
+      'is_slot' => TRUE,
+    ]);
+    $ce_display->save();
+    $ce_display = $ce_storage->load('media.image.default');
+    $ce_display->setComponent('field_image', [
+      'ce_formatter' => 'auto',
+      'is_slot' => TRUE,
+    ]);
+    $ce_display->removeComponent('thumbnail');
+    $ce_display->save();
   }
 
   /**
@@ -103,7 +121,8 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   private function trim($string) {
     // Editors strip trailing spaces, so do so for the generated markup.
     // Besides that drop new lines.
-    return preg_replace("/ *\n/m", "", $string);
+    $string = preg_replace("/ *\n */m", "", $string);
+    return preg_replace("/> +</", "><", $string);
   }
 
   /**
@@ -357,13 +376,35 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     // The results should not contain unpublished media.
     $expected_markup = <<<EOF
-<node created="{$this->node->created->value}" title="test" type="article" uid="0" view-mode="full" >
-  <pg-text slot="paragraphs" type="text" view-mode="full">
+<node-article-default type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
+  <pg-text type="text" view-mode="full" slot="paragraphs">
+    <p>Some example text</p>
+  </pg-text>
+</node-article-default>
+EOF;
+    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+
+    // Test behavior with missing CE display (situation post-upgrade-from-v2).
+    $ce_storage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $ce_storage->load('node.article.default');
+    $ce_display->setStatus(FALSE);
+    $ce_display->save();
+    $ce_display = $ce_storage->load('media.image.default');
+    $ce_display->setStatus(FALSE);
+    $ce_display->save();
+
+    $custom_element = $this->getCustomElementGenerator()
+      ->generate($this->node, 'full');
+    $markup = $this->renderCustomElement($custom_element);
+    $expected_markup = <<<EOF
+<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
+  <pg-text type="text" view-mode="full" slot="paragraphs">
     <p>Some example text</p>
   </pg-text>
 </node>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
+    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
 
     // Create published media.
     $media2 = Media::create([
@@ -376,22 +417,47 @@ EOF;
 
     $this->node->field_teaser_media->setValue($media2);
     $this->node->field_paragraphs->setValue([]);
+
+    // First test situation post-upgrade-from-v2, then newer situation.
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
     // The results should contain published media.
     $expected_markup = <<<EOF
-<node created="{$this->node->created->value}" title="test" type="article" uid="0" view-mode="full" >
-  <drupal-media slot="teaser-media" type="image" view-mode="full">
+<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
+  <drupal-media type="image" view-mode="full" slot="teaser-media">
     <field-image slot="image">
       <div>
-        <img height="100" loading="lazy" src="{$this->image->uri->url}" width="88"/>
+        <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
       </div>
     </field-image>
   </drupal-media>
 </node>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
+    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+
+    $ce_display = $ce_storage->load('node.article.default');
+    $ce_display->setStatus(TRUE);
+    $ce_display->save();
+    $ce_display = $ce_storage->load('media.image.default');
+    $ce_display->setStatus(TRUE);
+    $ce_display->save();
+
+    $custom_element = $this->getCustomElementGenerator()
+      ->generate($this->node, 'full');
+    $markup = $this->renderCustomElement($custom_element);
+    $expected_markup = <<<EOF
+<node-article-default type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
+  <drupal-media-image-default type="image" view-mode="full" created="{$this->node->created->value}" uid="0" slot="teaser-media">
+    <field-image slot="image">
+      <div>
+        <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
+      </div>
+    </field-image>
+  </drupal-media-image-default>
+</node-article-default>
+EOF;
+    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
   }
 
 }

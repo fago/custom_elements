@@ -13,6 +13,7 @@ use Drupal\Core\Render\Element;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
+use Drupal\custom_elements\CustomElementsBlockRenderHelperTrait;
 use Drupal\custom_elements\CustomElementsFieldFormatterPluginManager;
 use Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay;
 use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
 
   use CustomElementGeneratorTrait;
+  use CustomElementsBlockRenderHelperTrait;
   use CustomElementsProcessorFieldUtilsTrait;
 
   /**
@@ -132,38 +134,32 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     assert($data instanceof ContentEntityInterface);
     $entity = $data;
 
-    // Process all fields enabled in the view mode by default.
+    // Check the "Use layout builder" setting on the original (non-CE) display.
+    // If a caller requires using a CE display, it must use a different
+    // processor, because there's no guarantee that it won't be ignored by this
+    // setting.
     $displays = EntityViewDisplay::collectRenderDisplays([$entity], $viewMode);
     $display = reset($displays);
-
-    // If for given $viewMode exists appropriate entity_ce_display then render
-    // it accordingly to that config.
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity_ce_display */
-    $entity_ce_display = $this->getEntityTypeManager()->getStorage('entity_ce_display')->load($display->id());
-    // Fallback to default view mode.
-    // @todo Little unsure if it's the best place for fallback logic.
-    if (empty($entity_ce_display) || !$entity_ce_display->status()) {
-      $default_id = $entity->getEntityTypeId() . '.' . $entity->bundle() . '.' . 'default';
-      $entity_ce_display = $this->getEntityTypeManager()->getStorage('entity_ce_display')->load($default_id);
-    }
-
-    // Render it from layout builder config if enabled.
-    // @todo Solve it in issue #3426888.
     if ($display->getThirdPartySetting('layout_builder', 'enabled')) {
       // Skip processing of the fields and let the layout builder render it all.
       $this->addLayoutBuilderContent($entity, $element, $display);
     }
-    elseif (!empty($entity_ce_display)) {
+    elseif ($entity_ce_display = $this->getCeRenderDisplay($entity, $viewMode)) {
       $this->buildConfiguredCustomElement($entity, $element, $entity_ce_display, $viewMode);
     }
     else {
-      $this->logger->get('custom_elements')->error('Default CE config is not available.');
+      // Default CE display is disabled: work off Core entity view display.
+      foreach ($display->getComponents() as $field_name => $options) {
+        if ($this->fieldIsAccessible($entity, $field_name, $element)) {
+          $this->getCustomElementGenerator()
+            ->process($entity->get($field_name), $element, $viewMode);
+        }
+      }
     }
-
   }
 
   /**
-   * Add content of layout builder to the element.
+   * Adds content of layout builder to the element.
    *
    * @param \Drupal\Core\Entity\EntityInterface $entity
    *   The entity.
@@ -199,44 +195,6 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
   }
 
   /**
-   * Converts the block content render array into custom elements.
-   *
-   * @param array $build
-   *   The render array.
-   * @param \Drupal\custom_elements\CustomElement $parent_element
-   *   The parent custom element to which content will be added.
-   *
-   * @return \Drupal\custom_elements\CustomElement[]
-   *   The list of generated custom elements.
-   */
-  protected function getElementsFromBlockContentRenderArray(array $build, CustomElement $parent_element) {
-    $elements = [];
-
-    foreach (Element::children($build, TRUE) as $key) {
-      if (isset($build[$key]['#cache'])) {
-        $parent_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build[$key]));
-      }
-      // Handle empty cache-only entries.
-      if (isset($build[$key]['#cache']) && count($build[$key]) == 1) {
-        continue;
-      }
-
-      if (isset($build[$key]['content']['#custom_element'])) {
-        $block_element = $build[$key]['content']['#custom_element'];
-      }
-      else {
-        // Un-clear render item, just forward through in a drupal-block tag.
-        $block_element = CustomElement::create('drupal-markup');
-        $block_element->setSlotFromRenderArray('default', $build[$key]);
-      }
-      $elements[] = $block_element;
-    }
-    return $elements;
-  }
-
-
-
-  /**
    * Builds custom element from configuration.
    *
    * @param \Drupal\Core\Entity\EntityInterface $entity
@@ -269,6 +227,33 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
         }
       }
     }
+  }
+
+  /**
+   * Gets the Custom Elements display that applies to the bundle/view mode.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity being rendered.
+   * @param string $viewMode
+   *   The view mode being rendered.
+   *
+   * @return \Drupal\custom_elements\Entity\EntityCeDisplayInterface|null
+   *   The applicable CE display, or NULL if none exist / all are disabled.
+   */
+  protected function getCeRenderDisplay(EntityInterface $entity, string $viewMode) {
+    $display_id = $entity->getEntityTypeId() . '.' . $entity->bundle() . '.' . $viewMode;
+    $entity_ce_display = $this->getEntityTypeManager()
+      ->getStorage('entity_ce_display')
+      ->load($display_id);
+    // Fallback to default view mode.
+    if (empty($entity_ce_display) || !$entity_ce_display->status()) {
+      $default_id = $entity->getEntityTypeId() . '.' . $entity->bundle() . '.' . 'default';
+      $entity_ce_display = $this->getEntityTypeManager()
+        ->getStorage('entity_ce_display')
+        ->load($default_id);
+    }
+
+    return $entity_ce_display && $entity_ce_display->status() ? $entity_ce_display : NULL;
   }
 
 }

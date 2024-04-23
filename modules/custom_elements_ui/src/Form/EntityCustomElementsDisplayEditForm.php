@@ -52,7 +52,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     PluginManagerBase $plugin_manager,
     EntityDisplayRepositoryInterface $entity_display_repository,
     EntityFieldManagerInterface $entity_field_manager,
-    CustomElementsFieldFormatterPluginManager $ce_formatter_plugin_manager
+    CustomElementsFieldFormatterPluginManager $ce_formatter_plugin_manager,
   ) {
     parent::__construct($field_type_manager, $plugin_manager, $entity_display_repository, $entity_field_manager);
     $this->customElementFormatterPluginManager = $ce_formatter_plugin_manager;
@@ -77,8 +77,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    */
   public function form(array $form, FormStateInterface $form_state) {
     $entity = $this->getEntity();
-    // @todo Or maybe set default name to be only entity_type_id?
-    //   i.e. default node processor generates custom_element with name "node".
     $default_name = implode('-', [
       $entity->getTargetEntityTypeId(),
       $entity->getTargetBundle(),

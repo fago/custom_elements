@@ -6,6 +6,7 @@
  */
 
 use Drupal\Component\Render\MarkupInterface;
+use Drupal\Core\Config\Entity\ConfigEntityBundleBase;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Render\BubbleableMetadata;
@@ -199,5 +200,17 @@ function custom_elements_entity_view_alter(array &$build, EntityInterface $entit
   // Alter the build array to apply custom elements rendering.
   if (!empty($build['#custom_elements_enabled'])) {
     $build['#theme'] = 'custom_element';
+  }
+}
+
+/**
+ * Implements hook_entity_insert().
+ */
+function custom_elements_entity_insert(EntityInterface $entity) {
+  if ($entity instanceof ConfigEntityBundleBase) {
+    $ehtity_type_id = $entity->getEntityType()->getBundleOf();
+    $bundle = $entity->id();
+    \Drupal::service('custom_elements.default_config_generator')
+      ->createBundleDefaultConfig($ehtity_type_id, $bundle);
   }
 }

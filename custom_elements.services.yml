@@ -7,8 +7,6 @@ services:
   custom_elements.default_config_generator:
     class: Drupal\custom_elements\CustomElementsConfigGenerator
     arguments: ['@entity_type.manager', '@entity_type.bundle.info']
-    tags:
-      - { name: 'event_subscriber' }
   custom_elements.plugin.manager.field.custom_element_formatter:
     class: Drupal\custom_elements\CustomElementsFieldFormatterPluginManager
     arguments: ['@container.namespaces', '@cache.discovery', '@module_handler', '@plugin.manager.field.field_type']
