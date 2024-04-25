@@ -21,7 +21,7 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function build(FieldItemListInterface $items, CustomElement $custom_element, $langcode = NULL) {
-    $this->processRaw($items, $custom_element, $this->isSlot(), $this->getFieldDefinition()->getName());
+    $this->processRaw($items, $custom_element, $this->isSlot(), $this->getComponentName());
   }
 
   /**
@@ -39,6 +39,7 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
   protected function processRaw(FieldItemListInterface $field_items, CustomElement $custom_element, bool $is_slot, string $element_name) {
     $property = $field_items->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName();
     $values = array_column($field_items->getValue(), $property);
+// @todo hmmmm look at cardinality?
     if (count($values) === 1) {
       $values = reset($values);
     }

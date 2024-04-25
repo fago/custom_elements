@@ -211,15 +211,15 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
 
     // Set custom element name if configured.
     $custom_element->setTag($display->getCustomElementName());
-    foreach ($display->getComponents() as $field_name => $field_component) {
+    foreach ($display->getComponents() as $field_name => $display_component) {
       if ($this->fieldIsAccessible($entity, $field_name, $custom_element)) {
         if (isset($field_definitions[$field_name])) {
           $field_definition = $entity->get($field_name)->getFieldDefinition();
           /** @var \Drupal\custom_elements\CustomElementsFieldFormatterInterface $formatter */
-          $formatter = $this->cePluginManager->createInstance($field_component['ce_formatter'] ?? 'auto', [
+          $formatter = $this->cePluginManager->createInstance($display_component['ce_formatter'] ?? 'auto', [
             'field_definition' => $field_definition,
             'view_mode' => $viewMode,
-          ] + $field_component
+          ] + $display_component
           );
 
           $formatter->prepareBuild([$entity->get($field_name)]);

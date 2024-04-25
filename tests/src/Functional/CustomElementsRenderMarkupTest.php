@@ -67,8 +67,6 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
       'uri' => 'public://example.jpg',
     ]);
     $this->image->save();
-    $config = $this->config('custom_elements.settings');
-    $config->save();
 
     // Enable fields that are also enabled in Core entity view displays.
     $ce_storage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
@@ -101,12 +99,37 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    * @return string
    *   The rendered markup.
    */
-  private function renderCustomElement(CustomElement $element) {
+  protected function renderCustomElement(CustomElement $element) {
     $render = [
       '#theme' => 'custom_element',
       '#custom_element' => $element,
     ];
     return (string) $this->container->get('renderer')->renderPlain($render);
+  }
+
+  /**
+   * Compares multiline XML fragments.
+   *
+   * @param string $expected_markup
+   *   Expected string.
+   * @param string $tested_markup
+   *   String to be tested.
+   * @param bool $compare_as_text
+   *   Do not compare as XML (which means e.g. it's OK for attributes to be
+   *   reordered, explicit closing tag == self-closing tag, ...). As of PHP8.1,
+   *   some PHPunit configurations do not report the actual XML comparison
+   *   error. Pass TRUE:
+   *   - if the format of the XML (e.g. the way a tag is closed) matters;
+   *   - if the markup isn't valid XML;
+   *   - (temporarily?) if it's not clear why a test is failing.
+   */
+  protected function assertXmlEquals($expected_markup, $tested_markup, $compare_as_text = FALSE) {
+    if ($compare_as_text) {
+      Assert::assertEquals($this->trim($expected_markup), $this->trim($tested_markup));
+    }
+    else {
+      Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($tested_markup));
+    }
   }
 
   /**
@@ -118,7 +141,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    * @return string
    *   Trimmed sting.
    */
-  private function trim($string) {
+  protected function trim($string) {
     // Editors strip trailing spaces, so do so for the generated markup.
     // Besides that drop new lines.
     $string = preg_replace("/ *\n */m", "", $string);
@@ -152,9 +175,6 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
         'format' => 'restricted_html',
       ],
     ]);
-    $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
-    ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
@@ -164,7 +184,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   <p><strong>Some</strong> example text</p>
 </pg-text>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
+    $this->assertXmlEquals($expected_markup, $markup);
   }
 
   /**
@@ -187,13 +207,13 @@ EOF;
   <p><strong>Some</strong> example text</p>
 </pg-quote>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
+    $this->assertXmlEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphLinkProcessor
    */
-  public function doTestLinkParagraph() {
+  public function doTestLinkParagraph($expected_markup = '', $force_compare_text = FALSE) {
     $paragraph = Paragraph::create([
       'type' => 'link',
       'field_link' => [
@@ -205,16 +225,18 @@ EOF;
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
-    $expected_markup = <<<EOF
-<pg-link href="http://example.com" title="Example site" type="link" view-mode="full"/>
-EOF;
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
+    if (!$expected_markup) {
+      $expected_markup = <<<EOF
+  <pg-link href="http://example.com" title="Example site" type="link" view-mode="full"/>
+  EOF;
+    }
+    $this->assertXmlEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTwitterProcessor
    */
-  public function doTestTwitterParagraph() {
+  public function doTestTwitterParagraph($expected_markup = '', $force_compare_text = FALSE) {
     $paragraph = Paragraph::create([
       'type' => 'twitter',
       'field_media' => [
@@ -228,16 +250,18 @@ EOF;
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
-    $expected_markup = <<<EOF
+    if (!$expected_markup) {
+      $expected_markup = <<<EOF
 <pg-twitter src="https://twitter.com/the_real_fago/status/1189191210709049344" type="twitter" view-mode="full"/>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
+    }
+    $this->assertXmlEquals($expected_markup, $markup, $force_compare_text);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphVideoProcessor
    */
-  public function doTestVideoParagraph() {
+  public function doTestVideoParagraph($expected_markup = '', $force_compare_text = FALSE) {
     $paragraph = Paragraph::create([
       'type' => 'video',
       'field_video' => [
@@ -251,10 +275,12 @@ EOF;
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
-    $expected_markup = <<<EOF
+    if (!$expected_markup) {
+      $expected_markup = <<<EOF
 <pg-video src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg" type="video" view-mode="full"/>
 EOF;
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($markup));
+    }
+    $this->assertXmlEquals($expected_markup, $markup, $force_compare_text);
   }
 
   /**
@@ -288,7 +314,7 @@ EOF;
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
    */
-  public function doTestGalleryParagraph() {
+  public function doTestGalleryParagraph($expected_markup = '', $force_compare_text = FALSE) {
     $media_image_data = [
       'bundle' => 'image',
       'thumbnail' => [
@@ -321,8 +347,24 @@ EOF;
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
+    if (!$expected_markup) {
+      $expected_json = $this->expectedGalleryParagraphJson();
+      $expected_markup = <<<EOF
+<pg-gallery sources="$expected_json" type="gallery" view-mode="full"/>
+EOF;
+    }
+    $this->assertXmlEquals($expected_markup, $markup, $force_compare_text);
+  }
+
+  /**
+   * Returns dynamic expected value (so other test class can use it too).
+   *
+   * @return string
+   *   Expected value.
+   */
+  protected function expectedGalleryParagraphJson() {
     $image_url = $this->image->uri->url;
-    $expected_json = htmlspecialchars(json_encode([
+    return htmlspecialchars(json_encode([
       [
         'url' => $image_url,
         'thumbnail-url' => $image_url,
@@ -337,11 +379,6 @@ EOF;
 ',
       ],
     ]));
-    $expected_markup = <<<EOF
-<pg-gallery sources="$expected_json" type="gallery" view-mode="full"/>
-EOF;
-    // Editors strip trailing spaces, so do so for the generated markup.
-    Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim(str_replace("    \n", "\n", $markup)));
   }
 
   /**

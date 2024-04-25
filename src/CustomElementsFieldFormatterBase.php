@@ -93,11 +93,24 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   }
 
   /**
+   * Gets the display component's configured name.
+   */
+  protected function getComponentName() {
+    return $this->configuration['name'] ?? '';
+  }
+
+  /**
+   * Gets the display component's configured weight.
+   */
+  protected function getComponentWeight() {
+    return $this->configuration['weight'] ?? 0;
+  }
+
+  /**
    * Checks that item is a slot or not.
    */
   protected function isSlot() {
-    $config = $this->configuration;
-    return (bool) ($config['is_slot'] ?? FALSE);
+    return (bool) ($this->configuration['is_slot'] ?? FALSE);
   }
 
 }
