@@ -11,11 +11,9 @@ use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Field\PluginSettingsInterface;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Url;
 use Drupal\custom_elements\CustomElementsFieldFormatterPluginManager;
 use Drupal\field_ui\FieldUI;
-use Drupal\field_ui\Form\EntityDisplayFormBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -24,7 +22,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @internal
  *   Form classes are internal.
  */
-class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
+class EntityCustomElementsDisplayEditForm extends CustomElementsEntityDisplayFormBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $displayContext = 'view';
 
   /**
    * The custom element formatter plugin manager.
@@ -84,7 +87,8 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     ]);
     $form['custom_element_name'] = [
       '#type' => 'textfield',
-      '#title' => $this->t('Custom Element Name'),
+      '#title' => $this->t('Custom element name'),
+      '#description' => $this->t('Defines the custom element which is going to be used for the display. There must be a matching implementation in the frontend to render the display.'),
       '#default_value' => $this->entity->getCustomElementName() ?? $default_name,
       '#size' => 20,
       '#required' => TRUE,
@@ -109,7 +113,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     // Insert the name column.
     $ce_row_fields['name'] = [
       '#type' => 'textfield',
-      '#title' => $this->t('Name'),
+      '#title' => $this->t('Attribute / Slot name'),
       '#title_display' => 'invisible',
       '#default_value' => $display_options['name'] ?? $field_name,
       '#size' => 20,
@@ -124,13 +128,12 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#default_value' => $display_options['is_slot'] ?? FALSE,
     ];
 
-    $ce_formatter_default = $display_options['ce_formatter'] ?? FALSE;
-    $ce_row_fields['ce_formatter'] = [
+    $ce_row_fields['formatter'] = [
       '#type' => 'select',
-      '#title' => $this->t('Custom Element Formatter'),
-      '#options' => $this->getApplicableCeFormatterOptions($field_definition),
+      '#title' => $this->t('Custom element formatter'),
+      '#options' => $this->getApplicablePluginOptions($field_definition),
       '#title_display' => 'invisible',
-      '#default_value' => $ce_formatter_default,
+      '#default_value' => $display_options['formatter'] ?? 'auto',
     ];
 
     // Add needed fields on specific position.
@@ -149,10 +152,13 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     // Update CE specific values.
     $form_values = $form_state->getValues();
     foreach ($form['#fields'] as $field_name) {
-      $component_options = $entity->getComponent($field_name);
       $values = $form_values['fields'][$field_name];
-      if ($values['region'] !== 'hidden') {
-        $component_options['ce_formatter'] = $values['ce_formatter'];
+      if ($values['region'] == 'hidden') {
+        $entity->removeComponent($field_name);
+      }
+      else {
+        $component_options = $entity->getComponent($field_name);
+        $component_options['formatter'] = $values['formatter'];
         $component_options['name'] = $values['name'];
         $component_options['is_slot'] = (bool) $values['is_slot'];
         $entity->setComponent($field_name, $component_options);
@@ -169,21 +175,14 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     return [
       $this->t('Field'),
       $this->t('Weight'),
-      $this->t('Parent'),
-      $this->t('Region'),
-      $this->t('Name'),
+      $this->t('Label display'),
+    // Orginal "Region".
+      $this->t('Display'),
+      $this->t('Attribute / Slot name'),
       $this->t('Is Slot'),
-      $this->t('Custom Element Formatter'),
-      ['data' => $this->t('Formatter'), 'colspan' => 3],
+      $this->t('Formatter'),
+      ['data' => $this->t('Core formatter settings (todo: remove dropdown)'), 'colspan' => 3],
     ];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getEntityFromRouteMatch(RouteMatchInterface $route_match, $entity_type_id) {
-    $route_parameters = $route_match->getParameters()->all();
-    return $this->getEntityDisplay($route_parameters['entity_type_id'], $route_parameters['bundle'], $route_parameters['view_mode_name']);
   }
 
   /**
@@ -193,37 +192,14 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     $entity_ce_display_storage = $this->entityTypeManager->getStorage('entity_ce_display');
     $entity_ce_display_id = $entity_type_id . '.' . $bundle . '.' . $mode;
     $entity_ce_display = $entity_ce_display_storage->load($entity_ce_display_id);
-    // Generate entity_ce_display entity from appropriate entity_view_display
-    // when open form for the first time.
+    // Create new display when opening the form the first time.
     if (empty($entity_ce_display)) {
-      // @todo Generate default in a better way?
-      $entity_view_display = $this->entityDisplayRepository->getViewDisplay($entity_type_id, $bundle, $mode);
-      if (!empty($entity_view_display) && $entity_view_display->access('view')) {
-        /** @var \Drupal\custom_elements\Entity\EntityCeDisplay $entity_ce_display */
-        $entity_ce_display = $entity_ce_display_storage->create([
-          'targetEntityType' => $entity_type_id,
-          'bundle' => $bundle,
-          'mode' => $mode,
-        ]);
-        // Copy basic components options from entity_view_display entity.
-        foreach ($entity_view_display->getComponents() as $name => $component) {
-          $ce_component = [
-            'weight' => $component['weight'] ?? 0,
-            'region' => $component['region'] ?? 'hidden',
-          ];
-          // Add more options.
-          if (!empty($component['type'])) {
-            $ce_component['type'] = $component['type'];
-          }
-          if (!empty($component['settings'])) {
-            $ce_component['settings'] = $component['settings'];
-          }
-          if (!empty($component['third_party_settings'])) {
-            $ce_component['third_party_settings'] = $component['third_party_settings'];
-          }
-          $entity_ce_display->setComponent($name, $ce_component);
-        }
-      }
+      /** @var \Drupal\custom_elements\Entity\EntityCeDisplay $entity_ce_display */
+      $entity_ce_display = $entity_ce_display_storage->create([
+        'targetEntityType' => $entity_type_id,
+        'bundle' => $bundle,
+        'mode' => $mode,
+      ]);
     }
     return $entity_ce_display;
   }
@@ -232,8 +208,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * {@inheritdoc}
    */
   protected function getDefaultPlugin($field_type) {
-    // @todo We can change to "auto" by default here.
-    return $this->fieldTypes[$field_type]['default_formatter'] ?? NULL;
+    return 'auto';
   }
 
   /**
@@ -294,21 +269,21 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
   }
 
   /**
-   * Returns an array of applicable CE formatter options for a field.
-   *
-   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
-   *   The field definition.
-   *
-   * @return array
-   *   An array of applicable CE formatter options.
+   * {@inheritDoc}
    */
-  protected function getApplicableCeFormatterOptions(FieldDefinitionInterface $field_definition) {
+  protected function getApplicablePluginOptions(FieldDefinitionInterface $field_definition) {
     $options = $this->customElementFormatterPluginManager->getOptions($field_definition->getType());
     $applicable_options = [];
-    foreach ($options as $option => $label) {
-      $plugin_class = DefaultFactory::getPluginClass($option, $this->customElementFormatterPluginManager->getDefinition($option));
-      if ($plugin_class::isApplicable($field_definition)) {
-        $applicable_options[$option] = $label;
+    foreach ($options as $plugin_id => $label) {
+      $plugin_class = DefaultFactory::getPluginClass($plugin_id, $this->customElementFormatterPluginManager->getDefinition($plugin_id));
+      try {
+        if ($plugin_class::isApplicable($plugin_id, $field_definition)) {
+          $applicable_options[$plugin_id] = $label;
+        }
+      }
+      catch (\Exception $exception) {
+        $this->logger('custom_elements')
+          ->warning($this->t('Error when determining compatible plugins: @error', ['@error' => $exception->getMessage()]));
       }
     }
     return $applicable_options;

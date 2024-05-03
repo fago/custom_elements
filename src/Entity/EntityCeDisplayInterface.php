@@ -27,4 +27,12 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
    */
   public function setCustomElementName(string $name);
 
+  /**
+   * {@inheritDoc}
+   *
+   * @return \Drupal\custom_elements\CustomElementsFieldFormatterInterface|null
+   *   The plugin, or NULL.
+   */
+  public function getRenderer($field_name);
+
 }

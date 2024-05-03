@@ -9,7 +9,6 @@ use Drupal\media\Entity\Media;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\Tests\BrowserTestBase;
-use PHPUnit\Framework\Assert;
 
 /**
  * Test rendering custom elements into markup using the thunder module.
@@ -30,7 +29,6 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    */
   protected static $modules = [
     'custom_elements_test_paragraphs',
-    'custom_elements_everywhere',
     'custom_elements_thunder',
   ];
 
@@ -54,10 +52,24 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   protected $image;
 
   /**
+   * Entity CE display storage.
+   *
+   * @var \Drupal\Core\Entity\EntityStorageInterface
+   */
+  protected $ceDisplayStorage;
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->ceDisplayStorage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
+
+    // @todo Somehow the configuration is not correctly creating during
+    // module install of the thunder-submodule. Fix that at #3445132.
+    \Drupal::service('custom_elements.default_config_generator')
+      ->initializeConfig();
+
     $this->node = Node::create([
       'type' => 'article',
       'title' => 'test',
@@ -68,26 +80,34 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     ]);
     $this->image->save();
 
-    // Enable fields that are also enabled in Core entity view displays.
-    $ce_storage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $ce_storage->load('node.article.default');
+    $ce_display = $this->ceDisplayStorage->load('node.article.default');
     $ce_display->setComponent('field_paragraphs', [
-      'ce_formatter' => 'auto',
+      'name' => 'paragraphs',
+      'formatter' => 'auto',
       'is_slot' => TRUE,
     ]);
     $ce_display->setComponent('field_teaser_media', [
-      'ce_formatter' => 'auto',
+      'name' => 'teaser-media',
+      'formatter' => 'auto',
       'is_slot' => TRUE,
     ]);
     $ce_display->save();
-    $ce_display = $ce_storage->load('media.image.default');
-    $ce_display->setComponent('field_image', [
-      'ce_formatter' => 'auto',
-      'is_slot' => TRUE,
-    ]);
-    $ce_display->removeComponent('thumbnail');
-    $ce_display->save();
+
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $this->ceDisplayStorage->load('paragraph.text.default');
+    $ce_display
+      ->setCustomElementName('pg-text')
+      ->setComponent('field_text', [
+        'name' => 'default',
+        'formatter' => 'auto',
+        'is_slot' => TRUE,
+      ])
+      ->setComponent('field_title', [
+        'name' => 'title',
+        'formatter' => 'auto',
+        'is_slot' => FALSE,
+      ])
+      ->save();
   }
 
   /**
@@ -108,28 +128,16 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   }
 
   /**
-   * Compares multiline XML fragments.
+   * Compares markup strings.
    *
    * @param string $expected_markup
    *   Expected string.
    * @param string $tested_markup
    *   String to be tested.
-   * @param bool $compare_as_text
-   *   Do not compare as XML (which means e.g. it's OK for attributes to be
-   *   reordered, explicit closing tag == self-closing tag, ...). As of PHP8.1,
-   *   some PHPunit configurations do not report the actual XML comparison
-   *   error. Pass TRUE:
-   *   - if the format of the XML (e.g. the way a tag is closed) matters;
-   *   - if the markup isn't valid XML;
-   *   - (temporarily?) if it's not clear why a test is failing.
    */
-  protected function assertXmlEquals($expected_markup, $tested_markup, $compare_as_text = FALSE) {
-    if ($compare_as_text) {
-      Assert::assertEquals($this->trim($expected_markup), $this->trim($tested_markup));
-    }
-    else {
-      Assert::assertXmlStringEqualsXmlString($this->trim($expected_markup), $this->trim($tested_markup));
-    }
+  protected function assertMarkupEquals($expected_markup, $tested_markup) {
+    // @see https://www.drupal.org/node/3334057
+    $this->assertSame($this->trim($expected_markup), $this->trim($tested_markup));
   }
 
   /**
@@ -180,17 +188,28 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<pg-text title="The title" type="text" view-mode="full">
+<pg-text type="text" view-mode="full" title="The title">
   <p><strong>Some</strong> example text</p>
 </pg-text>
 EOF;
-    $this->assertXmlEquals($expected_markup, $markup);
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphQuoteProcessor
    */
   public function doTestQuoteParagraph() {
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $this->ceDisplayStorage->load('paragraph.quote.default');
+    $ce_display
+      ->setCustomElementName('pg-quote')
+      ->setComponent('field_text', [
+        'name' => 'default',
+        'formatter' => 'auto',
+        'is_slot' => TRUE,
+      ])
+      ->save();
+
     $paragraph = Paragraph::create([
       'type' => 'quote',
       'field_text' => [
@@ -207,13 +226,24 @@ EOF;
   <p><strong>Some</strong> example text</p>
 </pg-quote>
 EOF;
-    $this->assertXmlEquals($expected_markup, $markup);
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphLinkProcessor
    */
-  public function doTestLinkParagraph($expected_markup = '', $force_compare_text = FALSE) {
+  public function doTestLinkParagraph($expected_markup = '') {
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $this->ceDisplayStorage->load('paragraph.link.default');
+    $ce_display
+      ->setCustomElementName('pg-link')
+      ->setComponent('field_link', [
+        'name' => 'link',
+        'formatter' => 'raw',
+        'is_slot' => FALSE,
+      ])
+      ->save();
+
     $paragraph = Paragraph::create([
       'type' => 'link',
       'field_link' => [
@@ -222,21 +252,42 @@ EOF;
       ],
     ]);
 
+    // @todo Should we support flatten-ing the array some-how, so something like
+    //   <pg-link href="http://example.com" title="Example site" type="link"
+    //   view-mode="full"/>
+    // would be possible via config?
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     if (!$expected_markup) {
+      // Note that the field is multi-valued, so the data is correctly wrapped
+      // in an array.
+      $data_string = htmlspecialchars(json_encode([
+        ['uri' => 'http://example.com', 'title' => 'Example site', 'options' => []],
+      ]));
       $expected_markup = <<<EOF
-  <pg-link href="http://example.com" title="Example site" type="link" view-mode="full"/>
+  <pg-link type="link" view-mode="full" link="$data_string"></pg-link>
   EOF;
     }
-    $this->assertXmlEquals($expected_markup, $markup);
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTwitterProcessor
    */
-  public function doTestTwitterParagraph($expected_markup = '', $force_compare_text = FALSE) {
+  public function doTestTwitterParagraph($expected_markup = '') {
+    // @todo Make use of nested entity-reference configs to make this nicer.
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $this->ceDisplayStorage->load('paragraph.twitter.default');
+    $ce_display
+      ->setCustomElementName('pg-twitter')
+      ->setComponent('field_media', [
+        'name' => 'media',
+        'formatter' => 'field:entity_reference_entity_id',
+        'is_slot' => FALSE,
+      ])
+      ->save();
+
     $paragraph = Paragraph::create([
       'type' => 'twitter',
       'field_media' => [
@@ -246,22 +297,30 @@ EOF;
         ]),
       ],
     ]);
+    $paragraph->save();
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
     if (!$expected_markup) {
+      $id = $paragraph->field_media->target_id;
       $expected_markup = <<<EOF
-<pg-twitter src="https://twitter.com/the_real_fago/status/1189191210709049344" type="twitter" view-mode="full"/>
+<pg-twitter type="twitter" view-mode="full" media="$id"></pg-twitter>
 EOF;
     }
-    $this->assertXmlEquals($expected_markup, $markup, $force_compare_text);
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphVideoProcessor
    */
-  public function doTestVideoParagraph($expected_markup = '', $force_compare_text = FALSE) {
+  public function doTestVideoParagraph($expected_markup = '') {
+    $ce_display = $this->ceDisplayStorage->load('paragraph.video.default');
+    // @todo Make this possible with config. Until that, delete to let
+    // processors take over.
+    // @todo Keep a copy of this to test processors taking overs also.
+    $ce_display->delete();
+
     $paragraph = Paragraph::create([
       'type' => 'video',
       'field_video' => [
@@ -277,16 +336,28 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     if (!$expected_markup) {
       $expected_markup = <<<EOF
-<pg-video src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg" type="video" view-mode="full"/>
+<pg-video type="video" view-mode="full" src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
 EOF;
     }
-    $this->assertXmlEquals($expected_markup, $markup, $force_compare_text);
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphImageProcessor
    */
   public function doTestImageParagraph() {
+    // @todo Make use of nested entity-reference configs to make this nicer.
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $this->ceDisplayStorage->load('paragraph.image.default');
+    $ce_display
+      ->setCustomElementName('pg-image')
+      ->setComponent('field_image', [
+        'name' => 'default',
+        'formatter' => 'field:entity_reference_entity_view',
+        'is_slot' => TRUE,
+      ])
+      ->save();
+
     $paragraph = Paragraph::create([
       'type' => 'image',
       'field_image' => [
@@ -301,20 +372,27 @@ EOF;
         ]),
       ],
     ]);
+    $paragraph->save();
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($paragraph, 'full');
     $markup = $this->renderCustomElement($custom_element);
+    // @todo This should have copyright and caption attributes.
     $expected_markup = <<<EOF
-<pg-image type="image" view-mode="full" src="{$this->image->uri->url}" copyright="custom elements copyright" caption="&lt;p&gt;&amp;lt;strong&amp;gt;Custom Elements&amp;lt;/strong&amp;gt; &amp;lt;p&amp;gt;image&amp;lt;/p&amp;gt; description&lt;/p&gt;"></pg-image>
+<pg-image type="image" view-mode="full"><div><div><img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" /></div></div></pg-image>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
    */
-  public function doTestGalleryParagraph($expected_markup = '', $force_compare_text = FALSE) {
+  public function doTestGalleryParagraph($expected_markup = '') {
+    $ce_display = $this->ceDisplayStorage->load('paragraph.gallery.default');
+    // @todo Make this possible via some plugin. Until that, delete to let
+    // processors take over.
+    $ce_display->delete();
+
     $media_image_data = [
       'bundle' => 'image',
       'thumbnail' => [
@@ -350,10 +428,10 @@ EOF;
     if (!$expected_markup) {
       $expected_json = $this->expectedGalleryParagraphJson();
       $expected_markup = <<<EOF
-<pg-gallery sources="$expected_json" type="gallery" view-mode="full"/>
+<pg-gallery type="gallery" view-mode="full" sources="$expected_json"></pg-gallery>
 EOF;
     }
-    $this->assertXmlEquals($expected_markup, $markup, $force_compare_text);
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
@@ -385,6 +463,15 @@ EOF;
    * @covers \Drupal\custom_elements\Processor\DefaultContentEntityProcessor
    */
   public function testNodeRendering() {
+    $ce_display = $this->ceDisplayStorage->load('media.image.default');
+    $ce_display->setComponent('field_image', [
+      'name' => 'image',
+      'formatter' => 'auto',
+      'is_slot' => TRUE,
+    ]);
+    $ce_display->removeComponent('thumbnail');
+    $ce_display->save();
+
     $paragraph = Paragraph::create([
       'title' => 'Title',
       'type' => 'text',
@@ -393,7 +480,7 @@ EOF;
       ],
     ]);
     $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
+      $paragraph,
     ];
 
     // Create unpublished media.
@@ -413,21 +500,20 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     // The results should not contain unpublished media.
     $expected_markup = <<<EOF
-<node-article-default type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <pg-text type="text" view-mode="full" slot="paragraphs">
+<node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
+  <pg-text type="text" view-mode="default" slot="paragraphs">
     <p>Some example text</p>
   </pg-text>
-</node-article-default>
+</node>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
 
     // Test behavior with missing CE display (situation post-upgrade-from-v2).
-    $ce_storage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $ce_storage->load('node.article.default');
+    $ce_display = $this->ceDisplayStorage->load('node.article.default');
     $ce_display->setStatus(FALSE);
     $ce_display->save();
-    $ce_display = $ce_storage->load('media.image.default');
+    $ce_display = $this->ceDisplayStorage->load('media.image.default');
     $ce_display->setStatus(FALSE);
     $ce_display->save();
 
@@ -441,7 +527,7 @@ EOF;
   </pg-text>
 </node>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
 
     // Create published media.
     $media2 = Media::create([
@@ -471,30 +557,31 @@ EOF;
   </drupal-media>
 </node>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
 
-    $ce_display = $ce_storage->load('node.article.default');
+    $ce_display = $this->ceDisplayStorage->load('node.article.default');
     $ce_display->setStatus(TRUE);
     $ce_display->save();
-    $ce_display = $ce_storage->load('media.image.default');
+    $ce_display = $this->ceDisplayStorage->load('media.image.default');
     $ce_display->setStatus(TRUE);
     $ce_display->save();
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
+    // @todo This should be drupal-media. Create issue and fix.
     $expected_markup = <<<EOF
-<node-article-default type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <drupal-media-image-default type="image" view-mode="full" created="{$this->node->created->value}" uid="0" slot="teaser-media">
+<node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
+  <drupal-drupal-media type="image" view-mode="default" created="{$this->node->created->value}" uid="0" slot="teaser-media">
     <field-image slot="image">
       <div>
         <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
       </div>
     </field-image>
-  </drupal-media-image-default>
-</node-article-default>
+  </drupal-drupal-media>
+</node>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
 }

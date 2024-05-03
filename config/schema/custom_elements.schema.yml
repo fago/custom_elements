@@ -32,7 +32,7 @@ custom_elements.entity_ce_display.*.*.*:
         type: mapping
         label: 'Field custom element formatter'
         mapping:
-          type:
+          formatter:
             type: string
             label: 'Custom element formatter type machine name'
           label:

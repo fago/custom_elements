@@ -63,24 +63,19 @@ class CustomElementsFieldFormatterPluginManager extends DefaultPluginManager {
     if (!isset($this->formatterOptions)) {
       $options = [];
       $field_types = $this->fieldTypeManager->getDefinitions();
-      $formatter_types = $this->getDefinitions();
-      uasort($formatter_types, ['Drupal\Component\Utility\SortArray', 'sortByWeightElement']);
-      foreach ($formatter_types as $name => $formatter_type) {
-        // @todo For some reason it is some not complete "string" formatter.
-        //   Filter it out.
-        if (empty($formatter_type['id'])) {
-          continue;
-        }
+      $definitions = $this->getDefinitions();
+      uasort($definitions, ['Drupal\Component\Utility\SortArray', 'sortByWeightElement']);
+      foreach ($definitions as $name => $definition) {
         // Empty field_types means that applicable for all.
-        if (empty($formatter_type['field_types'])) {
+        if (empty($definition['field_types'])) {
           foreach (array_keys($field_types) as $formatter_field_type) {
-            $options[$formatter_field_type][$name] = $formatter_type['label'];
+            $options[$formatter_field_type][$name] = $definition['label'];
           }
         }
-        foreach ($formatter_type['field_types'] as $formatter_field_type) {
+        foreach ($definition['field_types'] as $formatter_field_type) {
           // Check that the field type exists.
           if (isset($field_types[$formatter_field_type])) {
-            $options[$formatter_field_type][$name] = $formatter_type['label'];
+            $options[$formatter_field_type][$name] = $definition['label'];
           }
         }
       }

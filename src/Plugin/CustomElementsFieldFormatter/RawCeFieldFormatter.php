@@ -2,6 +2,8 @@
 
 namespace Drupal\custom_elements\Plugin\CustomElementsFieldFormatter;
 
+use Drupal\Component\Render\MarkupInterface;
+use Drupal\Component\Serialization\Json;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\custom_elements\CustomElement;
@@ -37,14 +39,13 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
    *   Configured element name.
    */
   protected function processRaw(FieldItemListInterface $field_items, CustomElement $custom_element, bool $is_slot, string $element_name) {
-    $property = $field_items->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName();
-    $values = array_column($field_items->getValue(), $property);
-// @todo hmmmm look at cardinality?
-    if (count($values) === 1) {
+    $values = $field_items->getValue();
+    // Make single-value fields flat by default.
+    if ($field_items->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1) {
       $values = reset($values);
     }
     if ($is_slot) {
-      $custom_element->addSlot($element_name, $values);
+      $custom_element->addSlot($element_name, is_scalar($values) || $values instanceof MarkupInterface ? $values : Json::encode($values));
     }
     else {
       $custom_element->setAttribute($element_name, $values);
@@ -55,6 +56,7 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
+    // Nothing needed.
     return [];
   }
 
@@ -62,7 +64,7 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    // @todo Implement submitConfigurationForm() method.
+    // Nothing needed.
   }
 
 }

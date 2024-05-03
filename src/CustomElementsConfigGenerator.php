@@ -57,7 +57,8 @@ class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInte
         'mode' => 'default',
         'status' => TRUE,
       ]);
-
+      // Note that the entity class takes care of setting suiting defaults.
+      // @see \Drupal\custom_elements\Entity\EntityCeDisplay::postCreate()
       $config->save();
     }
   }
@@ -68,7 +69,7 @@ class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInte
   public function initializeConfig():void {
     $entities = $this->getContentEntityTypes();
     foreach ($entities as $entity_type) {
-      if ($this->isContentEntityType($entity_type) && $this->hasBundles($entity_type)) {
+      if ($this->isContentEntityType($entity_type)) {
         foreach ($this->getEntityBundles($entity_type) as $bundle) {
           $this->createBundleDefaultConfig($entity_type->id(), $bundle);
         }
@@ -116,11 +117,8 @@ class CustomElementsConfigGenerator implements CustomElementsConfigGeneratorInte
    */
   protected function configExists(string $entity_type_id, string $bundle):bool {
     $id = $entity_type_id . '.' . $bundle . '.default';
-    if ($this->entityTypeManager->getStorage('entity_ce_display')->load($id) !== NULL) {
-      return TRUE;
-    }
-
-    return FALSE;
+    $config = $this->entityTypeManager->getStorage('entity_ce_display')->load($id);
+    return $config ? TRUE : FALSE;
   }
 
   /**

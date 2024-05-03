@@ -4,7 +4,6 @@ namespace Drupal\Tests\custom_elements\Functional;
 
 use Drupal\custom_elements\CustomElement;
 use Drupal\paragraphs\Entity\Paragraph;
-use PHPUnit\Framework\Assert;
 
 /**
  * Test rendering custom elements into Vue3 markup.
@@ -41,43 +40,26 @@ class CustomElementsRenderMarkupVue3Test extends CustomElementsRenderMarkupTest 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphLinkProcessor
    */
-  public function doTestLinkParagraph($expected_markup = '', $force_compare_text = FALSE) {
+  public function doTestLinkParagraph($expected_markup = '') {
+    $data_string = htmlspecialchars(json_encode([
+      ['uri' => 'http://example.com', 'title' => 'Example site', 'options' => []],
+    ]));
     $expected_markup = <<<EOF
-<pg-link type="link" view-mode="full" title="Example site" href="http://example.com"></pg-link>
+<pg-link type="link" view-mode="full" :link="$data_string"></pg-link>
 EOF;
-    parent::doTestLinkParagraph($expected_markup, TRUE);
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTwitterProcessor
-   */
-  public function doTestTwitterParagraph($expected_markup = '', $force_compare_text = FALSE) {
-    $expected_markup = <<<EOF
-<pg-twitter type="twitter" view-mode="full" src="https://twitter.com/the_real_fago/status/1189191210709049344"></pg-twitter>
-EOF;
-    parent::doTestTwitterParagraph($expected_markup, TRUE);
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphVideoProcessor
-   */
-  public function doTestVideoParagraph($expected_markup = '', $force_compare_text = FALSE) {
-    $expected_markup = <<<EOF
-<pg-video type="video" view-mode="full" src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
-EOF;
-    parent::doTestVideoParagraph($expected_markup, TRUE);
+    parent::doTestLinkParagraph($expected_markup);
   }
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
    */
-  public function doTestGalleryParagraph($expected_markup = '', $force_compare_text = FALSE) {
+  public function doTestGalleryParagraph($expected_markup = '') {
     $expected_json = $this->expectedGalleryParagraphJson();
     // Parent's output difference: "sources" vs ":sources". (Not the end tag.)
     $expected_markup = <<<EOF
 <pg-gallery type="gallery" view-mode="full" :sources="$expected_json"></pg-gallery>
 EOF;
-    parent::doTestGalleryParagraph($expected_markup, TRUE);
+    parent::doTestGalleryParagraph($expected_markup);
   }
 
   /**
@@ -108,17 +90,13 @@ EOF;
 
     $expected_markup = <<<EOF
 <test-list>
-<template #paragraphs>
-<pg-text type="text" view-mode="full">
-<p>Some example text for first paragraph</p>
-</pg-text>
-<pg-text type="text" view-mode="full">
-<p>Some another example text</p>
-</pg-text>
-</template>
+  <template #paragraphs>
+    <pg-text type="text" view-mode="full"><p>Some example text for first paragraph</p></pg-text>
+    <pg-text type="text" view-mode="full"><p>Some another example text</p></pg-text>
+  </template>
 </test-list>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
@@ -136,26 +114,26 @@ EOF;
       ],
     ]);
     $this->node->field_paragraphs = [
-      0 => ['entity' => $paragraph],
+      $paragraph,
     ];
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<node-article-default type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
+<node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
   <template #paragraphs>
-    <pg-text type="text" view-mode="full">
+    <pg-text type="text" view-mode="default">
       <p>Some example text</p>
     </pg-text>
   </template>
-</node-article-default>
+</node>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
 
     // Test behavior with missing CE display (situation post-upgrade-from-v2).
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display')->load('node.article.default');
+    $ce_display = $this->ceDisplayStorage->load('node.article.default');
     $ce_display->setStatus(FALSE);
     $ce_display->save();
 
@@ -171,7 +149,7 @@ EOF;
   </template>
 </node>
 EOF;
-    Assert::assertEquals($this->trim($expected_markup), $this->trim($markup));
+    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
 }

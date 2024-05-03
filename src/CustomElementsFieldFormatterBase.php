@@ -11,6 +11,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Base class for 'CustomElementsFieldFormatter' plugin implementations.
  *
+ * We have to support PluginSettingsInterface. For that we map its API
+ * for getting and retrieving settings to its new API: plugin configuration.
+ * That way, plugin settings and configuration are synonmous.
+ *
+ * Furthermore, third-party-settings are not supported by default.
+ *
  * @ingroup custom_element_formatter
  */
 abstract class CustomElementsFieldFormatterBase extends PluginBase implements CustomElementsFieldFormatterInterface, ContainerFactoryPluginInterface {
@@ -26,19 +32,14 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   /**
    * {@inheritdoc}
    */
-  public function summary() {
-    return [];
+  public function prepareBuild(array $entities_items) {
+    // Nothing by default.
   }
 
   /**
    * {@inheritdoc}
    */
-  public function prepareBuild(array $entities_items) {}
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function isApplicable(FieldDefinitionInterface $field_definition) {
+  public static function isApplicable(string $plugin_id, FieldDefinitionInterface $field_definition) {
     // By default, formatters are available for all fields.
     return TRUE;
   }
@@ -81,7 +82,7 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
    * Gets field definition object.
    */
   protected function getFieldDefinition() {
-    // It was added to the PluginConfiguration by.
+    // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
     return $this->configuration['field_definition'];
   }
 
@@ -89,6 +90,7 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
    * Gets the current view mode.
    */
   protected function getViewMode() {
+    // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
     return $this->configuration['view_mode'];
   }
 
@@ -111,6 +113,105 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
    */
   protected function isSlot() {
     return (bool) ($this->configuration['is_slot'] ?? FALSE);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function settingsForm(array $form, FormStateInterface $form_state) {
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function settingsSummary() {
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function defaultSettings() {
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSettings() {
+    return $this->getConfiguration();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSetting($key) {
+    return $$this->configuration[$key] ?? NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setSettings(array $settings) {
+    $this->configuration = $settings;
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setSetting($key, $value) {
+    $this->configuration[$key] = $value;
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getThirdPartySettings($module = NULL) {
+    // Note: Not supported by default, but core-field formatters need it.
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getThirdPartySetting($module, $key, $default = NULL) {
+    // Note: Not supported by default, but core-field formatters need it.
+    return $default;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setThirdPartySetting($module, $key, $value) {
+    // Note: Not supported by default, but core-field formatters need it.
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function unsetThirdPartySetting($module, $key) {
+    // Note: Not supported by default, but core-field formatters need it.
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getThirdPartyProviders() {
+    // Note: Not supported by default, but core-field formatters need it.
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function onDependencyRemoval(array $dependencies) {
+    // Note: Not supported by default, but core-field formatters need it.
+    return FALSE;
   }
 
 }

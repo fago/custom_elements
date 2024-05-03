@@ -134,6 +134,33 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     assert($data instanceof ContentEntityInterface);
     $entity = $data;
 
+    $displays = EntityViewDisplay::collectRenderDisplays([$entity], $viewMode);
+    $display = reset($displays);
+    foreach ($display->getComponents() as $field_name => $options) {
+      if ($this->fieldIsAccessible($entity, $field_name, $element)) {
+        $this->getCustomElementGenerator()
+          ->process($entity->get($field_name), $element, $viewMode);
+      }
+    }
+  }
+
+  /**
+   * Builds the custom element for the entity.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity.
+   * @param \Drupal\custom_elements\CustomElement $element
+   *   The custom element to add to.
+   * @param string $viewMode
+   *   The view mode to build.
+   *
+   * @see \Drupal\custom_elements\CustomElementGenerator::generate
+   *
+   * @todo Move this to the generator.
+   *
+   * @internal
+   */
+  public function buildEntity(ContentEntityInterface $entity, CustomElement $element, $viewMode) {
     // Check the "Use layout builder" setting on the original (non-CE) display.
     // If a caller requires using a CE display, it must use a different
     // processor, because there's no guarantee that it won't be ignored by this
@@ -148,13 +175,9 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
       $this->buildConfiguredCustomElement($entity, $element, $entity_ce_display, $viewMode);
     }
     else {
-      // Default CE display is disabled: work off Core entity view display.
-      foreach ($display->getComponents() as $field_name => $options) {
-        if ($this->fieldIsAccessible($entity, $field_name, $element)) {
-          $this->getCustomElementGenerator()
-            ->process($entity->get($field_name), $element, $viewMode);
-        }
-      }
+      // When no configuration is there or enabled, fall back to invoking
+      // processors for the entity.
+      $this->getCustomElementGenerator()->process($entity, $element, $viewMode);
     }
   }
 
@@ -207,21 +230,12 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
    *   Entity view mode.
    */
   protected function buildConfiguredCustomElement(EntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display, string $viewMode) {
-    $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity->getEntityTypeId(), $entity->bundle());
-
-    // Set custom element name if configured.
+    // Forward custom element name if configured.
     $custom_element->setTag($display->getCustomElementName());
     foreach ($display->getComponents() as $field_name => $display_component) {
       if ($this->fieldIsAccessible($entity, $field_name, $custom_element)) {
-        if (isset($field_definitions[$field_name])) {
-          $field_definition = $entity->get($field_name)->getFieldDefinition();
-          /** @var \Drupal\custom_elements\CustomElementsFieldFormatterInterface $formatter */
-          $formatter = $this->cePluginManager->createInstance($display_component['ce_formatter'] ?? 'auto', [
-            'field_definition' => $field_definition,
-            'view_mode' => $viewMode,
-          ] + $display_component
-          );
-
+        if ($formatter = $display->getRenderer($field_name)) {
+          // @todo Move prepareBuild to prepareView phase.
           $formatter->prepareBuild([$entity->get($field_name)]);
           $formatter->build($entity->get($field_name), $custom_element);
         }

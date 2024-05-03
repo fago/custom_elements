@@ -208,9 +208,9 @@ function custom_elements_entity_view_alter(array &$build, EntityInterface $entit
  */
 function custom_elements_entity_insert(EntityInterface $entity) {
   if ($entity instanceof ConfigEntityBundleBase) {
-    $ehtity_type_id = $entity->getEntityType()->getBundleOf();
+    $entity_type_id = $entity->getEntityType()->getBundleOf();
     $bundle = $entity->id();
     \Drupal::service('custom_elements.default_config_generator')
-      ->createBundleDefaultConfig($ehtity_type_id, $bundle);
+      ->createBundleDefaultConfig($entity_type_id, $bundle);
   }
 }

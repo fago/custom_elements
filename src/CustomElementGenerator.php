@@ -89,23 +89,18 @@ class CustomElementGenerator {
   }
 
   /**
-   * Generates a custom element tag for the given entity and view mode.
+   * Gets the defaults to apply for the given entity and view mode.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity
-   *   Entity to process.
+   *   The entity.
    * @param string $viewMode
-   *   View mode used for rendering field values into slots.
-   * @param string|null $langcode
-   *   (optional) For which language the entity should be rendered, defaults to
-   *   the current content language.
+   *   The view mode.
    *
    * @return \Drupal\custom_elements\CustomElement
-   *   Extracted custom elements containing data attributes and slots.
+   *   A new custom element with the defaults set.
    */
-  public function generate(ContentEntityInterface $entity, string $viewMode, string $langcode = NULL) {
+  public function getEntityDefaults(ContentEntityInterface $entity, $viewMode) {
     $custom_element = new CustomElement();
-    // Get desired entity translation.
-    $entity = $this->entityRepository->getTranslationFromContext($entity, $langcode);
     $custom_element->addCacheableDependency($entity);
 
     // By default output tags like drupal-node, drupal-comment and for
@@ -124,7 +119,6 @@ class CustomElementGenerator {
     }
     $custom_element->setTag($tag);
     $custom_element->setTagPrefix($prefix);
-
     // Add the bundle as type.
     if ($entity->bundle() != $entity->getEntityTypeId()) {
       $custom_element->setAttribute('type', $entity->bundle());
@@ -134,9 +128,36 @@ class CustomElementGenerator {
 
     // Allow altering the element for the given before and after.
     $this->moduleHandler->alter('custom_element_entity_defaults', $custom_element, $entity, $viewMode);
-    $this->process($entity, $custom_element, $viewMode);
-    $this->moduleHandler->alter('custom_element_entity', $custom_element, $entity, $viewMode);
+    return $custom_element;
+  }
 
+  /**
+   * Generates a custom element tag for the given entity and view mode.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   Entity to process.
+   * @param string $viewMode
+   *   View mode used for rendering field values into slots.
+   * @param string|null $langcode
+   *   (optional) For which language the entity should be rendered, defaults to
+   *   the current content language.
+   *
+   * @return \Drupal\custom_elements\CustomElement
+   *   Extracted custom elements containing data attributes and slots.
+   */
+  public function generate(ContentEntityInterface $entity, string $viewMode, string $langcode = NULL) {
+    // Get desired entity translation.
+    $entity = $this->entityRepository->getTranslationFromContext($entity, $langcode);
+    $custom_element = $this->getEntityDefaults($entity, $viewMode);
+    // By default, invoke the default entity processor - regardless of
+    // priorities. This makes use of the config and layout-builder based
+    // rendering first, and only falls back to other processors last.
+    // @todo Refactor and move config and layout-builder based rendering
+    // out of default_content_entity processor, but invoke it here.
+    // @phpstan-ignore-next-line
+    \Drupal::service('custom_elements.processor.default_content_entity')
+      ->buildEntity($entity, $custom_element, $viewMode);
+    $this->moduleHandler->alter('custom_element_entity', $custom_element, $entity, $viewMode);
     return $custom_element;
   }
 

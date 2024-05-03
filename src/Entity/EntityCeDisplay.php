@@ -3,9 +3,11 @@
 namespace Drupal\custom_elements\Entity;
 
 use Drupal\Core\Entity\EntityDisplayBase;
-use Drupal\Core\Entity\EntityDisplayPluginCollection;
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldDefinition;
+use Drupal\custom_elements\CustomElementGenerator;
+use Drupal\custom_elements\LazyFormatterPluginCollection;
 
 /**
  * Custom element display configuration entity.
@@ -38,8 +40,6 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
 
   /**
    * {@inheritdoc}
-   *
-   * @todo Can we change to "ce"?
    */
   protected $displayContext = 'view';
 
@@ -51,11 +51,54 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   protected $customElementName;
 
   /**
+   * Custom elements generator.
+   *
+   * @var \Drupal\custom_elements\CustomElementGenerator
+   */
+  protected CustomElementGenerator $ceGenerator;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function postCreate(EntityStorageInterface $storage) {
+    if (!$this->targetEntityType) {
+      return;
+    }
+
+    // Enable components options as done in the regular entity_view_display.
+    $entity_view_display = \Drupal::service('entity_display.repository')
+      ->getViewDisplay($this->targetEntityType, $this->bundle, $this->originalMode);
+    $bundle_key = \Drupal::entityTypeManager()
+      ->getDefinition($this->targetEntityType)
+      ->getKey('bundle');
+    /** @var \Drupal\Core\Entity\ContentEntityInterface $entity */
+    $entity = \Drupal::entityTypeManager()->getStorage($this->targetEntityType)
+      ->create($bundle_key && $this->bundle ? [$bundle_key => $this->bundle] : []);
+
+    $custom_element = $this->ceGenerator->getEntityDefaults($entity, $this->originalMode);
+    $this->setCustomElementName($custom_element->getPrefixedTag());
+    // @todo Add support for statically set values.
+    // Enable every component with "auto" that is enabled in the display.
+    foreach ($entity_view_display->getComponents() as $name => $component) {
+      // Ignore extra-fields.
+      if ($field_definition = $entity->getFieldDefinition($name)) {
+        $this->setComponent($name, [
+          'name' => $name,
+          'formatter' => 'auto',
+          'weight' => $component['weight'],
+          'region' => 'content',
+          'is_slot' => str_starts_with($field_definition->getType(), 'text') ? 1 : 0,
+        ]);
+      }
+    }
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(array $values, $entity_type) {
-    $this->pluginManager = $this->getPluginManager();
-
+    $this->pluginManager = \Drupal::service('custom_elements.plugin.manager.field.custom_element_formatter');
+    $this->ceGenerator = \Drupal::service('custom_elements.generator');
     parent::__construct($values, $entity_type);
   }
 
@@ -78,19 +121,18 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   public function getRenderer($field_name) {
+    // @todo Implement PluginSettingsInterface in
+    // CustomElementsFieldFormatterInterface.
     if (isset($this->plugins[$field_name])) {
       return $this->plugins[$field_name];
     }
-
     // Instantiate the formatter object from the stored display properties.
-    if (($configuration = $this->getComponent($field_name)) && isset($configuration['type']) && ($definition = $this->getFieldDefinition($field_name))) {
-      $formatter = $this->pluginManager->getInstance([
+    if (($configuration = $this->getComponent($field_name)) && isset($configuration['formatter']) && ($definition = $this->getFieldDefinition($field_name))) {
+      $formatter = $this->pluginManager->createInstance($configuration['formatter'], [
         'field_definition' => $definition,
         'view_mode' => $this->originalMode,
-        // No need to prepare, defaults have been merged in setComponent().
-        'prepare' => FALSE,
-        'configuration' => $configuration,
-      ]);
+      ] + $configuration
+      );
     }
     else {
       $formatter = NULL;
@@ -107,17 +149,40 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   public function getPluginCollections() {
     $configurations = [];
     foreach ($this->getComponents() as $field_name => $configuration) {
-      if (!empty($configuration['type']) && ($field_definition = $this->getFieldDefinition($field_name))) {
-        $configurations[$configuration['type']] = $configuration + [
+      if (!empty($configuration['formatter']) && ($field_definition = $this->getFieldDefinition($field_name))) {
+        $configurations[$field_name] = $configuration + [
           'field_definition' => $field_definition,
           'view_mode' => $this->originalMode,
         ];
       }
     }
-
     return [
-      'formatters' => new EntityDisplayPluginCollection($this->pluginManager, $configurations),
+      'formatters' => new LazyFormatterPluginCollection($this->pluginManager, $configurations),
     ];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function init() {
+    $test = $this->getComponent('title');
+    return $test;
+    // Skip this.
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setComponent($name, array $options = []) {
+    // If no weight specified, make sure the field sinks at the bottom.
+    if (!isset($options['weight'])) {
+      $max = $this->getHighestWeight();
+      $options['weight'] = isset($max) ? $max + 1 : 0;
+    }
+    $this->content[$name] = $options;
+    unset($this->hidden[$name]);
+    unset($this->plugins[$name]);
+    return $this;
   }
 
   /**
@@ -138,19 +203,6 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     }
 
     return $this->fieldDefinitions;
-  }
-
-  /**
-   * Gets the plugin manager.
-   *
-   * @return \Drupal\Component\Plugin\PluginManagerBase
-   *   The plugin manager.
-   */
-  public function getPluginManager() {
-    if (empty($this->pluginManager)) {
-      $this->pluginManager = \Drupal::service('plugin.manager.field.formatter');
-    }
-    return $this->pluginManager;
   }
 
 }

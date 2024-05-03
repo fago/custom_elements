@@ -6,6 +6,7 @@ use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Component\Plugin\DependentPluginInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Field\PluginSettingsInterface;
 use Drupal\Core\Plugin\PluginFormInterface;
 
 /**
@@ -15,20 +16,12 @@ use Drupal\Core\Plugin\PluginFormInterface;
  * the custom elements field formatters are used
  * to build a tree of custom elements for the given field items.
  *
+ * @todo Remove PluginSettingsInterface when
+ *   EntityDisplayInterface:getRenderer() does not require it any more.
+ *
  * @ingroup custom_element_formatter
  */
-interface CustomElementsFieldFormatterInterface extends ConfigurableInterface, DependentPluginInterface, PluginFormInterface {
-
-  /**
-   * Returns a short summary for the current formatter settings.
-   *
-   * If an empty result is returned, a UI can still be provided to display
-   * a settings form in case the formatter has configurable settings.
-   *
-   * @return string[]
-   *   A short summary of the formatter settings.
-   */
-  public function summary();
+interface CustomElementsFieldFormatterInterface extends ConfigurableInterface, DependentPluginInterface, PluginFormInterface, PluginSettingsInterface {
 
   /**
    * Allows formatters to load information for field values being displayed.
@@ -66,12 +59,33 @@ interface CustomElementsFieldFormatterInterface extends ConfigurableInterface, D
   /**
    * Returns if the formatter can be used for the provided field.
    *
+   * @param string $plugin_id
+   *   The formatter plugin ID.
    * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
    *   The field definition that should be checked.
    *
    * @return bool
    *   TRUE if the formatter can be used, FALSE otherwise.
    */
-  public static function isApplicable(FieldDefinitionInterface $field_definition);
+  public static function isApplicable(string $plugin_id, FieldDefinitionInterface $field_definition);
+
+  /**
+   * Allows a plugin to define whether it should be removed.
+   *
+   * If this method returns TRUE then the plugin should be removed.
+   *
+   * @param array $dependencies
+   *   An array of dependencies that will be deleted keyed by dependency type.
+   *   Dependency types are, for example, entity, module and theme.
+   *
+   * @return bool
+   *   TRUE if the plugin instance should be removed.
+   *
+   * @see \Drupal\Core\Config\Entity\ConfigDependencyManager
+   * @see \Drupal\Core\Config\ConfigEntityBase::preDelete()
+   * @see \Drupal\Core\Config\ConfigManager::uninstall()
+   * @see \Drupal\Core\Entity\EntityDisplayBase::onDependencyRemoval()
+   */
+  public function onDependencyRemoval(array $dependencies);
 
 }

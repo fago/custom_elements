@@ -54,7 +54,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @var string
    */
-  protected $tagPrefix;
+  protected $tagPrefix = '';
 
   /**
    * Custom element tag name.
