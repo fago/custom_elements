@@ -124,12 +124,12 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
       $custom_element->addCacheableDependency($items);
     }
     if ($this->isSlot()) {
-      $custom_element->setSlotFromRenderArray($this->getComponentName(), $elements);
+      $custom_element->setSlotFromRenderArray($this->getName(), $elements);
     }
     else {
       // Render into markup and set the string value as attribute.
       $markup = $this->renderer->renderPlain($elements);
-      $custom_element->setAttribute($this->getComponentName(), (string) $markup);
+      $custom_element->setAttribute($this->getName(), (string) $markup);
       $custom_element->addCacheableDependency(CacheableMetadata::createFromRenderArray($elements));
     }
   }

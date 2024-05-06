@@ -97,7 +97,7 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   /**
    * Gets the display component's configured name.
    */
-  protected function getComponentName() {
+  protected function getName() {
     return $this->configuration['name'] ?? '';
   }
 

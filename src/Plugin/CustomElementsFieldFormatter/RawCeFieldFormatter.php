@@ -23,7 +23,7 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function build(FieldItemListInterface $items, CustomElement $custom_element, $langcode = NULL) {
-    $this->processRaw($items, $custom_element, $this->isSlot(), $this->getComponentName());
+    $this->processRaw($items, $custom_element, $this->isSlot(), $this->getName());
   }
 
   /**
