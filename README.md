@@ -141,6 +141,20 @@ displays are applied, when an entity is being rendered:
 
 ## Upgrade from 2.x
 
+### Preparation
+
+Make sure some submodules are not enabled, or deal with uninstalling the
+nonexistent modules later: (They have been removed as of the first 3.x release
+because of their very small install base.)
+
+* custom_elements_everywhere:
+  There is no 100% replacement; all entities/bundles can have Custom Elements
+  enabled in the corresponding "Manage display" tab in the UI. (In terms of
+  configuration: in each applicable
+  core.entity_view_display.TYPE.BUNDLE.VIEWMODE configuration entity, set
+  third_party_settings.custom_elements.enabled = true.)
+
+
 TODO: By default custom-element display config is generated for all entity
 bundles, thus rendering is changed to follow this config. If that's not desired,
 regular displays can be still used by simply deleting this config entries for
