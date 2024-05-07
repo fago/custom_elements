@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\custom_elements\Kernel;
 
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\KernelTests\KernelTestBase;
 
@@ -11,6 +13,8 @@ use Drupal\KernelTests\KernelTestBase;
  * @group custom_elements
  */
 class EntityCeDisplayTest extends KernelTestBase {
+
+  use StringTranslationTrait;
 
   /**
    * {@inheritdoc}
@@ -46,8 +50,12 @@ class EntityCeDisplayTest extends KernelTestBase {
     // Check that arbitrary options are correctly stored.
     $expected['component_1'] = [
       'weight' => 10,
-      'third_party_settings' => ['field_test' => ['foo' => 'bar']],
-      'settings' => [],
+      'name' => 'component',
+      'region' => 'content',
+      'configuration' => [
+        'third_party_settings' => ['field_test' => ['foo' => 'bar']],
+        'settings' => [],
+      ],
     ];
     $ce_display->setComponent('component_1', $expected['component_1']);
     $this->assertEquals($expected['component_1'], $ce_display->getComponent('component_1'));
@@ -65,6 +73,38 @@ class EntityCeDisplayTest extends KernelTestBase {
     $ce_display_id = $ce_display->id();
     $ce_display->delete();
     $this->assertNull(EntityCeDisplay::load($ce_display_id), 'The entity was deleted successfully.');
+  }
+
+  /**
+   * Tests config of core field formatters is correctly used.
+   */
+  public function testCoreFieldFormatterComponents() {
+    $ce_display = EntityCeDisplay::create([
+      'targetEntityType' => 'entity_test',
+      'customElementName' => 'name_test',
+      'bundle' => 'entity_test',
+      'mode' => 'default',
+    ]);
+    $ce_display->setComponent('user_id', [
+      'name' => 'user',
+      'is_slot' => TRUE,
+      'formatter' => 'field:entity_reference_entity_view',
+      'configuration' => [
+        'settings' => ['view_mode' => 'some_teaser'],
+      ],
+    ]);
+    // Save and load to make sure config stays.
+    $ce_display->save();
+    $ce_display = EntityCeDisplay::load($ce_display->id());
+    $formatter = $ce_display->getRenderer('user_id');
+    $this->assertEquals('user', $formatter->getConfiguration()['name']);
+    $this->assertEquals(TRUE, $formatter->getConfiguration()['is_slot']);
+    $this->assertInstanceOf(CustomElementsFieldFormatterInterface::class, $formatter);
+    $this->assertEquals(
+      [$this->t('Rendered as @mode', ['@mode' => 'some_teaser'])],
+      $formatter->settingsSummary()
+    );
+    $this->assertEquals('some_teaser', $formatter->getSetting('view_mode'));
   }
 
 }

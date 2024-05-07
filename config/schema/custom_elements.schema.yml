@@ -34,10 +34,7 @@ custom_elements.entity_ce_display.*.*.*:
         mapping:
           formatter:
             type: string
-            label: 'Custom element formatter type machine name'
-          label:
-            type: string
-            label: 'Keep it only for compatibility with FieldFormatters'
+            label: 'Custom element formatter ID'
           name:
             type: string
             label: 'Custom element attribute/slot name'
@@ -50,18 +47,33 @@ custom_elements.entity_ce_display.*.*.*:
           region:
             type: string
             label: 'Region'
-          # @todo Must be checked/corrected later.
-          settings:
-            type: field.formatter.settings.[%parent.type]
+          configuration:
+            type: custom_elements.field_formatter.configuration.[%parent.formatter]
             label: 'Settings'
-          third_party_settings:
-            type: sequence
-            label: 'Third party settings'
-            sequence:
-              type: field.formatter.third_party.[%key]
     hidden:
       type: sequence
       label: 'Hidden'
       sequence:
         type: boolean
         label: 'Value'
+
+# Default schema for entity display field with undefined type.
+custom_elements.field_formatter.configuration.*:
+  type: mapping
+
+# Schema for core field formatter plugin.
+custom_elements.field_formatter.configuration.field:*:
+  type: mapping
+  label: 'Field formatter settings'
+  mapping:
+    type:
+      type: string
+      label: 'Formatter type machine name'
+    settings:
+      type: field.formatter.settings.[%parent.type]
+      label: 'Settings'
+    third_party_settings:
+      type: sequence
+      label: 'Third party settings'
+      sequence:
+        type: field.formatter.third_party.[%key]

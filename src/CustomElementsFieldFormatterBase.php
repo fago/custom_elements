@@ -140,21 +140,21 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
    * {@inheritdoc}
    */
   public function getSettings() {
-    return $this->getConfiguration();
+    return $this->configuration['settings'] ?? [];
   }
 
   /**
    * {@inheritdoc}
    */
   public function getSetting($key) {
-    return $$this->configuration[$key] ?? NULL;
+    return $this->configuration['settings'][$key] ?? NULL;
   }
 
   /**
    * {@inheritdoc}
    */
   public function setSettings(array $settings) {
-    $this->configuration = $settings;
+    $this->configuration['settings'] = $settings;
     return $this;
   }
 
@@ -162,7 +162,7 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
    * {@inheritdoc}
    */
   public function setSetting($key, $value) {
-    $this->configuration[$key] = $value;
+    $this->configuration['settings'][$key] = $value;
     return $this;
   }
 

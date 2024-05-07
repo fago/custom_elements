@@ -6,8 +6,8 @@ use Drupal\Core\Entity\EntityDisplayBase;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldDefinition;
+use Drupal\Core\Plugin\DefaultLazyPluginCollection as DefaultLazyPluginCollectionAlias;
 use Drupal\custom_elements\CustomElementGenerator;
-use Drupal\custom_elements\LazyFormatterPluginCollection;
 
 /**
  * Custom element display configuration entity.
@@ -121,17 +121,18 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   public function getRenderer($field_name) {
-    // @todo Implement PluginSettingsInterface in
-    // CustomElementsFieldFormatterInterface.
     if (isset($this->plugins[$field_name])) {
       return $this->plugins[$field_name];
     }
     // Instantiate the formatter object from the stored display properties.
-    if (($configuration = $this->getComponent($field_name)) && isset($configuration['formatter']) && ($definition = $this->getFieldDefinition($field_name))) {
-      $formatter = $this->pluginManager->createInstance($configuration['formatter'], [
+    if (($component = $this->getComponent($field_name)) && isset($component['formatter']) && ($definition = $this->getFieldDefinition($field_name))) {
+      $component += ['configuration' => [], 'name' => $field_name, 'is_slot' => FALSE];
+      $formatter = $this->pluginManager->createInstance($component['formatter'], [
         'field_definition' => $definition,
         'view_mode' => $this->originalMode,
-      ] + $configuration
+        'name' => $component['name'],
+        'is_slot' => $component['is_slot'],
+      ] + $component['configuration']
       );
     }
     else {
@@ -148,16 +149,20 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    */
   public function getPluginCollections() {
     $configurations = [];
-    foreach ($this->getComponents() as $field_name => $configuration) {
-      if (!empty($configuration['formatter']) && ($field_definition = $this->getFieldDefinition($field_name))) {
-        $configurations[$field_name] = $configuration + [
+    foreach ($this->getComponents() as $field_name => $component) {
+      if (!empty($component['formatter']) && ($field_definition = $this->getFieldDefinition($field_name))) {
+        $component += ['configuration' => [], 'name' => $field_name, 'is_slot' => FALSE];
+        $configurations[$field_name] = [
+          'id' => $component['formatter'],
           'field_definition' => $field_definition,
           'view_mode' => $this->originalMode,
-        ];
+          'name' => $component['name'],
+          'is_slot' => $component['is_slot'],
+        ] + $component['configuration'];
       }
     }
     return [
-      'formatters' => new LazyFormatterPluginCollection($this->pluginManager, $configurations),
+      'formatters' => new DefaultLazyPluginCollectionAlias($this->pluginManager, $configurations),
     ];
   }
 
@@ -165,9 +170,8 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   protected function init() {
-    $test = $this->getComponent('title');
-    return $test;
     // Skip this.
+    // @todo Should this be used instead of ::postCreate()?
   }
 
   /**

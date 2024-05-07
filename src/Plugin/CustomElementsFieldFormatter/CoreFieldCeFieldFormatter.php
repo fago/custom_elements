@@ -96,7 +96,12 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
     return $this->formatterManager->getInstance([
       'field_definition' => $this->getFieldDefinition(),
       'view_mode' => $this->getViewMode(),
-      'configuration' => ['type' => $formatter_id] + $this->configuration,
+      'configuration' => [
+        'type' => $formatter_id,
+        'label' => 'hidden',
+        'settings' => $this->configuration['settings'] ?? [],
+        'third_party_settings' => $this->configuration['third_party_settings'] ?? [],
+      ],
     ]);
   }
 
