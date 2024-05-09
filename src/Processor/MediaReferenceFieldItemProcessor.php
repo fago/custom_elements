@@ -10,7 +10,7 @@ use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 /**
  * Default processor for media field items.
  */
-class MediaReferenceFieldItemProcessor implements CustomElementProcessorInterface {
+class MediaReferenceFieldItemProcessor implements CustomElementProcessorWithKeyInterface {
 
   use CustomElementGeneratorTrait;
   use CustomElementsProcessorFieldUtilsTrait;
@@ -32,14 +32,14 @@ class MediaReferenceFieldItemProcessor implements CustomElementProcessorInterfac
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($data, CustomElement $element, $viewMode) {
+  public function addtoElement($data, CustomElement $element, $viewMode, $key = '') {
     assert($data instanceof FieldItemInterface);
     $field_item = $data;
 
     /** @var \Drupal\media\MediaInterface $media_entity */
     $media_entity = $field_item->entity;
     if ($this->entityIsAccessible($media_entity, $element)) {
-      $media_element = $this->getCustomElementGenerator()->generate($media_entity, $viewMode);
+      $media_element = $this->getCustomElementGenerator()->generate($media_entity, $viewMode, $key);
       // Set element content from media element to avoid a wrapper tag.
       $element->setFromCustomElement($media_element);
     }

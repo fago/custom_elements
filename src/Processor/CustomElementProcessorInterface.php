@@ -6,6 +6,8 @@ use Drupal\custom_elements\CustomElement;
 
 /**
  * Processes data into custom elements.
+ *
+ * @see \Drupal\custom_elements\Processor\CustomElementProcessorWithKeyInterface
  */
 interface CustomElementProcessorInterface {
 

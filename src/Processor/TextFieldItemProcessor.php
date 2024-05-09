@@ -9,7 +9,7 @@ use Drupal\text\Plugin\Field\FieldType\TextItemBase;
 /**
  * Default processor for text field items.
  */
-class TextFieldItemProcessor implements CustomElementProcessorInterface {
+class TextFieldItemProcessor implements CustomElementProcessorWithKeyInterface {
 
   /**
    * {@inheritdoc}
@@ -21,13 +21,15 @@ class TextFieldItemProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($data, CustomElement $element, $viewMode) {
+  public function addtoElement($data, CustomElement $element, $viewMode, $key = '') {
     assert($data instanceof FieldItemInterface);
     $field_item = $data;
 
-    $element->setSlot('default', $field_item->processed);
+    // Add summary as <$key_summary> - except if $key is not provided, add
+    // regular value as 'default' and summary as 'summary'.
+    $element->setSlot($key ?: 'default', $field_item->processed);
     if (!empty($field_item->summary_processed)) {
-      $element->setSlot('summary', $field_item->summary_processed);
+      $element->setSlot(($key ? "$key-" : '') . 'summary', $field_item->summary_processed);
     }
   }
 

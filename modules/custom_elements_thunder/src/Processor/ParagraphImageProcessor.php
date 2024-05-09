@@ -29,7 +29,7 @@ class ParagraphImageProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($paragraph, CustomElement $element, $viewMode) {
+  public function addtoElement($paragraph, CustomElement $element, $viewMode, $key = '') {
     assert($paragraph instanceof ParagraphInterface);
     if ($this->fieldIsAccessible($paragraph, 'field_image', $element)) {
       /** @var \Drupal\media\Entity\Media $media_entity */

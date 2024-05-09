@@ -29,7 +29,7 @@ class ParagraphLinkProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($paragraph, CustomElement $element, $viewMode) {
+  public function addtoElement($paragraph, CustomElement $element, $viewMode, $key = '') {
     assert($paragraph instanceof ParagraphInterface);
     if ($this->fieldIsAccessible($paragraph, 'field_link', $element)) {
       // Add common data with trait.

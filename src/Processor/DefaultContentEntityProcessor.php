@@ -13,7 +13,7 @@ use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 /**
  * Default processor for content entities.
  */
-class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
+class DefaultContentEntityProcessor implements CustomElementProcessorWithKeyInterface {
 
   use CustomElementGeneratorTrait;
   use CustomElementsBlockRenderHelperTrait;
@@ -39,7 +39,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($data, CustomElement $element, $viewMode) {
+  public function addtoElement($data, CustomElement $element, $viewMode, $key = '') {
     assert($data instanceof ContentEntityInterface);
     $entity = $data;
 
@@ -48,7 +48,7 @@ class DefaultContentEntityProcessor implements CustomElementProcessorInterface {
     foreach ($display->getComponents() as $field_name => $options) {
       if ($this->fieldIsAccessible($entity, $field_name, $element)) {
         $this->getCustomElementGenerator()
-          ->process($entity->get($field_name), $element, $viewMode);
+          ->process($entity->get($field_name), $element, $viewMode, $key);
       }
     }
   }

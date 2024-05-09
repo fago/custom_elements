@@ -13,7 +13,7 @@ use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 /**
  * Default processor for field items.
  */
-class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
+class DefaultFieldItemProcessor implements CustomElementProcessorWithKeyInterface {
 
   use CustomElementsProcessorFieldUtilsTrait;
 
@@ -27,14 +27,16 @@ class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($data, CustomElement $element, $viewMode) {
+  public function addtoElement($data, CustomElement $element, $viewMode, $key = '') {
     assert($data instanceof FieldItemInterface);
     $field_item = $data;
 
-    // Add all primitive properties by default.
+    // Add all primitive properties by default; use $key as prefix with '-'
+    // separator.
+    $prefixed_key = $key ? "$key-" : '';
     foreach ($field_item->getProperties(TRUE) as $name => $property) {
       if ($property instanceof PrimitiveInterface) {
-        $element->setAttribute($name, $property->getValue());
+        $element->setAttribute($prefixed_key . $name, $property->getValue());
       }
       elseif ($property instanceof DataReferenceInterface) {
         try {
@@ -51,14 +53,14 @@ class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
             $nested_element->setAttribute('type', $entity->getEntityTypeId());
             $nested_element->setSlot('default', $entity->label());
             $nested_element->addCacheableDependency($entity);
-            $element->setSlotFromCustomElement($name, $nested_element);
+            $element->setSlotFromCustomElement($prefixed_key . $name, $nested_element);
           }
         }
         catch (UndefinedLinkTemplateException $exception) {
           // Skip if no link-template is defined.
         }
       }
-      // We cannot generically other other properties since we do not know how
+      // We cannot generically add other properties since we do not know how
       // to render them and they are not primitive. So they are skipped.
     }
 
@@ -66,10 +68,10 @@ class DefaultFieldItemProcessor implements CustomElementProcessorInterface {
     // However, do not do this if this the only attribute, because in that
     // case we rather let the default field item list processor optimize the
     // whole tag into a parent attribute.
-    if (count($element->getSlots()) == 0 && count($element->getAttributes()) != 1 && $property = $field_item->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName()) {
-      if ($field_item->get($property) instanceof PrimitiveInterface) {
-        $element->setSlot('default', $field_item->get($property)->getValue());
-        $element->setAttribute($property, NULL);
+    if (count($element->getSlots()) == 0 && count($element->getAttributes()) != 1 && $name = $field_item->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName()) {
+      if ($field_item->get($name) instanceof PrimitiveInterface) {
+        $element->setSlot('default', $field_item->get($name)->getValue());
+        $element->setAttribute($key ?: $name, NULL);
       }
     }
 

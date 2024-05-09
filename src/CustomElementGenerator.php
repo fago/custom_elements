@@ -174,19 +174,24 @@ class CustomElementGenerator {
   }
 
   /**
-   * Process the given data and adds it to the custom element.
+   * Processes the given data and adds it to the custom element.
    *
    * @param mixed $data
    *   The data.
    * @param \Drupal\custom_elements\CustomElement $custom_element
    *   The custom element to which to add it.
    * @param string $viewMode
-   *   The current view mode.
+   *   The current view-mode.
+   * @param string $key
+   *   (Optional) Name to use for adding data into (a slot / attribute in) the
+   *   custom element. Processors can use this how they see fit. Most use it
+   *   as a literal key value; some may use it as e.g. a key prefix to add
+   *   several values.
    */
-  public function process($data, CustomElement $custom_element, $viewMode) {
+  public function process($data, CustomElement $custom_element, $viewMode, $key = '') {
     foreach ($this->getSortedProcessors() as $processor) {
       if ($processor->supports($data, $viewMode)) {
-        $processor->addtoElement($data, $custom_element, $viewMode);
+        $processor->addtoElement($data, $custom_element, $viewMode, $key);
         break;
       }
     }

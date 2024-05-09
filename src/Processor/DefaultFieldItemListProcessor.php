@@ -10,7 +10,7 @@ use Drupal\custom_elements\CustomElementGeneratorTrait;
 /**
  * Default processor for field item lists that passes processing on to items.
  */
-class DefaultFieldItemListProcessor implements CustomElementProcessorInterface {
+class DefaultFieldItemListProcessor implements CustomElementProcessorWithKeyInterface {
 
   use CustomElementGeneratorTrait;
 
@@ -24,7 +24,7 @@ class DefaultFieldItemListProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($data, CustomElement $element, $viewMode) {
+  public function addtoElement($data, CustomElement $element, $viewMode, $key = '') {
     assert($data instanceof FieldItemListInterface);
     $field_item_list = $data;
 
@@ -36,14 +36,14 @@ class DefaultFieldItemListProcessor implements CustomElementProcessorInterface {
         $nested_element->setTag($field_item_list->getFieldDefinition()
           ->getType());
         $this->getCustomElementGenerator()
-          ->process($field_item, $nested_element, $viewMode);
+          ->process($field_item, $nested_element, $viewMode, $key);
 
         // When the element has only a single attribute, don't create a nested
         // tag.
         if (count($nested_element->getSlots()) == 0 && count($nested_element->getAttributes()) <= 1) {
           if ($attributes = $nested_element->getAttributes()) {
-            $key = key($attributes);
-            $element->setAttribute($field_item_list->getName(), $attributes[$key]);
+            $first_key = key($attributes);
+            $element->setAttribute($key ?: $field_item_list->getName(), $attributes[$first_key]);
           }
         }
         // If the element has a single slot, just add that.
@@ -53,11 +53,11 @@ class DefaultFieldItemListProcessor implements CustomElementProcessorInterface {
           foreach ($slot_entries as $index => $slot) {
             $attributes = !empty($slot['attributes']) && $slot['attributes'] instanceof Attribute ? $slot['attributes']->toArray() : [];
             $tag = !empty($slot['tag']) ? $slot['tag'] : 'div';
-            $element->setSlot($field_item_list->getName(), $slot['content'], $tag, $attributes, $index);
+            $element->setSlot($key ?: $field_item_list->getName(), $slot['content'], $tag, $attributes, $index);
           }
         }
         else {
-          $element->setSlotFromCustomElement($field_item_list->getName(), $nested_element);
+          $element->setSlotFromCustomElement($key ?: $field_item_list->getName(), $nested_element);
         }
       }
     }
@@ -71,7 +71,7 @@ class DefaultFieldItemListProcessor implements CustomElementProcessorInterface {
         $this->getCustomElementGenerator()->process($field_item, $nested_element, $viewMode);
         $nested_elements[] = $nested_element;
       }
-      $element->setSlotFromNestedElements($field_item_list->getName(), $nested_elements);
+      $element->setSlotFromNestedElements($key ?: $field_item_list->getName(), $nested_elements);
     }
   }
 

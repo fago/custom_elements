@@ -29,7 +29,7 @@ class ParagraphSocialMediaProcessor implements CustomElementProcessorInterface {
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($paragraph, CustomElement $element, $viewMode) {
+  public function addtoElement($paragraph, CustomElement $element, $viewMode, $key = '') {
     assert($paragraph instanceof ParagraphInterface);
     /** @var \Drupal\media\Entity\Media $media_entity */
     $media_entity = $paragraph->field_media->entity;

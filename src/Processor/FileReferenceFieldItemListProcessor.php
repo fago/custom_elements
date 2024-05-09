@@ -9,7 +9,7 @@ use Drupal\file\Plugin\Field\FieldType\FileItem;
 /**
  * Renders file references (including images) into single slots.
  */
-class FileReferenceFieldItemListProcessor implements CustomElementProcessorInterface {
+class FileReferenceFieldItemListProcessor implements CustomElementProcessorWithKeyInterface {
 
   /**
    * {@inheritdoc}
@@ -21,7 +21,7 @@ class FileReferenceFieldItemListProcessor implements CustomElementProcessorInter
   /**
    * {@inheritdoc}
    */
-  public function addtoElement($data, CustomElement $element, $viewMode) {
+  public function addtoElement($data, CustomElement $element, $viewMode, $key = '') {
     assert($data instanceof FieldItemListInterface);
     $field_item_list = $data;
 
@@ -29,7 +29,7 @@ class FileReferenceFieldItemListProcessor implements CustomElementProcessorInter
       ->setTagPrefix('field')
       ->setTag($field_item_list->getFieldDefinition()->getType());
 
-    $element->setSlotFromCustomElement($field_item_list->getName(), $nested_element);
+    $element->setSlotFromCustomElement($key ?: $field_item_list->getName(), $nested_element);
   }
 
 }
