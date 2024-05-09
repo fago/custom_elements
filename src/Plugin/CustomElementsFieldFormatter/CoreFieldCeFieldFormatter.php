@@ -5,10 +5,12 @@ namespace Drupal\custom_elements\Plugin\CustomElementsFieldFormatter;
 use Drupal\Component\Plugin\Factory\DefaultFactory;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterPluginManager;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Form\SubformState;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Render\RendererInterface;
@@ -47,6 +49,13 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
   protected $languageManager;
 
   /**
+   * The module handler.
+   *
+   * @var \Drupal\Core\Extension\ModuleHandlerInterface
+   */
+  protected $moduleHandler;
+
+  /**
    * Construct.
    *
    * @param object $configuration
@@ -61,12 +70,16 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
    *   The language manager.
    * @param \Drupal\Core\Render\RendererInterface $renderer
    *   The renderer.
+   * @param \Drupal\Core\Extension\ModuleHandlerInterface $moduleHandler
+   *   The module handler.
    */
-  public function __construct($configuration, $plugin_id, $plugin_definition, FormatterPluginManager $formatterManager, LanguageManagerInterface $languageManager, RendererInterface $renderer) {
+  public function __construct($configuration, $plugin_id, $plugin_definition, FormatterPluginManager $formatterManager, LanguageManagerInterface $languageManager, RendererInterface $renderer, ModuleHandlerInterface $moduleHandler) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->formatterManager = $formatterManager;
     $this->languageManager = $languageManager;
     $this->renderer = $renderer;
+    $this->moduleHandler = $moduleHandler;
+    ;
   }
 
   /**
@@ -79,7 +92,8 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
       $plugin_definition,
       $container->get('plugin.manager.field.formatter'),
       $container->get('language_manager'),
-      $container->get('renderer')
+      $container->get('renderer'),
+      $container->get('module_handler')
     );
   }
 
@@ -143,16 +157,43 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    return $this->settingsForm($form, $form_state);
+    $formatter = $this->getCoreFormatter();
+    // Core field formatter forms are used to getting the complete form.
+    // So let's give it to them.
+    if ($form_state instanceof SubformState) {
+      $form_state = $form_state->getCompleteFormState();
+    }
+    $form['settings'] = $formatter->settingsForm($form, $form_state);
+    // @see \Drupal\field_ui\Form\EntityViewDisplayEditForm::thirdPartySettingsForm
+    $this->moduleHandler->invokeAllWith(
+      'field_formatter_third_party_settings_form',
+      function (callable $hook, string $module) use (&$formatter, &$form, &$form_state) {
+        $form['settings'][$module] = $hook(
+          $formatter,
+          $this->getFieldDefinition(),
+          $this->getViewMode(),
+          $form,
+          $form_state,
+        );
+      }
+    );
+    // If "empty_fields" module is installed, drop it. It does not work CE
+    // display, since it assume a regular entity-rendering pipeline.
+    unset($form['settings']['empty_fields']);
+    return $form;
   }
 
   /**
    * {@inheritdoc}
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    // @todo Figure our how core field formatters map value back to the plugin.
-    // Then implement. Might be the EntityDisplay base class somehow takes
-    // care of this usually.
+    // @see \Drupal\field_ui\Form\EntityDisplayFormBase::copyFormValuesToEntity
+    // Core field formatters simply copy over the relevant form values as
+    // part of submission, so we need to do the same here.
+    $values = $form_state->getValues();
+    $default_settings = $this->getCoreFormatter()->defaultSettings();
+    $this->configuration['settings'] = isset($values['settings']) ? array_intersect_key($values['settings'], $default_settings) : [];
+    $this->configuration['third_party_settings'] = $values['third_party_settings'] ?? [];
   }
 
   /**

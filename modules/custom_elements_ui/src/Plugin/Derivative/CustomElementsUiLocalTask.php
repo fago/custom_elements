@@ -67,7 +67,7 @@ class CustomElementsUiLocalTask extends DeriverBase implements ContainerDeriverI
         $this->derivatives["ce_display_overview_$entity_type_id"] = [
           'route_name' => "entity.entity_ce_display.$entity_type_id.default",
           'weight' => 5,
-          'title' => $this->t('Manage custom element display'),
+          'title' => $this->t('Manage custom element'),
           'base_route' => "entity.$entity_type_id.field_ui_fields",
         ];
 

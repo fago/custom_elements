@@ -14,18 +14,31 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityWithPluginCollectionInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
-use Drupal\Core\Field\PluginSettingsInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Form\SubformState;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
 use Drupal\field_ui\FieldUI;
 
 /**
  * Forked version of EntityDisplayFormBase class of core.
  *
- * Since our form diverts from the entity display core form, we have to make
- * more changes as prepared by EntityDisplayFormBase. To ease the process of
- * maintaining a customized form, the class has been forked and is edited as
- * suiting.
+ * The EntityCeDisplay object has makes use of CeFormatters instead of core
+ * field formatters for rendering display components - as returned by
+ * EntityCeDisplay::getRenderer(). Our CE-field-formatters are properly
+ * configurable plugins. So instead of having plugin-settings forms like
+ * core-field formatters, we have plugin configuration forms. The existing
+ * EntityDisplay logic has been adapted to the new API, some keys, variable
+ * names and comments still refer to "plugin settings" instead of "plugin
+ * configuration" though.
+ * This is good to keep, because we are also supporting the configuration of
+ * core field formatters as part of our CoreFieldCeFieldFormatter plugins.
+ *
+ * However, the core field formatter settings form API is simple and pre-dates
+ * the core SubformState, so it needs to have the same global location in the
+ * form array as core does it. Long story short, we need to keep the
+ * 'settings_edit_form' key there. For example,
+ * empty_fields_field_formatter_third_party_settings_form() relies on it.
  */
 abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
 
@@ -68,7 +81,7 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
   /**
    * The entity being used by this form.
    *
-   * @var \Drupal\Core\Entity\Display\EntityDisplayInterface
+   * @var \Drupal\custom_elements\Entity\EntityCeDisplay
    */
   protected $entity;
 
@@ -154,13 +167,11 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
     $form = parent::form($form, $form_state);
 
     $field_definitions = $this->getFieldDefinitions();
-    $extra_fields = $this->getExtraFields();
 
     $form += [
       '#entity_type' => $this->entity->getTargetEntityTypeId(),
       '#bundle' => $this->entity->getTargetBundle(),
       '#fields' => array_keys($field_definitions),
-      '#extra' => array_keys($extra_fields),
     ];
 
     if (empty($field_definitions) && empty($extra_fields) && $route_info = FieldUI::getOverviewRouteInfo($this->entity->getTargetEntityTypeId(), $this->entity->getTargetBundle())) {
@@ -185,13 +196,6 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
         [
           'action' => 'match',
           'relationship' => 'parent',
-          'group' => 'field-parent',
-          'subgroup' => 'field-parent',
-          'source' => 'field-name',
-        ],
-        [
-          'action' => 'match',
-          'relationship' => 'parent',
           'group' => 'field-region',
           'subgroup' => 'field-region',
           'source' => 'field-name',
@@ -204,11 +208,7 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
       $table[$field_name] = $this->buildFieldRow($field_definition, $form, $form_state);
     }
 
-    // Non-field elements.
-    foreach ($extra_fields as $field_id => $extra_field) {
-      $table[$field_id] = $this->buildExtraFieldRow($field_id, $extra_field);
-    }
-
+    // Non-field elements - @todo add form for static values.
     $form['fields'] = $table;
 
     // Custom display settings.
@@ -275,6 +275,26 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
   }
 
   /**
+   * Returns an array containing the table headers.
+   *
+   * @return array
+   *   The table header.
+   */
+  protected function getTableHeader() {
+    return [
+      $this->t('Field'),
+      $this->t('Key'),
+      $this->t('Is Slot'),
+      $this->t('Formatter'),
+      $this->t('Weight'),
+      // There is a hidden column for this "parent_wrapper" element.
+      '',
+      ['data' => $this->t('Display')],
+      ['data' => $this->t('Settings'), 'colspan' => 3],
+    ];
+  }
+
+  /**
    * Builds the table row structure for a single field.
    *
    * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
@@ -289,8 +309,9 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
    */
   protected function buildFieldRow(FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state) {
     $field_name = $field_definition->getName();
-    $display_options = $this->entity->getComponent($field_name);
+    $field_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
     $label = $field_definition->getLabel();
+    $display_options = $this->entity->getComponent($field_name);
 
     // Disable fields without any applicable plugins.
     if (empty($this->getApplicablePluginOptions($field_definition))) {
@@ -298,17 +319,37 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
       $display_options = $this->entity->getComponent($field_name);
     }
 
-    $regions = array_keys($this->getRegions());
-    $field_row = [
+    $field_row['human_name'] = [
+      '#plain_text' => $label,
+    ];
+    $field_row['name'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Attribute / Slot name'),
+      '#title_display' => 'invisible',
+      '#default_value' => $display_options['name'] ?? $field_name,
+      '#size' => 20,
+      '#required' => empty($display_options) || $display_options['region'] != 'hidden',
+    ];
+    $field_row['is_slot'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Is Slot'),
+      '#title_display' => 'invisible',
+      '#default_value' => $display_options['is_slot'] ?? FALSE,
+    ];
+    $field_row['formatter'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Custom element formatter'),
+      '#options' => $this->getApplicablePluginOptions($field_definition),
+      '#title_display' => 'invisible',
+      '#default_value' => $display_options['formatter'] ?? 'auto',
+    ];
+    $field_row += [
       '#attributes' => ['class' => ['draggable', 'tabledrag-leaf']],
       '#row_type' => 'field',
       '#region_callback' => [$this, 'getRowRegion'],
       '#js_settings' => [
         'rowHandler' => 'field',
         'defaultPlugin' => $this->getDefaultPlugin($field_definition->getType()),
-      ],
-      'human_name' => [
-        '#plain_text' => $label,
       ],
       'weight' => [
         '#type' => 'textfield',
@@ -319,11 +360,9 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
         '#attributes' => ['class' => ['field-weight']],
       ],
       'parent_wrapper' => [
+        // Somehow FieldUiTable element needs this, so keep it.
         'parent' => [
-          '#type' => 'select',
-          '#title' => $this->t('Label display for @title', ['@title' => $label]),
-          '#title_display' => 'invisible',
-          '#options' => array_combine($regions, $regions),
+          '#type' => 'hidden',
           '#empty_value' => '',
           '#attributes' => ['class' => ['js-field-parent', 'field-parent']],
           '#parents' => ['fields', $field_name, 'parent'],
@@ -344,22 +383,33 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
       ],
     ];
 
-    $field_row['plugin'] = [
-      'type' => [
-        '#type' => 'select',
-        '#title' => $this->t('Plugin for @title', ['@title' => $label]),
-        '#title_display' => 'invisible',
-        '#options' => $this->getApplicablePluginOptions($field_definition),
-        '#default_value' => $display_options ? $display_options['type'] : 'hidden',
-        '#parents' => ['fields', $field_name, 'type'],
-        '#attributes' => ['class' => ['field-plugin-type']],
-      ],
-      'settings_edit_form' => [],
-    ];
-
     // Get the corresponding plugin object.
     $plugin = $this->entity->getRenderer($field_name);
 
+    if ($plugin) {
+      $field_row = $this->buildFieldRowPluginForm($field_row, $field_name, $plugin, $form, $form_state);
+    }
+    return $field_row;
+  }
+
+  /**
+   * Builds the plugin form into the field row.
+   *
+   * @param array $field_row
+   *   The field form row.
+   * @param string $field_name
+   *   The namae of the field.
+   * @param \Drupal\custom_elements\CustomElementsFieldFormatterInterface $plugin
+   *   The formatter plugin.
+   * @param array $form
+   *   An associative array containing the structure of the form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current state of the form.
+   *
+   * @return array
+   *   The update field form row.
+   */
+  private function buildFieldRowPluginForm(array $field_row, string $field_name, CustomElementsFieldFormatterInterface $plugin, array $form, FormStateInterface $form_state) {
     // Base button element for the various plugin settings actions.
     $base_button = [
       '#submit' => ['::multistepSubmit'],
@@ -371,163 +421,84 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
       '#field_name' => $field_name,
     ];
 
+    $field_row['plugin']['settings_edit_form']['form'] = [];
+    $subform_state = SubformState::createForSubform($field_row['plugin']['settings_edit_form']['form'], $form, $form_state);
+    $field_row['plugin']['settings_edit_form']['form'] = $plugin
+      ->buildConfigurationForm($field_row['plugin']['settings_edit_form']['form'], $subform_state);
+
     if ($form_state->get('plugin_settings_edit') == $field_name) {
       // We are currently editing this field's plugin settings. Display the
       // settings form and submit buttons.
-      $field_row['plugin']['settings_edit_form'] = [];
-
-      if ($plugin) {
-        // Generate the settings form and allow other modules to alter it.
-        $settings_form = $plugin->settingsForm($form, $form_state);
-        $third_party_settings_form = $this->thirdPartySettingsForm($plugin, $field_definition, $form, $form_state);
-
-        if ($settings_form || $third_party_settings_form) {
-          $field_row['plugin']['#cell_attributes'] = ['colspan' => 3];
-          $field_row['plugin']['settings_edit_form'] = [
-            '#type' => 'container',
-            '#attributes' => ['class' => ['field-plugin-settings-edit-form']],
-            '#parents' => ['fields', $field_name, 'settings_edit_form'],
-            'label' => [
-              '#markup' => $this->t('Plugin settings'),
+      if ($field_row['plugin']['settings_edit_form']['form']) {
+        $field_row['plugin']['#cell_attributes'] = ['colspan' => 3];
+        $field_row['plugin']['settings_edit_form'] = [
+          '#type' => 'container',
+          '#attributes' => ['class' => ['field-plugin-settings-edit-form']],
+          '#parents' => ['fields', $field_name, 'settings_edit_form'],
+          'label' => [
+            '#markup' => $this->t('Plugin settings'),
+          ],
+          'form' => $field_row['plugin']['settings_edit_form']['form'],
+          'actions' => [
+            '#type' => 'actions',
+            'save_settings' => $base_button + [
+              '#type' => 'submit',
+              '#validate' => ['::validatePluginConfigurationForm'],
+              '#button_type' => 'primary',
+              '#name' => $field_name . '_plugin_settings_update',
+              '#value' => $this->t('Update'),
+              '#op' => 'update',
             ],
-            'settings' => $settings_form,
-            'third_party_settings' => $third_party_settings_form,
-            'actions' => [
-              '#type' => 'actions',
-              'save_settings' => $base_button + [
-                '#type' => 'submit',
-                '#button_type' => 'primary',
-                '#name' => $field_name . '_plugin_settings_update',
-                '#value' => $this->t('Update'),
-                '#op' => 'update',
-              ],
-              'cancel_settings' => $base_button + [
-                '#type' => 'submit',
-                '#name' => $field_name . '_plugin_settings_cancel',
-                '#value' => $this->t('Cancel'),
-                '#op' => 'cancel',
+            'cancel_settings' => $base_button + [
+              '#type' => 'submit',
+              '#name' => $field_name . '_plugin_settings_cancel',
+              '#value' => $this->t('Cancel'),
+              '#op' => 'cancel',
                 // Do not check errors for the 'Cancel' button, but make sure we
                 // get the value of the 'plugin type' select.
-                '#limit_validation_errors' => [['fields', $field_name, 'type']],
-              ],
+              '#limit_validation_errors' => [['fields', $field_name, 'type']],
             ],
-          ];
-          $field_row['#attributes']['class'][] = 'field-plugin-settings-editing';
-        }
+          ],
+        ];
+        $field_row['#attributes']['class'][] = 'field-plugin-settings-editing';
       }
     }
     else {
       $field_row['settings_summary'] = [];
       $field_row['settings_edit'] = [];
 
-      if ($plugin) {
-        // Display a summary of the current plugin settings, and (if the
-        // summary is not empty) a button to edit them.
-        $summary = $plugin->settingsSummary();
+      // Display a summary of the current plugin settings, and (if the
+      // summary is not empty) a button to edit them.
+      $summary = $plugin->settingsSummary();
 
-        // Allow other modules to alter the summary.
-        $this->alterSettingsSummary($summary, $plugin, $field_definition);
+      if (!empty($summary)) {
+        $field_row['settings_summary'] = [
+          '#type' => 'inline_template',
+          '#template' => '<div class="field-plugin-summary">{{ summary|safe_join("<br />") }}</div>',
+          '#context' => ['summary' => $summary],
+          '#cell_attributes' => ['class' => ['field-plugin-summary-cell']],
+        ];
+      }
 
-        if (!empty($summary)) {
-          $field_row['settings_summary'] = [
-            '#type' => 'inline_template',
-            '#template' => '<div class="field-plugin-summary">{{ summary|safe_join("<br />") }}</div>',
-            '#context' => ['summary' => $summary],
-            '#cell_attributes' => ['class' => ['field-plugin-summary-cell']],
-          ];
-        }
-
-        // Check selected plugin settings to display edit link or not.
-        $settings_form = $plugin->settingsForm($form, $form_state);
-        $third_party_settings_form = $this->thirdPartySettingsForm($plugin, $field_definition, $form, $form_state);
-        if (!empty($settings_form) || !empty($third_party_settings_form)) {
-          $field_row['settings_edit'] = $base_button + [
-            '#type' => 'image_button',
-            '#name' => $field_name . '_settings_edit',
-            '#src' => 'core/misc/icons/787878/cog.svg',
-            '#attributes' => ['class' => ['field-plugin-settings-edit'], 'alt' => $this->t('Edit')],
-            '#op' => 'edit',
+      // When the plugin provides a form, show an edit button.
+      // But actually hide the form for now.
+      if (!empty($field_row['plugin']['settings_edit_form']['form'])) {
+        unset($field_row['plugin']['settings_edit_form']['form']);
+        $field_row['settings_edit'] = $base_button + [
+          '#type' => 'image_button',
+          '#name' => $field_name . '_settings_edit',
+          '#src' => 'core/misc/icons/787878/cog.svg',
+          '#attributes' => ['class' => ['field-plugin-settings-edit'], 'alt' => $this->t('Edit')],
+          '#op' => 'edit',
             // Do not check errors for the 'Edit' button, but make sure we get
-            // the value of the 'plugin type' select.
-            '#limit_validation_errors' => [['fields', $field_name, 'type']],
-            '#prefix' => '<div class="field-plugin-settings-edit-wrapper">',
-            '#suffix' => '</div>',
-          ];
-        }
+            // the value of the 'plugin formatter' select.
+          '#limit_validation_errors' => [['fields', $field_name, 'formatter']],
+          '#prefix' => '<div class="field-plugin-settings-edit-wrapper">',
+          '#suffix' => '</div>',
+        ];
       }
     }
-
     return $field_row;
-  }
-
-  /**
-   * Builds the table row structure for a single extra field.
-   *
-   * @param string $field_id
-   *   The field ID.
-   * @param array $extra_field
-   *   The pseudo-field element.
-   *
-   * @return array
-   *   A table row array.
-   */
-  protected function buildExtraFieldRow($field_id, $extra_field) {
-    $display_options = $this->entity->getComponent($field_id);
-
-    $regions = array_keys($this->getRegions());
-    $extra_field_row = [
-      '#attributes' => ['class' => ['draggable', 'tabledrag-leaf']],
-      '#row_type' => 'extra_field',
-      '#region_callback' => [$this, 'getRowRegion'],
-      '#js_settings' => ['rowHandler' => 'field'],
-      'human_name' => [
-        '#markup' => $extra_field['label'],
-      ],
-      'weight' => [
-        '#type' => 'textfield',
-        '#title' => $this->t('Weight for @title', ['@title' => $extra_field['label']]),
-        '#title_display' => 'invisible',
-        '#default_value' => $display_options ? $display_options['weight'] : 0,
-        '#size' => 3,
-        '#attributes' => ['class' => ['field-weight']],
-      ],
-      'parent_wrapper' => [
-        'parent' => [
-          '#type' => 'select',
-          '#title' => $this->t('Parents for @title', ['@title' => $extra_field['label']]),
-          '#title_display' => 'invisible',
-          '#options' => array_combine($regions, $regions),
-          '#empty_value' => '',
-          '#attributes' => ['class' => ['js-field-parent', 'field-parent']],
-          '#parents' => ['fields', $field_id, 'parent'],
-        ],
-        'hidden_name' => [
-          '#type' => 'hidden',
-          '#default_value' => $field_id,
-          '#attributes' => ['class' => ['field-name']],
-        ],
-      ],
-      'region' => [
-        '#type' => 'select',
-        '#title' => $this->t('Region for @title', ['@title' => $extra_field['label']]),
-        '#title_display' => 'invisible',
-        '#options' => $this->getRegionOptions(),
-        '#default_value' => $display_options ? $display_options['region'] : 'hidden',
-        '#attributes' => ['class' => ['field-region']],
-      ],
-      'plugin' => [
-        'type' => [
-          '#type' => 'hidden',
-          '#value' => $display_options ? 'visible' : 'hidden',
-          '#parents' => ['fields', $field_id, 'type'],
-          '#attributes' => ['class' => ['field-plugin-type']],
-        ],
-      ],
-      'settings_summary' => [],
-      'settings_edit' => [],
-    ];
-
-    return $extra_field_row;
   }
 
   /**
@@ -577,9 +548,33 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
   }
 
   /**
+   * Form validation callback to validate plugin configuration form.
+   *
+   * @param array $form
+   *   A nested array of form elements comprising the form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current state of the form.
+   */
+  public function validatePluginConfigurationForm(array &$form, FormStateInterface $form_state) {
+    // We don't rebuild the entity before validation. The formatter cannot
+    // change when plugin configuration is edited anyway, so we can
+    // instantiate the old one. Also that means plugins get "validate" invoked
+    // before "submit", what makes sense.
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
+    $entity = $this->entity;
+    // Allow formatters to validate their config.
+    $field_name = $form_state->getTriggeringElement()['#field_name'];
+    $plugin = $entity->getRenderer($field_name);
+    $plugin_form =& $form['fields'][$field_name]['plugin']['settings_edit_form']['form'];
+    $subform_state = SubformState::createForSubform($plugin_form, $form, $form_state);
+    $plugin->validateConfigurationForm($plugin_form, $subform_state);
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function copyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state) {
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
     $form_values = $form_state->getValues();
 
     if ($this->entity instanceof EntityWithPluginCollectionInterface) {
@@ -596,17 +591,24 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
       }
       else {
         $options = $entity->getComponent($field_name);
-
         // Update field settings only if the submit handler told us to.
         if ($form_state->get('plugin_settings_update') === $field_name) {
-          // Only store settings actually used by the selected plugin.
-          $default_settings = $this->pluginManager->getDefaultSettings($options['type']);
-          $options['settings'] = isset($values['settings_edit_form']['settings']) ? array_intersect_key($values['settings_edit_form']['settings'], $default_settings) : [];
-          $options['third_party_settings'] = $values['settings_edit_form']['third_party_settings'] ?? [];
+          $plugin = $entity->getRenderer($field_name);
+          $plugin_form =& $form['fields'][$field_name]['plugin']['settings_edit_form']['form'];
+          $subform_state = SubformState::createForSubform($plugin_form, $form, $form_state);
+          $plugin->submitConfigurationForm($plugin_form, $subform_state);
+          // Remove some fixed variables which are passed as part of
+          // configuration from configuration storage.
+          // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
+          $options['configuration'] = array_diff_key(
+            $plugin->getConfiguration(),
+            array_flip(['field_definition', 'view_mode', 'name'])
+          );
           $form_state->set('plugin_settings_update', NULL);
         }
-
-        $options['type'] = $values['type'];
+        $options['formatter'] = $values['formatter'];
+        $options['name'] = $values['name'];
+        $options['is_slot'] = (bool) $values['is_slot'];
         $options['weight'] = $values['weight'];
         $options['region'] = $values['region'];
         // Only formatters have configurable label visibility.
@@ -616,19 +618,7 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
         $entity->setComponent($field_name, $options);
       }
     }
-
-    // Collect data for 'extra' fields.
-    foreach ($form['#extra'] as $name) {
-      if ($form_values['fields'][$name]['region'] == 'hidden') {
-        $entity->removeComponent($name);
-      }
-      else {
-        $entity->setComponent($name, [
-          'weight' => $form_values['fields'][$name]['weight'],
-          'region' => $form_values['fields'][$name]['region'],
-        ]);
-      }
-    }
+    $entity->setCustomElementName($form_values['custom_element_name']);
   }
 
   /**
@@ -647,7 +637,7 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
 
       case 'update':
         // Set the field back to 'non edit' mode, and update $this->entity with
-        // the new settings fro the next rebuild.
+        // the new settings from the next rebuild.
         $field_name = $trigger['#field_name'];
         $form_state->set('plugin_settings_edit', NULL);
         $form_state->set('plugin_settings_update', $field_name);
@@ -721,20 +711,6 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
     }
 
     return $response;
-  }
-
-  /**
-   * Returns the extra fields of the entity type and bundle used by this form.
-   *
-   * @return array
-   *   An array of extra field info.
-   *
-   * @see \Drupal\Core\Entity\EntityFieldManagerInterface::getExtraFields()
-   */
-  protected function getExtraFields() {
-    $context = $this->displayContext == 'view' ? 'display' : $this->displayContext;
-    $extra_fields = $this->entityFieldManager->getExtraFields($this->entity->getTargetEntityTypeId(), $this->entity->getTargetBundle());
-    return $extra_fields[$context] ?? [];
   }
 
   /**
@@ -871,14 +847,6 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
   }
 
   /**
-   * Returns an array containing the table headers.
-   *
-   * @return array
-   *   The table header.
-   */
-  abstract protected function getTableHeader();
-
-  /**
    * Returns the Url object for a specific entity (form) display edit form.
    *
    * @param string $mode
@@ -888,34 +856,5 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
    *   A Url object for the overview route.
    */
   abstract protected function getOverviewUrl($mode);
-
-  /**
-   * Adds the widget or formatter third party settings forms.
-   *
-   * @param \Drupal\Core\Field\PluginSettingsInterface $plugin
-   *   The widget or formatter.
-   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
-   *   The field definition.
-   * @param array $form
-   *   The (entire) configuration form array.
-   * @param \Drupal\Core\Form\FormStateInterface $form_state
-   *   The form state.
-   *
-   * @return array
-   *   The widget or formatter third party settings form.
-   */
-  abstract protected function thirdPartySettingsForm(PluginSettingsInterface $plugin, FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state);
-
-  /**
-   * Alters the widget or formatter settings summary.
-   *
-   * @param array $summary
-   *   The widget or formatter settings summary.
-   * @param \Drupal\Core\Field\PluginSettingsInterface $plugin
-   *   The widget or formatter.
-   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
-   *   The field definition.
-   */
-  abstract protected function alterSettingsSummary(array &$summary, PluginSettingsInterface $plugin, FieldDefinitionInterface $field_definition);
 
 }

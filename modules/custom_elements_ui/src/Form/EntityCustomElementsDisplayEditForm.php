@@ -6,10 +6,8 @@ use Drupal\Component\Plugin\Factory\DefaultFactory;
 use Drupal\Component\Plugin\PluginManagerBase;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
-use Drupal\Core\Field\PluginSettingsInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\custom_elements\CustomElementsFieldFormatterPluginManager;
@@ -99,95 +97,6 @@ class EntityCustomElementsDisplayEditForm extends CustomElementsEntityDisplayFor
   /**
    * {@inheritdoc}
    */
-  protected function buildFieldRow(FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state) {
-    $field_row = parent::buildFieldRow($field_definition, $form, $form_state);
-
-    $field_name = $field_definition->getName();
-    $display_options = $this->entity->getComponent($field_name);
-
-    // Build default field name value.
-    $field_prefix = 'field_';
-    if (str_starts_with($field_name, $field_prefix)) {
-      $field_name = substr($field_name, strlen($field_prefix));
-    }
-    // Insert the name column.
-    $ce_row_fields['name'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Attribute / Slot name'),
-      '#title_display' => 'invisible',
-      '#default_value' => $display_options['name'] ?? $field_name,
-      '#size' => 20,
-      '#required' => $field_row['region']['#default_value'] !== 'hidden',
-    ];
-
-    // And add is_slot.
-    $ce_row_fields['is_slot'] = [
-      '#type' => 'checkbox',
-      '#title' => $this->t('Is Slot'),
-      '#title_display' => 'invisible',
-      '#default_value' => $display_options['is_slot'] ?? FALSE,
-    ];
-
-    $ce_row_fields['formatter'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Custom element formatter'),
-      '#options' => $this->getApplicablePluginOptions($field_definition),
-      '#title_display' => 'invisible',
-      '#default_value' => $display_options['formatter'] ?? 'auto',
-    ];
-
-    // Add needed fields on specific position.
-    $ce_position = array_search('plugin', array_keys($field_row));
-    $field_row = array_slice($field_row, 0, $ce_position, TRUE) + $ce_row_fields + array_slice($field_row, $ce_position, NULL, TRUE);
-
-    return $field_row;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function copyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state) {
-    parent::copyFormValuesToEntity($entity, $form, $form_state);
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
-    // Update CE specific values.
-    $form_values = $form_state->getValues();
-    foreach ($form['#fields'] as $field_name) {
-      $values = $form_values['fields'][$field_name];
-      if ($values['region'] == 'hidden') {
-        $entity->removeComponent($field_name);
-      }
-      else {
-        $component_options = $entity->getComponent($field_name);
-        $component_options['formatter'] = $values['formatter'];
-        $component_options['name'] = $values['name'];
-        $component_options['is_slot'] = (bool) $values['is_slot'];
-        $entity->setComponent($field_name, $component_options);
-      }
-    }
-    $entity->setCustomElementName($form_values['custom_element_name']);
-    $entity->setStatus(TRUE);
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function getTableHeader() {
-    return [
-      $this->t('Field'),
-      $this->t('Weight'),
-      $this->t('Label display'),
-    // Orginal "Region".
-      $this->t('Display'),
-      $this->t('Attribute / Slot name'),
-      $this->t('Is Slot'),
-      $this->t('Formatter'),
-      ['data' => $this->t('Core formatter settings (todo: remove dropdown)'), 'colspan' => 3],
-    ];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   protected function getEntityDisplay($entity_type_id, $bundle, $mode) {
     $entity_ce_display_storage = $this->entityTypeManager->getStorage('entity_ce_display');
     $entity_ce_display_id = $entity_type_id . '.' . $bundle . '.' . $mode;
@@ -245,18 +154,6 @@ class EntityCustomElementsDisplayEditForm extends CustomElementsEntityDisplayFor
       'view_mode_name' => $mode,
     ] + FieldUI::getRouteBundleParameter($entity_type, $this->entity->getTargetBundle()));
   }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function thirdPartySettingsForm(PluginSettingsInterface $plugin, FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state) {
-    return [];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function alterSettingsSummary(array &$summary, PluginSettingsInterface $plugin, FieldDefinitionInterface $field_definition) {}
 
   /***
    * Allows all fields and not only whose display is configurable.
