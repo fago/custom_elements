@@ -79,7 +79,6 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
     $this->languageManager = $languageManager;
     $this->renderer = $renderer;
     $this->moduleHandler = $moduleHandler;
-    ;
   }
 
   /**

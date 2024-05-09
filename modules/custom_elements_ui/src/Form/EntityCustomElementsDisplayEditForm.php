@@ -76,8 +76,28 @@ class EntityCustomElementsDisplayEditForm extends CustomElementsEntityDisplayFor
   /**
    * {@inheritdoc}
    */
-  public function form(array $form, FormStateInterface $form_state) {
+  public function buildForm(array $form, FormStateInterface $form_state) {
     $entity = $this->getEntity();
+
+    if ($this->isLayoutBuilderEnabled()) {
+      $display = $this->entityDisplayRepository->getViewDisplay($entity->getTargetEntityTypeId(), $entity->getTargetBundle(), $entity->getMode());
+      $entity_type = $this->entityTypeManager->getDefinition($display->getTargetEntityTypeId());
+      $bundle_parameter_key = $entity_type->getBundleEntityType() ?: 'bundle';
+      $route_parameters = [
+        $bundle_parameter_key => $display->getTargetBundle(),
+        'view_mode_name' => $display->getMode(),
+      ];
+
+      $form['manage_layout'] = [
+        '#type' => 'link',
+        '#title' => $this->t('Manage layout'),
+        '#attributes' => ['class' => ['button']],
+        '#url' => Url::fromRoute("layout_builder.defaults." . $entity->getTargetEntityTypeId() . '.view', $route_parameters),
+      ];
+
+      return $form;
+    }
+
     $default_name = implode('-', [
       $entity->getTargetEntityTypeId(),
       $entity->getTargetBundle(),
@@ -91,7 +111,20 @@ class EntityCustomElementsDisplayEditForm extends CustomElementsEntityDisplayFor
       '#size' => 20,
       '#required' => TRUE,
     ];
-    return parent::form($form, $form_state);
+    return parent::buildForm($form, $form_state);
+  }
+
+  /**
+   * Checks layout_builder is enabled for the current view display.
+   *
+   * @return bool
+   *   TRUE if it's enabled FALSE otherwise.
+   */
+  protected function isLayoutBuilderEnabled() {
+    $entity = $this->getEntity();
+    $display = $this->entityDisplayRepository->getViewDisplay($entity->getTargetEntityTypeId(), $entity->getTargetBundle(), $entity->getMode());
+
+    return $display->getThirdPartySetting('layout_builder', 'enabled');
   }
 
   /**

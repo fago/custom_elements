@@ -9,6 +9,7 @@ use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
+use Drupal\custom_elements_ui\Form\EntityCustomElementsDisplayEditForm;
 use Drupal\custom_elements_ui\Plugin\Derivative\CustomElementsUiLocalTask;
 use Drupal\field_ui\FieldUI;
 
@@ -98,7 +99,7 @@ function _custom_elements_ui_get_ce_display_form_url(EntityViewDisplay $display_
  */
 function custom_elements_ui_entity_type_build(array &$entity_types) {
   /** @var \Drupal\Core\Entity\EntityTypeInterface[] $entity_types */
-  $entity_types['entity_ce_display']->setFormClass('edit', 'Drupal\custom_elements_ui\Form\EntityCustomElementsDisplayEditForm');
+  $entity_types['entity_ce_display']->setFormClass('edit', EntityCustomElementsDisplayEditForm::class);
 }
 
 /**

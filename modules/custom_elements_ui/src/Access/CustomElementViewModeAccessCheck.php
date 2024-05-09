@@ -68,7 +68,7 @@ class CustomElementViewModeAccessCheck implements AccessInterface {
       if ($view_mode_name == 'default') {
         $visibility = TRUE;
       }
-      elseif ($entity_display = $this->entityTypeManager->getStorage('entity_view_display')
+      elseif ($entity_display = $this->entityTypeManager->getStorage('entity_ce_display')
         ->load($entity_type_id . '.' . $bundle . '.' . $view_mode_name)) {
         $visibility = $entity_display->status();
       }
