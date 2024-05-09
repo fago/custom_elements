@@ -1,7 +1,7 @@
 services:
   custom_elements.generator:
     class: Drupal\custom_elements\CustomElementGenerator
-    arguments: ['@module_handler', '@entity.repository']
+    arguments: ['@module_handler', '@entity.repository', '@entity_type.manager']
     tags:
       - { name: service_collector, tag: custom_elements_processor, call: addProcessor }
   custom_elements.default_config_generator:
@@ -15,7 +15,7 @@ services:
     class: Drupal\custom_elements\CustomElementNormalizer
   custom_elements.processor.default_content_entity:
     class: Drupal\custom_elements\Processor\DefaultContentEntityProcessor
-    arguments: ['@request_stack', '@renderer', '@logger.factory', '@entity_field.manager', '@custom_elements.plugin.manager.field.custom_element_formatter']
+    arguments: ['@custom_elements.generator']
     tags:
       - { name: custom_elements_processor, priority: -100 }
   custom_elements.processor.default_field_item_list:

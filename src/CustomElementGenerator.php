@@ -3,14 +3,23 @@
 namespace Drupal\custom_elements;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Render\BubbleableMetadata;
+use Drupal\Core\Render\Element;
+use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 use Drupal\custom_elements\Processor\CustomElementProcessorInterface;
 
 /**
  * Service to preprocess template variables for custom elements.
  */
 class CustomElementGenerator {
+
+  use CustomElementsBlockRenderHelperTrait;
+  use CustomElementsProcessorFieldUtilsTrait;
 
   /**
    * The module handler.
@@ -25,6 +34,13 @@ class CustomElementGenerator {
    * @var \Drupal\Core\Entity\EntityRepositoryInterface
    */
   protected $entityRepository;
+
+  /**
+   * The entity type manager.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected $entityTypeManager;
 
   /**
    * Array of all processors and their priority.
@@ -47,10 +63,13 @@ class CustomElementGenerator {
    *   The module handler.
    * @param \Drupal\Core\Entity\EntityRepositoryInterface $entity_repository
    *   The entity repository.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   *   The entity type manager.
    */
-  public function __construct(ModuleHandlerInterface $moduleHandler, EntityRepositoryInterface $entity_repository) {
+  public function __construct(ModuleHandlerInterface $moduleHandler, EntityRepositoryInterface $entity_repository, EntityTypeManagerInterface $entity_type_manager) {
     $this->moduleHandler = $moduleHandler;
     $this->entityRepository = $entity_repository;
+    $this->entityTypeManager = $entity_type_manager;
   }
 
   /**
@@ -149,14 +168,7 @@ class CustomElementGenerator {
     // Get desired entity translation.
     $entity = $this->entityRepository->getTranslationFromContext($entity, $langcode);
     $custom_element = $this->getEntityDefaults($entity, $viewMode);
-    // By default, invoke the default entity processor - regardless of
-    // priorities. This makes use of the config and layout-builder based
-    // rendering first, and only falls back to other processors last.
-    // @todo Refactor and move config and layout-builder based rendering
-    // out of default_content_entity processor, but invoke it here.
-    // @phpstan-ignore-next-line
-    \Drupal::service('custom_elements.processor.default_content_entity')
-      ->buildEntity($entity, $custom_element, $viewMode);
+    $this->addEntity($entity, $custom_element, $viewMode);
     $this->moduleHandler->alter('custom_element_entity', $custom_element, $entity, $viewMode);
     return $custom_element;
   }
@@ -169,7 +181,7 @@ class CustomElementGenerator {
    * @param \Drupal\custom_elements\CustomElement $custom_element
    *   The custom element to which to add it.
    * @param string $viewMode
-   *   The current view-mode.
+   *   The current view mode.
    */
   public function process($data, CustomElement $custom_element, $viewMode) {
     foreach ($this->getSortedProcessors() as $processor) {
@@ -178,6 +190,123 @@ class CustomElementGenerator {
         break;
       }
     }
+  }
+
+  /**
+   * Adds an entity's content to the custom element.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity.
+   * @param \Drupal\custom_elements\CustomElement $element
+   *   The custom element to add to.
+   * @param string $viewMode
+   *   The current view mode.
+   */
+  protected function addEntity(ContentEntityInterface $entity, CustomElement $element, $viewMode) {
+    // Check the "Use layout builder" setting on the original (non-CE) display.
+    $displays = EntityViewDisplay::collectRenderDisplays([$entity], $viewMode);
+    $display = reset($displays);
+    if ($display->getThirdPartySetting('layout_builder', 'enabled')) {
+      // Skip processing of the fields and let the layout builder render it all.
+      $this->addLayoutBuilderContent($entity, $element, $display);
+    }
+    elseif ($entity_ce_display = $this->getCeRenderDisplay($entity->getEntityTypeId(), $entity->bundle(), $viewMode)) {
+      $this->addCeDisplayContent($entity, $element, $entity_ce_display);
+    }
+    else {
+      // When no configuration is there or enabled, fall back to invoking
+      // processors for the entity.
+      $this->process($entity, $element, $viewMode);
+    }
+  }
+
+  /**
+   * Adds an entity's content to the custom element using its layout's regions.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity.
+   * @param \Drupal\custom_elements\CustomElement $custom_element
+   *   The custom element.
+   * @param \Drupal\custom_elements\CustomElementsLayoutBuilderEntityViewDisplay $display
+   *   The view display of the current view mode.
+   */
+  protected function addLayoutBuilderContent(EntityInterface $entity, CustomElement $custom_element, CustomElementsLayoutBuilderEntityViewDisplay $display) {
+    $section_elements = [];
+    $build = $display->buildLayoutSections($entity);
+
+    // Loop over sections and convert render array back to custom elements
+    // if blocks render into custom elements.
+    foreach (Element::children($build, TRUE) as $key) {
+      $section_element = CustomElement::create('layout-section');
+      $section_build = $build[$key];
+      /** @var \Drupal\Core\Layout\LayoutDefinition $layout */
+      $layout = $section_build['#layout'];
+      $section_element->setAttribute('layout', $layout->id());
+      foreach ($layout->getRegions() as $region_name => $region) {
+        if (!empty($section_build[$region_name])) {
+          $elements = $this->getElementsFromBlockContentRenderArray($section_build[$region_name], $section_element);
+          $section_element->addSlotFromNestedElements($region_name, $elements);
+        }
+      }
+      $section_element->setAttribute('settings', $section_build['#settings']);
+      $section_elements[] = $section_element;
+    }
+
+    $custom_element->setSlotFromNestedElements('sections', $section_elements);
+    $custom_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build));
+  }
+
+  /**
+   * Adds an entity's content to the custom element using a CE display.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity.
+   * @param \Drupal\custom_elements\CustomElement $custom_element
+   *   The custom element.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $display
+   *   Entity custom element display entity.
+   */
+  protected function addCeDisplayContent(EntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display) {
+    // Forward custom element name if configured.
+    $custom_element->setTag($display->getCustomElementName());
+    foreach ($display->getComponents() as $field_name => $display_component) {
+      if ($this->fieldIsAccessible($entity, $field_name, $custom_element)) {
+        if ($formatter = $display->getRenderer($field_name)) {
+          // @todo Move prepareBuild to prepareView phase.
+          $formatter->prepareBuild([$entity->get($field_name)]);
+          $formatter->build($entity->get($field_name), $custom_element);
+        }
+      }
+    }
+  }
+
+  /**
+   * Gets the Custom Elements display that applies to the bundle/view mode.
+   *
+   * @param string $entityType
+   *   The entity type.
+   * @param string $bundle
+   *   The bundle.
+   * @param string $viewMode
+   *   The view mode.
+   *
+   * @return \Drupal\custom_elements\Entity\EntityCeDisplayInterface|null
+   *   The applicable CE display, or NULL if none exist / all are disabled.
+   */
+  protected function getCeRenderDisplay(string $entityType, string $bundle, string $viewMode) {
+    $display_id = "$entityType.$bundle.$viewMode";
+    $entity_ce_display = $this->entityTypeManager
+      ->getStorage('entity_ce_display')
+      ->load($display_id);
+    // Fallback to default view mode.
+    if (empty($entity_ce_display) || !$entity_ce_display->status()) {
+      $default_id = "$entityType.$bundle.default";
+      $entity_ce_display = $this->entityTypeManager
+        ->getStorage('entity_ce_display')
+        ->load($default_id);
+    }
+
+    return $entity_ce_display && $entity_ce_display->status() ? $entity_ce_display : NULL;
   }
 
 }
