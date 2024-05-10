@@ -611,10 +611,6 @@ abstract class CustomElementsEntityDisplayFormBase extends EntityForm {
         $options['is_slot'] = (bool) $values['is_slot'];
         $options['weight'] = $values['weight'];
         $options['region'] = $values['region'];
-        // Only formatters have configurable label visibility.
-        if (isset($values['label'])) {
-          $options['label'] = $values['label'];
-        }
         $entity->setComponent($field_name, $options);
       }
     }

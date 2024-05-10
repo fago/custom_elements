@@ -5,34 +5,20 @@
  * Provides hook implementations for Custom Elements UI.
  */
 
-use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Core\Entity\Display\EntityDisplayInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\custom_elements_ui\Form\EntityCustomElementsDisplayEditForm;
 use Drupal\custom_elements_ui\Plugin\Derivative\CustomElementsUiLocalTask;
-use Drupal\field_ui\FieldUI;
 
 /**
  * Implements hook_form_FORM_ID_alter() for \Drupal\field_ui\Form\EntityViewDisplayEditForm.
  */
 function custom_elements_ui_form_entity_view_display_edit_form_alter(&$form, FormStateInterface $form_state) {
-  /** @var \Drupal\Core\Entity\EntityFormInterface $display_form */
-  $display_form = $form_state->getFormObject();
   /** @var \Drupal\Core\Entity\Entity\EntityViewDisplay $display_entity */
-  $display_entity = $display_form->getEntity();
+  $display_entity = $form_state->getFormObject()->getEntity();
   $is_enabled = $display_entity->getThirdPartySetting('custom_elements', 'enabled', FALSE);
-
-  // @todo Is needed here.
-  $ce_display_url = _custom_elements_ui_get_ce_display_form_url($display_entity);
-  $form['manage_custom_element'] = [
-    '#type' => 'link',
-    '#title' => t('Manage custom element display'),
-    '#weight' => -10,
-    '#attributes' => ['class' => ['button']],
-    '#url' => $ce_display_url,
-    '#access' => $is_enabled,
-  ];
 
   $form['custom_elements'] = [
     '#type' => 'details',
@@ -40,58 +26,23 @@ function custom_elements_ui_form_entity_view_display_edit_form_alter(&$form, For
     '#title' => t('Custom Element'),
     '#tree' => TRUE,
   ];
-
   $form['custom_elements']['enabled'] = [
     '#type' => 'checkbox',
-    '#title' => t('Use Custom Element Display'),
+    '#title' => t('Force rendering as custom element'),
     '#default_value' => $is_enabled,
+    '#description' => t('Enable, to always render an entity as custom element. When disabled, the entity is only rendered as custom element whenever a module explicitly asks for it.'),
   ];
-
-  $form['actions']['submit']['#submit'][] = '_custom_elements_ui_entity_view_display_edit_form_submit';
+  $form['#entity_builders'][] = '_custom_elements_ui_entity_view_display_edit_form_builder';
 }
 
 /**
- * Form submission handler for entity_view_display_edit_form.
+ * Form entity-builder for entity_view_display_edit_form.
  *
  * @see custom_elements_ui_form_entity_view_display_edit_form_alter()
  */
-function _custom_elements_ui_entity_view_display_edit_form_submit($form, FormStateInterface $form_state) {
-  $enabled = (bool) $form_state->getValue(['custom_elements', 'enabled'], FALSE);
-  /** @var \Drupal\Core\Entity\EntityFormInterface $display_form */
-  $display_form = $form_state->getFormObject();
-  /** @var \Drupal\Core\Entity\Entity\EntityViewDisplay $display_entity */
-  $display_entity = $display_form->getEntity();
-  $display_entity->setThirdPartySetting('custom_elements', 'enabled', $enabled);
-  // @todo Autogenerate fields and names from view display entity? Otherwise
-  //   it stays required to submit form at least once.
-  $display_entity->save();
-  // Redirect the user to CE form page.
-  if ($enabled) {
-    $url = _custom_elements_ui_get_ce_display_form_url($display_entity);
-    $form_state->setRedirectUrl($url);
-  }
-}
-
-/**
- * Get custom element configuration form url.
- *
- * @param \Drupal\Core\Entity\Entity\EntityViewDisplay $display_entity
- *   Entity view display entity.
- *
- * @return \Drupal\Core\Url
- *   Custom element configuration form url.
- *
- * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
- */
-function _custom_elements_ui_get_ce_display_form_url(EntityViewDisplay $display_entity): Url {
-  // Redirect the user to CE form page.
-  $entity_type = \Drupal::entityTypeManager()->getDefinition($display_entity->getTargetEntityTypeId());
-  $route_parameters = FieldUI::getRouteBundleParameter($entity_type, $display_entity->getTargetBundle());
-  $route_parameters['view_mode_name'] = $display_entity->getMode();
-  $mode = $display_entity->getMode();
-  $mode_component = ($mode === 'default') ? $mode : 'view_mode';
-  $route_name = "entity.entity_ce_display.{$display_entity->getTargetEntityTypeId()}.{$mode_component}";
-  return Url::fromRoute($route_name, $route_parameters);
+function _custom_elements_ui_entity_view_display_edit_form_builder($entity_type_id, EntityDisplayInterface $entity, $form, FormStateInterface $form_state) {
+  $enabled = (bool) $form_state->getValue(['custom_elements', 'enabled']);
+  $entity->setThirdPartySetting('custom_elements', 'enabled', $enabled);
 }
 
 /**
@@ -111,10 +62,9 @@ function custom_elements_ui_entity_operation(EntityInterface $entity) {
   // Add custom element display link if this entity type is the bundle of
   // another and that type has field UI enabled.
   if (($bundle_of = $info->getBundleOf()) && \Drupal::entityTypeManager()->getDefinition($bundle_of)->get('field_ui_base_route')) {
-    // @todo Check if CE activated?
     if (\Drupal::currentUser()->hasPermission('administer ' . $bundle_of . ' custom elements display')) {
       $operations['manage-ce-display'] = [
-        'title' => t('Manage custom element display'),
+        'title' => t('Manage custom element'),
         'weight' => 25,
         'url' => Url::fromRoute("entity.entity_ce_display.{$bundle_of}.default", [
           $entity->getEntityTypeId() => $entity->id(),
