@@ -126,7 +126,7 @@ class EntityCeDisplayTest extends KernelTestBase {
     ])->save();
     $ce_display = EntityCeDisplay::create([
       'targetEntityType' => 'entity_test',
-      'customElementName' => 'name_test',
+      'customElementName' => 'drupal-entity-test',
       'bundle' => 'entity_test',
       'mode' => 'default',
     ]);
@@ -136,7 +136,7 @@ class EntityCeDisplayTest extends KernelTestBase {
 
     $ce_display_full = EntityCeDisplay::create([
       'targetEntityType' => 'entity_test',
-      'customElementName' => 'name_test_full',
+      'customElementName' => 'drupal-entity-test',
       'bundle' => 'entity_test',
       'mode' => 'full',
     ]);
