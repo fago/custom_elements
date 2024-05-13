@@ -2,7 +2,9 @@
 
 namespace Drupal\Tests\custom_elements\Kernel;
 
+use Drupal\Core\Entity\Entity\EntityViewMode;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\KernelTests\KernelTestBase;
@@ -14,6 +16,7 @@ use Drupal\KernelTests\KernelTestBase;
  */
 class EntityCeDisplayTest extends KernelTestBase {
 
+  use CustomElementGeneratorTrait;
   use StringTranslationTrait;
 
   /**
@@ -69,6 +72,12 @@ class EntityCeDisplayTest extends KernelTestBase {
     $expected['component_1']['region'] = 'content';
     $this->assertEquals($expected['component_1'], $ce_display->getComponent('component_1'));
 
+    // Testing saving auto-processing.
+    $ce_display->setForceAutoProcessing(TRUE);
+    $ce_display->save();
+    $ce_display = EntityCeDisplay::load($ce_display->id());
+    $this->assertTrue($ce_display->getForceAutoProcessing());
+
     // Delete the entity.
     $ce_display_id = $ce_display->id();
     $ce_display->delete();
@@ -105,6 +114,43 @@ class EntityCeDisplayTest extends KernelTestBase {
       $formatter->settingsSummary()
     );
     $this->assertEquals('some_teaser', $formatter->getSetting('view_mode'));
+  }
+
+  /**
+   * Tests that the default config acts as fallback.
+   */
+  public function testViewModeFallback() {
+    EntityViewMode::create([
+      'id' => 'entity_test.full',
+      'targetEntityType' => 'entity_test',
+    ])->save();
+    $ce_display = EntityCeDisplay::create([
+      'targetEntityType' => 'entity_test',
+      'customElementName' => 'name_test',
+      'bundle' => 'entity_test',
+      'mode' => 'default',
+    ]);
+    $ce_display->save();
+    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
+    $this->assertSame($ce_display->getCustomElementName(), $loaded_display->getCustomElementName());
+
+    $ce_display_full = EntityCeDisplay::create([
+      'targetEntityType' => 'entity_test',
+      'customElementName' => 'name_test_full',
+      'bundle' => 'entity_test',
+      'mode' => 'full',
+    ]);
+    $ce_display_full->save();
+    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
+    $this->assertSame($ce_display_full->getCustomElementName(), $loaded_display->getCustomElementName());
+
+    $ce_display_full->setStatus(FALSE)->save();
+    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
+    $this->assertSame($ce_display->getCustomElementName(), $loaded_display->getCustomElementName());
+
+    $ce_display->setStatus(FALSE)->save();
+    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
+    $this->assertSame('drupal-entity-test', $loaded_display->getCustomElementName());
   }
 
 }

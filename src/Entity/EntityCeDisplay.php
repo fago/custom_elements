@@ -31,6 +31,7 @@ use Drupal\custom_elements\CustomElementGenerator;
  *     "bundle",
  *     "mode",
  *     "customElementName",
+ *     "forceAutoProcessing",
  *     "content",
  *     "hidden",
  *   }
@@ -51,6 +52,13 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   protected $customElementName;
 
   /**
+   * Status for 'ignore this config / fall back to using processors'.
+   *
+   * @var bool
+   */
+  protected $forceAutoProcessing = FALSE;
+
+  /**
    * Custom elements generator.
    *
    * @var \Drupal\custom_elements\CustomElementGenerator
@@ -68,26 +76,21 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     // Enable components options as done in the regular entity_view_display.
     $entity_view_display = \Drupal::service('entity_display.repository')
       ->getViewDisplay($this->targetEntityType, $this->bundle, $this->originalMode);
-    $bundle_key = \Drupal::entityTypeManager()
-      ->getDefinition($this->targetEntityType)
-      ->getKey('bundle');
-    /** @var \Drupal\Core\Entity\ContentEntityInterface $entity */
-    $entity = \Drupal::entityTypeManager()->getStorage($this->targetEntityType)
-      ->create($bundle_key && $this->bundle ? [$bundle_key => $this->bundle] : []);
+    $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions($this->targetEntityType, $this->bundle);
 
-    $custom_element = $this->ceGenerator->getEntityDefaults($entity, $this->originalMode);
+    $custom_element = $this->ceGenerator->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->originalMode);
     $this->setCustomElementName($custom_element->getPrefixedTag());
     // @todo Add support for statically set values.
     // Enable every component with "auto" that is enabled in the display.
     foreach ($entity_view_display->getComponents() as $name => $component) {
       // Ignore extra-fields.
-      if ($field_definition = $entity->getFieldDefinition($name)) {
+      if (isset($field_definitions[$name])) {
         $this->setComponent($name, [
           'name' => $name,
           'formatter' => 'auto',
           'weight' => $component['weight'],
           'region' => 'content',
-          'is_slot' => str_starts_with($field_definition->getType(), 'text') ? 1 : 0,
+          'is_slot' => str_starts_with($field_definitions[$name]->getType(), 'text') ? 1 : 0,
         ]);
       }
     }
@@ -100,6 +103,29 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     $this->pluginManager = \Drupal::service('custom_elements.plugin.manager.field.custom_element_formatter');
     $this->ceGenerator = \Drupal::service('custom_elements.generator');
     parent::__construct($values, $entity_type);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setOriginalMode(string $viewMode): self {
+    $this->originalMode = $viewMode;
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getForceAutoProcessing(): bool {
+    return !empty($this->forceAutoProcessing);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setForceAutoProcessing(bool $status): self {
+    $this->forceAutoProcessing = $status;
+    return $this;
   }
 
   /**

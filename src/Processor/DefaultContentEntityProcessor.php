@@ -5,7 +5,6 @@ namespace Drupal\custom_elements\Processor;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\custom_elements\CustomElement;
-use Drupal\custom_elements\CustomElementGenerator;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsBlockRenderHelperTrait;
 use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
@@ -18,16 +17,6 @@ class DefaultContentEntityProcessor implements CustomElementProcessorWithKeyInte
   use CustomElementGeneratorTrait;
   use CustomElementsBlockRenderHelperTrait;
   use CustomElementsProcessorFieldUtilsTrait;
-
-  /**
-   * DefaultContentEntityProcessor constructor.
-   *
-   * @param \Drupal\custom_elements\CustomElementGenerator $custom_elements_generator
-   *   The custom elements generator.
-   */
-  public function __construct(CustomElementGenerator $custom_elements_generator) {
-    $this->setCustomElementGenerat($custom_elements_generator);
-  }
 
   /**
    * {@inheritdoc}

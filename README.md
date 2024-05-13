@@ -66,10 +66,12 @@ elements, the entity is rendered into custom-elements this way:
 * When there is a custom-elements display-config for the entity, it's applied.
   The display is configured to use custom-element field formatter plugins to
   render individual fields. See "Custom element displays" for more details.
-* Else it falls back to rendering via custom elements processors, which makes
-  it possible to adjust the output via processor services. This was the default
-  rendering strategy in version 2.x and is what the "auto" CE-field formatter
-  does. See "Automatic rendering with processors" for more information below.
+* The display config has a config-only option "forceAutoProcessing" which
+  disables the per-field component configuration. Instead, it applies automatic
+  processing via processor services to the entity-level, as it was default in
+  version 2.x and is the same as the "auto" CE-field formatter does on field
+  level. For backwards compatibility with 2.x, this config options may be
+  enabled. See "Automatic rendering with processors" for more information below.
 
 The custom elements UI sub-module may be enabled to configure the
 custom-elements display config via UI.
@@ -123,8 +125,8 @@ displays are applied, when an entity is being rendered:
 
 * If an entity is rendered by Drupal's standard pipeline (e.g. as part of a
   list of node teasers), custom elements only becomes active if Drupal's
-  regular display for the specified (or default) view mode has the "Use Custom
-  Element Display" option to take-over rendering enabled.
+  regular display for the specified (or default) view mode has the "Force
+  rendering as custom element" enabled.
 
 * When not using layout builder, custom elements renders a certain entity using
   a display specific to the entity type/bundle, similarly to Drupal's standard
@@ -133,11 +135,14 @@ displays are applied, when an entity is being rendered:
     mode, then it is used.
   * Otherwise, if a 'default' custom elements display is enabled, then it is
     used.
-  * Otherwise, the automatic rendering via custom element processors kicks in
+  * If the custom element display has "forceAutoProcessing" enabled, the
+    automatic rendering via custom element processors kicks in
     as it was default in 2.x: For that Drupal's regular display (for the
     specified view mode or default) is taken as a basis: all enabled fields are
     rendered, with a processor being automatically selected for each field (i.e.
     like the "Auto" option in a custom elements display).
+  * When no custom element entity-display config is available, a config with
+    reasonable defaults is auto-generated and applied.
 
 ## Upgrade from 2.x
 
@@ -155,12 +160,10 @@ because of their very small install base.)
   third_party_settings.custom_elements.enabled = true.)
 
 
-TODO: By default custom-element display config is generated for all entity
-bundles, thus rendering is changed to follow this config. If that's not desired,
-regular displays can be still used by simply deleting this config entries for
-the respective entity-view. That way, the automatic-rendering via processors
-is applied again as it was default in 2.x.
-
+TODO: By default custom-element display config is applied. If that's not
+desired, regular displays can be still used by enabling "forceAutoProcessing"
+in the respective entity-ce-display. That way, the automatic-rendering via
+processors is applied again as it was default in 2.x.
 
 ## Credits
 

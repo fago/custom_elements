@@ -123,7 +123,7 @@ EOF;
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
   <template #paragraphs>
-    <pg-text type="text" view-mode="default">
+    <pg-text type="text" view-mode="full">
       <p>Some example text</p>
     </pg-text>
   </template>
@@ -131,11 +131,10 @@ EOF;
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
 
-    // Test behavior with missing CE display (situation post-upgrade-from-v2).
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->ceDisplayStorage->load('node.article.default');
-    $ce_display->setStatus(FALSE);
-    $ce_display->save();
+    // Test behavior with auto-processing enabled.
+    $this->ceDisplayStorage->load('node.article.default')
+      ->setForceAutoProcessing(TRUE)
+      ->save();
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');

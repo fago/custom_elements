@@ -10,6 +10,30 @@ use Drupal\Core\Entity\Display\EntityDisplayInterface;
 interface EntityCeDisplayInterface extends EntityDisplayInterface {
 
   /**
+   * Gets the flag to force-enable auto processing for the entity.
+   *
+   * When enabled, the component options of individual fields are ignored.
+   * Instead, automatic processing using CE-processors is applied on entity
+   * level, such that processors can take complete control on how to process
+   * an entity. This is the same behaviour as it was default in 2.x and may
+   * be used for backwards-compatibility.
+   *
+   * @return bool
+   *   Whether auto-processing is forced.
+   */
+  public function getForceAutoProcessing(): bool;
+
+  /**
+   * Sets the flag to force-enable auto processing for the entity.
+   *
+   * @param bool $status
+   *   The status.
+   *
+   * @return $this
+   */
+  public function setForceAutoProcessing(bool $status): self;
+
+  /**
    * Gets the configured custom element name.
    *
    * @return string
@@ -34,5 +58,12 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
    *   The plugin, or NULL.
    */
   public function getRenderer($field_name);
+
+  /**
+   * Sets the 'original' view mode.
+   *
+   * Only to be used when 'rendering' a default CE display.
+   */
+  public function setOriginalMode(string $viewMode): self;
 
 }

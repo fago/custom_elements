@@ -22,7 +22,7 @@ trait CustomElementGeneratorTrait {
    *
    * @return $this
    */
-  public function setCustomElementGenerat(CustomElementGenerator $custom_element_generator) {
+  public function setCustomElementGenerator(CustomElementGenerator $custom_element_generator) {
     $this->customElementGenerator = $custom_element_generator;
     return $this;
   }

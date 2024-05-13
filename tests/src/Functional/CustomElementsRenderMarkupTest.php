@@ -65,11 +65,6 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     parent::setUp();
     $this->ceDisplayStorage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
 
-    // @todo Somehow the configuration is not correctly creating during
-    // module install of the thunder-submodule. Fix that at #3445132.
-    \Drupal::service('custom_elements.default_config_generator')
-      ->initializeConfig();
-
     $this->node = Node::create([
       'type' => 'article',
       'title' => 'test',
@@ -80,7 +75,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     ]);
     $this->image->save();
 
-    $ce_display = $this->ceDisplayStorage->load('node.article.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('node', 'article', 'default');
     $ce_display->setComponent('field_paragraphs', [
       'name' => 'paragraphs',
       'formatter' => 'auto',
@@ -94,7 +89,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     $ce_display->save();
 
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->ceDisplayStorage->load('paragraph.text.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'text', 'default');
     $ce_display
       ->setCustomElementName('pg-text')
       ->setComponent('field_text', [
@@ -200,7 +195,7 @@ EOF;
    */
   public function doTestQuoteParagraph() {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->ceDisplayStorage->load('paragraph.quote.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'quote', 'default');
     $ce_display
       ->setCustomElementName('pg-quote')
       ->setComponent('field_text', [
@@ -234,7 +229,7 @@ EOF;
    */
   public function doTestLinkParagraph($expected_markup = '') {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->ceDisplayStorage->load('paragraph.link.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'link', 'default');
     $ce_display
       ->setCustomElementName('pg-link')
       ->setComponent('field_link', [
@@ -278,7 +273,7 @@ EOF;
   public function doTestTwitterParagraph($expected_markup = '') {
     // @todo Make use of nested entity-reference configs to make this nicer.
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->ceDisplayStorage->load('paragraph.twitter.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'twitter', 'default');
     $ce_display
       ->setCustomElementName('pg-twitter')
       ->setComponent('field_media', [
@@ -315,11 +310,12 @@ EOF;
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphVideoProcessor
    */
   public function doTestVideoParagraph($expected_markup = '') {
-    $ce_display = $this->ceDisplayStorage->load('paragraph.video.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'video', 'default');
     // @todo Make this possible with config. Until that, delete to let
     // processors take over.
     // @todo Keep a copy of this to test processors taking overs also.
-    $ce_display->delete();
+    $ce_display->setForceAutoProcessing(TRUE)
+      ->save();
 
     $paragraph = Paragraph::create([
       'type' => 'video',
@@ -348,7 +344,7 @@ EOF;
   public function doTestImageParagraph() {
     // @todo Make use of nested entity-reference configs to make this nicer.
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->ceDisplayStorage->load('paragraph.image.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'image', 'default');
     $ce_display
       ->setCustomElementName('pg-image')
       ->setComponent('field_image', [
@@ -388,10 +384,11 @@ EOF;
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
    */
   public function doTestGalleryParagraph($expected_markup = '') {
-    $ce_display = $this->ceDisplayStorage->load('paragraph.gallery.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'gallery', 'default');
     // @todo Make this possible via some plugin. Until that, delete to let
     // processors take over.
-    $ce_display->delete();
+    $ce_display->setForceAutoProcessing(TRUE)
+      ->save();
 
     $media_image_data = [
       'bundle' => 'image',
@@ -463,7 +460,7 @@ EOF;
    * @covers \Drupal\custom_elements\Processor\DefaultContentEntityProcessor
    */
   public function testNodeRendering() {
-    $ce_display = $this->ceDisplayStorage->load('media.image.default');
+    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('media', 'image', 'default');
     $ce_display->setComponent('field_image', [
       'name' => 'image',
       'formatter' => 'auto',
@@ -501,20 +498,17 @@ EOF;
     // The results should not contain unpublished media.
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <pg-text type="text" view-mode="default" slot="paragraphs">
+  <pg-text type="text" view-mode="full" slot="paragraphs">
     <p>Some example text</p>
   </pg-text>
 </node>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
 
-    // Test behavior with missing CE display (situation post-upgrade-from-v2).
+    // Test behavior with auto-processing being forced (BC-mode).
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
     $ce_display = $this->ceDisplayStorage->load('node.article.default');
-    $ce_display->setStatus(FALSE);
-    $ce_display->save();
-    $ce_display = $this->ceDisplayStorage->load('media.image.default');
-    $ce_display->setStatus(FALSE);
+    $ce_display->setForceAutoProcessing(TRUE);
     $ce_display->save();
 
     $custom_element = $this->getCustomElementGenerator()
@@ -541,29 +535,26 @@ EOF;
     $this->node->field_teaser_media->setValue($media2);
     $this->node->field_paragraphs->setValue([]);
 
-    // First test situation post-upgrade-from-v2, then newer situation.
+    // First test with auto-processing.
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
     // The results should contain published media.
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
-  <drupal-media type="image" view-mode="full" slot="teaser-media">
+  <drupal-drupal-media type="image" view-mode="full" slot="teaser-media">
     <field-image slot="image">
       <div>
         <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
       </div>
     </field-image>
-  </drupal-media>
+  </drupal-drupal-media>
 </node>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
 
     $ce_display = $this->ceDisplayStorage->load('node.article.default');
-    $ce_display->setStatus(TRUE);
-    $ce_display->save();
-    $ce_display = $this->ceDisplayStorage->load('media.image.default');
-    $ce_display->setStatus(TRUE);
+    $ce_display->setForceAutoProcessing(FALSE);
     $ce_display->save();
 
     $custom_element = $this->getCustomElementGenerator()
@@ -572,7 +563,7 @@ EOF;
     // @todo This should be drupal-media. Create issue and fix.
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <drupal-drupal-media type="image" view-mode="default" created="{$this->node->created->value}" uid="0" slot="teaser-media">
+  <drupal-drupal-media type="image" view-mode="full" slot="teaser-media">
     <field-image slot="image">
       <div>
         <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
