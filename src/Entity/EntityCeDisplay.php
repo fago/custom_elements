@@ -45,6 +45,16 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   protected $displayContext = 'view';
 
   /**
+   * Whether this display is enabled or not.
+   *
+   * If the entity (form) display is disabled, we'll fall back to the 'default'
+   * display.
+   *
+   * @var bool
+   */
+  protected $status = TRUE;
+
+  /**
    * Custom element name to be displayed.
    *
    * @var string
@@ -172,36 +182,37 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   protected function init() {
+    // Do not call parent::init(); we don't need its display defaults.
+    if (!$this->targetEntityType) {
+      return;
+    }
+
+    if (!$this->getCustomElementName()) {
+      $custom_element = $this->ceGenerator->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->originalMode);
+      $this->setCustomElementName($custom_element->getPrefixedTag());
+    }
+
     // Check if any components are present before doing other initialization.
     $componentsPresent = !empty($this->content) || !empty($this->hidden);
+    if (!$componentsPresent) {
+      // Enable components options as done in the regular entity_view_display.
+      $entity_view_display = \Drupal::service('entity_display.repository')
+        ->getViewDisplay($this->targetEntityType, $this->bundle, $this->originalMode);
+      $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions($this->targetEntityType, $this->bundle);
 
-    parent::init();
-
-    if ($this->targetEntityType) {
-      if (!$this->getCustomElementName()) {
-        $custom_element = $this->ceGenerator->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->originalMode);
-        $this->setCustomElementName($custom_element->getPrefixedTag());
-      }
-
-      if (!$componentsPresent) {
-        // Enable components options as done in the regular entity_view_display.
-        $entity_view_display = \Drupal::service('entity_display.repository')
-          ->getViewDisplay($this->targetEntityType, $this->bundle, $this->originalMode);
-        $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions($this->targetEntityType, $this->bundle);
-
-        // @todo Add support for statically set values.
-        // Enable every component with "auto" that is enabled in the display.
-        foreach ($entity_view_display->getComponents() as $name => $component) {
-          // Ignore extra-fields.
-          if (isset($field_definitions[$name])) {
-            $this->setComponent($name, [
-              'name' => $name,
-              'formatter' => 'auto',
-              'weight' => $component['weight'],
-              'region' => 'content',
-              'is_slot' => str_starts_with($field_definitions[$name]->getType(), 'text') ? 1 : 0,
-            ]);
-          }
+      // @todo Add support for statically set values.
+      // Enable every component with "auto" that is enabled in the display.
+      foreach ($entity_view_display->getComponents() as $name => $component) {
+        // Ignore extra-fields.
+        if (isset($field_definitions[$name])) {
+          $default_name = str_starts_with($name, 'field_') ? substr($name, strlen('field_')) : $name;
+          $this->setComponent($name, [
+            'name' => $default_name,
+            'formatter' => 'auto',
+            'weight' => $component['weight'],
+            'region' => 'content',
+            'is_slot' => str_starts_with($field_definitions[$name]->getType(), 'text') ? 1 : 0,
+          ]);
         }
       }
     }

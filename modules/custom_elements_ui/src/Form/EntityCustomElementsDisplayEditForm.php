@@ -195,7 +195,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    */
   protected function buildFieldRow(FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state) {
     $field_name = $field_definition->getName();
-    $field_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
+    $default_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
     $label = $field_definition->getLabel();
     $display_options = $this->entity->getComponent($field_name);
 
@@ -212,7 +212,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Attribute / Slot name'),
       '#title_display' => 'invisible',
-      '#default_value' => $display_options['name'] ?? $field_name,
+      '#default_value' => $display_options['name'] ?? $default_name,
       '#size' => 20,
       '#required' => empty($display_options) || $display_options['region'] != 'hidden',
     ];
