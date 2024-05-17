@@ -32,6 +32,14 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   /**
    * {@inheritdoc}
    */
+  public function __construct(array $configuration, $plugin_id, $plugin_definition) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+    $this->setConfiguration($configuration);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function prepareBuild(array $entities_items) {
     // Nothing by default.
   }
@@ -80,6 +88,9 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
 
   /**
    * Gets field definition object.
+   *
+   * @return \Drupal\Core\Field\FieldDefinitionInterface
+   *   The field definition of the field being formatted.
    */
   protected function getFieldDefinition() {
     // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
@@ -88,6 +99,9 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
 
   /**
    * Gets the current view mode.
+   *
+   * @return string
+   *   The view mode being rendered.
    */
   protected function getViewMode() {
     // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
@@ -96,6 +110,9 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
 
   /**
    * Gets the display component's configured name.
+   *
+   * @return string
+   *   The configured name of the slot or attribute to be added.
    */
   protected function getName() {
     return $this->configuration['name'] ?? '';
@@ -103,6 +120,9 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
 
   /**
    * Checks that item is a slot or not.
+   *
+   * @return bool
+   *   Whether the item is a slot or not.
    */
   protected function isSlot() {
     return (bool) ($this->configuration['is_slot'] ?? FALSE);

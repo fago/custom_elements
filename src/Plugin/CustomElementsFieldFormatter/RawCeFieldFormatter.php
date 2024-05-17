@@ -14,7 +14,8 @@ use Drupal\custom_elements\CustomElementsFieldFormatterBase;
  *
  * @CustomElementsFieldFormatter(
  *   id = "raw",
- *   label = @Translation("Raw")
+ *   label = @Translation("Raw"),
+ *   weight = -10
  * )
  */
 class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
