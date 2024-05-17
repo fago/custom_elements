@@ -377,7 +377,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
 
       // When the plugin provides a form, show an edit button.
       // But actually hide the form for now.
-      if (!empty($field_row['plugin']['settings_edit_form']['form']['settings'])) {
+      if (!empty($field_row['plugin']['settings_edit_form']['form'])) {
         unset($field_row['plugin']['settings_edit_form']['form']);
         $field_row['settings_edit'] = $base_button + [
           '#type' => 'image_button',

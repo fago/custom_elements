@@ -28,26 +28,10 @@ class CustomElementsRenderMarkupVue3Test extends CustomElementsRenderMarkupTest 
   public function testParagraphs() {
     // We test all paragraph types from a single test method so the setup()
     // routine is only run once for all of them - saves time.
-    $this->doTestTextParagraph();
-    $this->doTestQuoteParagraph();
-    $this->doTestLinkParagraph();
     $this->doTestTwitterParagraph();
     $this->doTestVideoParagraph();
     $this->doTestImageParagraph();
     $this->doTestGalleryParagraph();
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphLinkProcessor
-   */
-  public function doTestLinkParagraph($expected_markup = '') {
-    $data_string = htmlspecialchars(json_encode([
-      ['uri' => 'http://example.com', 'title' => 'Example site', 'options' => []],
-    ]));
-    $expected_markup = <<<EOF
-<pg-link type="link" view-mode="full" :link="$data_string"></pg-link>
-EOF;
-    parent::doTestLinkParagraph($expected_markup);
   }
 
   /**

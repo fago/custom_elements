@@ -1,0 +1,35 @@
+uuid: 33dfe954-07d8-46ac-8524-181ed9c9c5c3
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - field.field.paragraph.quote.field_text
+    - paragraphs.paragraphs_type.quote
+id: paragraph.quote.default
+targetEntityType: paragraph
+bundle: quote
+mode: default
+forceAutoProcessing: false
+customElementName: pg-quote
+content:
+  field_text:
+    formatter: auto
+    name: default
+    is_slot: true
+    weight: 1
+    region: content
+hidden:
+  behavior_settings: true
+  created: true
+  default_langcode: true
+  id: true
+  langcode: true
+  parent_field_name: true
+  parent_id: true
+  parent_type: true
+  revision_default: true
+  revision_id: true
+  revision_translation_affected: true
+  status: true
+  type: true
+  uuid: true
