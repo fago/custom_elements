@@ -179,6 +179,11 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
     // If "empty_fields" module is installed, drop it. It does not work CE
     // display, since it assume a regular entity-rendering pipeline.
     unset($form['settings']['empty_fields']);
+    // If neither settingsForm() nor any hook added settings, then don't
+    // return 'settings' as an empty array (which means nothing in a form).
+    if (empty($form['settings'])) {
+      unset($form['settings']);
+    }
     return $form;
   }
 
