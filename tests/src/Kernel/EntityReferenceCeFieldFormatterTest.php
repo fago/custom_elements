@@ -1,0 +1,241 @@
+<?php
+
+namespace Drupal\Tests\custom_elements\Kernel;
+
+use Drupal\Core\Field\FieldStorageDefinitionInterface;
+use Drupal\custom_elements\CustomElement;
+use Drupal\custom_elements\CustomElementGeneratorTrait;
+use Drupal\custom_elements\Entity\EntityCeDisplay;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\user\Entity\User;
+
+/**
+ * Tests rendering of entityreference fields.
+ *
+ * @group custom_elements
+ */
+class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
+
+  use CustomElementGeneratorTrait;
+  use UserCreationTrait;
+
+  /**
+   * {@inheritdoc}
+   *
+   * @var bool
+   * @todo Fix config schema for CE-displays and re-enable.
+   */
+  protected $strictConfigSchema = FALSE;
+
+  /**
+   * Modules to install.
+   *
+   * @var string[]
+   */
+  protected static $modules = [
+    'custom_elements',
+    'user',
+    'field',
+  ];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installEntitySchema('user');
+  }
+
+  /**
+   * Compares markup strings.
+   *
+   * @param string $expected_markup
+   *   Expected string.
+   * @param string $tested_markup
+   *   String to be tested.
+   */
+  protected function assertMarkupEquals($expected_markup, $tested_markup) {
+    // @see https://www.drupal.org/node/3334057
+    $this->assertSame($this->trim($expected_markup), $this->trim($tested_markup));
+  }
+
+  /**
+   * Helper to render a custom element into markup.
+   *
+   * @param \Drupal\custom_elements\CustomElement $element
+   *   The element.
+   *
+   * @return string
+   *   The rendered markup.
+   */
+  protected function renderCustomElement(CustomElement $element) {
+    $render = [
+      '#theme' => 'custom_element',
+      '#custom_element' => $element,
+    ];
+    return (string) $this->container->get('renderer')->renderPlain($render);
+  }
+
+  /**
+   * Helper to trim strings. Removes line-endings.
+   *
+   * @param string $string
+   *   String to trim.
+   *
+   * @return string
+   *   Trimmed sting.
+   */
+  protected function trim(string $string) {
+    // Editors strip trailing spaces, so do so for the generated markup.
+    // Besides that drop new lines.
+    $string = preg_replace("/ *\n */m", "", $string);
+    return preg_replace("/> +</", "><", $string);
+  }
+
+  /**
+   * Creates user reference field, CE display and user(s).
+   *
+   * @param bool $multi_value
+   *   Whether the field should be multi-value.
+   */
+  protected function setupUser(bool $multi_value = FALSE): User {
+    $field_storage = FieldStorageConfig::create([
+      'field_name' => 'ref_user',
+      'type' => 'entity_reference',
+      'cardinality' => $multi_value ? FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED : 1,
+      'entity_type' => 'user',
+      'settings' => [
+        'target_type' => 'user',
+      ],
+    ]);
+    $field_storage->save();
+
+    $field = FieldConfig::create([
+      'field_name' => 'ref_user',
+      'entity_type' => 'user',
+      'bundle' => 'user',
+      'label' => 'Referenced user',
+      'settings' => [
+        'handler' => 'default',
+      ],
+    ]);
+    $field->save();
+
+    // Create CE config with is_slot=TRUE for the reference fields. Callers can
+    // change it.
+    EntityCeDisplay::create([
+      'targetEntityType' => 'user',
+      'customElementName' => 'user',
+      'bundle' => 'user',
+      'mode' => 'default',
+    ])
+      ->setComponent('name', [
+        'name' => 'name',
+        'is_slot' => FALSE,
+        'formatter' => 'flattened',
+      ])
+      ->setComponent('ref_user', [
+        'name' => 'ref-user',
+        'is_slot' => TRUE,
+        'formatter' => 'entity_ce_render',
+        'configuration' => [
+          'mode' => 'full',
+        ],
+      ])
+      ->save();
+
+    $ref_user = $this->createUser([], 'target');
+    $referrer = $this->createUser([], 'referrer', FALSE, ['ref_user' => [$ref_user]]);
+
+    return $referrer;
+  }
+
+  /**
+   * Changes configuration of the 'ref_user' display component.
+   *
+   * @param bool $is_slot
+   *   Value for is_slot property.
+   * @param array $config
+   *   Other configuration values.
+   */
+  protected function changeReferenceDisplayComponent(bool $is_slot, array $config = []): void {
+    EntityCeDisplay::load('user.user.default')
+      ->setComponent('ref_user', [
+        'name' => 'ref-user',
+        'is_slot' => $is_slot,
+        'formatter' => 'entity_ce_render',
+        'configuration' => $config + ['mode' => 'full'],
+      ])
+      ->save();
+  }
+
+  /**
+   * Tests output for an entityreference field with cardinality 1.
+   */
+  public function testSingleCardinality() {
+    $referrer = $this->setupUser();
+
+    // Slot.
+    // @todo fix 'drupal-' prefix
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer">
+  <drupal-user view-mode="full" name="target" slot="ref-user"></drupal-user>
+</drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+
+    // No slot.
+    $this->changeReferenceDisplayComponent(FALSE);
+    $data = htmlspecialchars(json_encode([
+      'element' => 'drupal-user',
+      'name' => 'target',
+    ]));
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer" ref-user="$data"></drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * Tests output for an entityreference field with cardinality >1.
+   *
+   * Differences in the elements' structure are based on cardinality, not the
+   * number of referenced entities.
+   */
+  public function testMultiValueField() {
+    $referrer = $this->setupUser(TRUE);
+
+    // Slot: no difference with single-value field.
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer">
+  <drupal-user view-mode="full" name="target" slot="ref-user"></drupal-user>
+</drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+
+    // No slot: array of elements, instead of a single element.
+    $this->changeReferenceDisplayComponent(FALSE);
+    $data = htmlspecialchars(json_encode([
+      [
+        'element' => 'drupal-user',
+        'name' => 'target',
+      ],
+    ]));
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer" ref-user="$data"></drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+}
