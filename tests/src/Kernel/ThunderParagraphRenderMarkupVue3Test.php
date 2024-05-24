@@ -5,9 +5,15 @@ namespace Drupal\Tests\custom_elements\Kernel;
 /**
  * Test rendering custom elements using paragraph bundles' in Vue3 style.
  *
+ * The CE displays for these tests are defined in config/install files
+ * in the custom_elements_thunder module.
+ *
+ * Many tests are only in the parent class. Test methods referenced here have
+ * some difference in relation to the parent (non-Vue3) tests.
+ *
  * @group custom_elements
  */
-class ParagraphFormatterVue3Test extends ParagraphFormatterTest {
+class ThunderParagraphRenderMarkupVue3Test extends ThunderParagraphRenderMarkupTest {
 
   /**
    * {@inheritdoc}
@@ -24,6 +30,13 @@ class ParagraphFormatterVue3Test extends ParagraphFormatterTest {
    */
   public function testLinkParagraph($vue3_style = FALSE) {
     parent::testLinkParagraph(TRUE);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function testTwitterParagraph($vue3_style = FALSE) {
+    parent::testTwitterParagraph(TRUE);
   }
 
 }

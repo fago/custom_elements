@@ -79,17 +79,28 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
    */
   public function build(FieldItemListInterface $items, CustomElement $custom_element, $langcode = NULL) {
     if ($items instanceof EntityReferenceFieldItemListInterface) {
+      $entities = $items->referencedEntities();
+      // 'Flatten' implies outputting the first value only for multi-value
+      // fields (like the 'flattened' formatter).
+      if (!empty($this->configuration['flatten'])) {
+        $entities = [reset($entities)];
+      }
       $nested_elements = [];
-      foreach ($items->referencedEntities() as $entity) {
+      foreach ($entities as $entity) {
         $nested_elements[] = $this->ceGenerator->generate($entity, $this->configuration['mode'], $langcode);
       }
-      if ($this->isSlot()) {
+
+      if ($this->isSlot() && empty($this->configuration['flatten'])) {
         $custom_element->setSlotFromNestedElements($this->getName(), $nested_elements);
       }
       else {
         $normalizer = new CustomElementNormalizer();
-        $context = ['cache_metadata' => new BubbleableMetadata()];
-        if ($this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1) {
+        $context = [
+          'cache_metadata' => new BubbleableMetadata(),
+          'key_casing' => 'ignore',
+        ];
+        if ($this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1
+            || !empty($this->configuration['flatten'])) {
           $value = $normalizer->normalize($nested_elements[0], NULL, $context);
         }
         else {
@@ -99,7 +110,20 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
           }
         }
         $custom_element->addCacheableDependency($context['cache_metadata']);
-        $custom_element->setAttribute($this->getName(), $value);
+
+        if (empty($this->configuration['flatten'])) {
+          // Set normalized value.
+          $custom_element->setAttribute($this->getName(), $value);
+        }
+        else {
+          // Move separated properties into current element, except 'element'.
+          // Ignore $this->isSlot().
+          unset($value['element']);
+          $element_name = $this->getName();
+          foreach ($value as $name => $property) {
+            $custom_element->setAttribute($element_name ? "$element_name-$name" : $name, $property);
+          }
+        }
       }
     }
   }
@@ -108,7 +132,10 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function defaultConfiguration() {
-    return parent::defaultConfiguration() + ['mode' => $this->getViewMode()];
+    return parent::defaultConfiguration() + [
+      'mode' => $this->getViewMode(),
+      'flatten' => FALSE,
+    ];
   }
 
   /**
@@ -123,6 +150,11 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
       '#default_value' => $this->configuration['mode'],
       '#required' => TRUE,
     ];
+    $form['flatten'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Flatten'),
+      '#default_value' => $this->configuration['flatten'],
+    ];
     return $form;
   }
 
@@ -131,6 +163,7 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
     $this->configuration['mode'] = $form_state->getValue('mode');
+    $this->configuration['flatten'] = $form_state->getValue('flatten') ?? FALSE;
   }
 
   /**
@@ -140,6 +173,12 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
     $target_type = $this->getFieldDefinition()->getFieldStorageDefinition()->getSetting('target_type');
     $options = $this->entityDisplayRepository->getViewModeOptions($target_type);
     $summary[] = $this->t('View mode: @mode', ['@mode' => $options[$this->configuration['mode']]] ?? $this->configuration['mode']);
+    if (!empty($this->configuration['flatten'])) {
+      $summary[] = $this->t('Add fields directly into current element.');
+      if ($this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() != 1) {
+        $summary[] = $this->t('Only the first field value is output.');
+      }
+    }
     return $summary;
   }
 

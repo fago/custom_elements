@@ -18,9 +18,6 @@ content:
     is_slot: false
     weight: 0
     region: content
-    configuration:
-      settings:
-      third_party_settings: {  }
 hidden:
   behavior_settings: true
   created: true

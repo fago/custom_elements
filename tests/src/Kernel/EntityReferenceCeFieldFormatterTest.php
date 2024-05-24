@@ -99,9 +99,11 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
    * Creates user reference field, CE display and user(s).
    *
    * @param bool $multi_value
-   *   Whether the field should be multi-value.
+   *   Whether the field should be multi-value (cardinality >1).
+   * @param bool $multiple_values
+   *   Whether multiple users should be referenced.
    */
-  protected function setupUser(bool $multi_value = FALSE): User {
+  protected function setupUser(bool $multi_value = FALSE, bool $multiple_values = FALSE): User {
     $field_storage = FieldStorageConfig::create([
       'field_name' => 'ref_user',
       'type' => 'entity_reference',
@@ -148,7 +150,14 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
       ->save();
 
     $ref_user = $this->createUser([], 'target');
-    $referrer = $this->createUser([], 'referrer', FALSE, ['ref_user' => [$ref_user]]);
+    if ($multi_value && $multiple_values) {
+      $ref_user2 = $this->createUser([], 'target2');
+      $value = [$ref_user, $ref_user2];
+    }
+    else {
+      $value = [$ref_user];
+    }
+    $referrer = $this->createUser([], 'referrer', FALSE, ['ref_user' => $value]);
 
     return $referrer;
   }
@@ -201,15 +210,44 @@ EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
+
+    // Flatten: all referenced fields are added in the current tag, prefixed by
+    // the configured element name.
+    $this->changeReferenceDisplayComponent(FALSE, ['flatten' => TRUE]);
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer" ref-user-name="target"></drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+    // is_slot is ignored for 'flatten'.
+    $this->changeReferenceDisplayComponent(TRUE, ['flatten' => TRUE]);
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+
+    EntityCeDisplay::load('user.user.default')
+      ->setComponent('name', [
+        'name' => 'user-name',
+        'is_slot' => FALSE,
+        'formatter' => 'flattened',
+      ])
+      ->save();
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" user-name="referrer" ref-user-user-name="target"></drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
   }
 
   /**
-   * Tests output for an entityreference field with cardinality >1.
+   * Tests output for a field with cardinality >1, with 1 value.
    *
    * Differences in the elements' structure are based on cardinality, not the
    * number of referenced entities.
    */
-  public function testMultiValueField() {
+  public function testMultiValueFieldSingleValue() {
     $referrer = $this->setupUser(TRUE);
 
     // Slot: no difference with single-value field.
@@ -225,13 +263,62 @@ EOF;
     // No slot: array of elements, instead of a single element.
     $this->changeReferenceDisplayComponent(FALSE);
     $data = htmlspecialchars(json_encode([
-      [
-        'element' => 'drupal-user',
-        'name' => 'target',
-      ],
+      ['element' => 'drupal-user', 'name' => 'target'],
     ]));
     $expected_markup = <<<EOF
 <drupal-user view-mode="full" name="referrer" ref-user="$data"></drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+
+    // 'Flatten' disregards cardinality, acts as single-value.
+    $this->changeReferenceDisplayComponent(FALSE, ['flatten' => TRUE]);
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer" ref-user-name="target"></drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * Tests output for a field with cardinality >1, with multiple values.
+   *
+   * Differences in the elements' structure are based on cardinality, not the
+   * number of referenced entities.
+   */
+  public function testMultiValueFieldMultiValue() {
+    $referrer = $this->setupUser(TRUE, TRUE);
+
+    // Slot.
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer">
+  <drupal-user view-mode="full" name="target" slot="ref-user"></drupal-user>
+  <drupal-user view-mode="full" name="target2" slot="ref-user"></drupal-user>
+</drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+
+    // No slot: array of elements, instead of a single element.
+    $this->changeReferenceDisplayComponent(FALSE);
+    $data = htmlspecialchars(json_encode([
+      ['element' => 'drupal-user', 'name' => 'target'],
+      ['element' => 'drupal-user', 'name' => 'target2'],
+    ]));
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer" ref-user="$data"></drupal-user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+
+    // 'Flatten' disregards cardinality, acts as single-value.
+    $this->changeReferenceDisplayComponent(FALSE, ['flatten' => TRUE]);
+    $expected_markup = <<<EOF
+<drupal-user view-mode="full" name="referrer" ref-user-name="target"></drupal-user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);

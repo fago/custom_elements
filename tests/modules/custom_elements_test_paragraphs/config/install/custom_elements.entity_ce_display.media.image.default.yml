@@ -1,0 +1,65 @@
+uuid: dadd4eca-7032-44fa-9d3a-18f605a44231
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - field.field.media.image.field_copyright
+    - field.field.media.image.field_description
+    - field.field.media.image.field_image
+    - field.field.media.image.field_media_image
+    - field.field.media.image.field_source
+    - field.field.media.image.field_tags
+    - media.type.image
+id: media.image.default
+targetEntityType: media
+bundle: image
+mode: default
+forceAutoProcessing: false
+customElementName: media-image-default
+content:
+  field_copyright:
+    formatter: flattened
+    name: copyright
+    is_slot: false
+    weight: 2
+    region: content
+  field_description:
+    formatter: flattened
+    name: caption
+    is_slot: false
+    weight: 1
+    region: content
+  field_image:
+    formatter: 'field:image_url'
+    name: src
+    is_slot: false
+    weight: 0
+    region: content
+  field_source:
+    formatter: flattened
+    name: source
+    is_slot: false
+    weight: 3
+    region: content
+hidden:
+  bundle: true
+  changed: true
+  created: true
+  default_langcode: true
+  field_media_image: true
+  field_tags: true
+  langcode: true
+  metatag: true
+  mid: true
+  name: true
+  path: true
+  revision_created: true
+  revision_default: true
+  revision_log_message: true
+  revision_translation_affected: true
+  revision_user: true
+  status: true
+  thumbnail: true
+  uid: true
+  uuid: true
+  vid: true

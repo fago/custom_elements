@@ -157,123 +157,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   public function testParagraphs() {
     // We test all paragraph types from a single test method so the setup()
     // routine is only run once for all of them - saves time.
-    $this->doTestTwitterParagraph();
-    $this->doTestVideoParagraph();
-    $this->doTestImageParagraph();
     $this->doTestGalleryParagraph();
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTwitterProcessor
-   */
-  public function doTestTwitterParagraph($expected_markup = '') {
-    // @todo Make use of nested entity-reference configs to make this nicer.
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'twitter', 'default');
-    $ce_display
-      ->setCustomElementName('pg-twitter')
-      ->setComponent('field_media', [
-        'name' => 'media',
-        'formatter' => 'field:entity_reference_entity_id',
-        'is_slot' => FALSE,
-      ])
-      ->save();
-
-    $paragraph = Paragraph::create([
-      'type' => 'twitter',
-      'field_media' => [
-        Media::create([
-          'bundle' => 'twitter',
-          'field_url' => 'https://twitter.com/the_real_fago/status/1189191210709049344',
-        ]),
-      ],
-    ]);
-    $paragraph->save();
-
-    $custom_element = $this->getCustomElementGenerator()
-      ->generate($paragraph, 'full');
-    $markup = $this->renderCustomElement($custom_element);
-    if (!$expected_markup) {
-      $id = $paragraph->field_media->target_id;
-      $expected_markup = <<<EOF
-<pg-twitter type="twitter" view-mode="full" media="$id"></pg-twitter>
-EOF;
-    }
-    $this->assertMarkupEquals($expected_markup, $markup);
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphVideoProcessor
-   */
-  public function doTestVideoParagraph($expected_markup = '') {
-    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'video', 'default');
-    // @todo Make this possible with config. Until that, delete to let
-    // processors take over.
-    // @todo Keep a copy of this to test processors taking overs also.
-    $ce_display->setForceAutoProcessing(TRUE)
-      ->save();
-
-    $paragraph = Paragraph::create([
-      'type' => 'video',
-      'field_video' => [
-        Media::create([
-          'bundle' => 'video',
-          'field_media_video_embed_field' => 'https://www.youtube.com/watch?v=IPR36uraNwc',
-        ]),
-      ],
-    ]);
-
-    $custom_element = $this->getCustomElementGenerator()
-      ->generate($paragraph, 'full');
-    $markup = $this->renderCustomElement($custom_element);
-    if (!$expected_markup) {
-      $expected_markup = <<<EOF
-<pg-video type="video" view-mode="full" src="https://www.youtube.com/embed/IPR36uraNwc" thumbnail-src="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
-EOF;
-    }
-    $this->assertMarkupEquals($expected_markup, $markup);
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphImageProcessor
-   */
-  public function doTestImageParagraph() {
-    // @todo Make use of nested entity-reference configs to make this nicer.
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
-    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'image', 'default');
-    $ce_display
-      ->setCustomElementName('pg-image')
-      ->setComponent('field_image', [
-        'name' => 'default',
-        'formatter' => 'field:entity_reference_entity_view',
-        'is_slot' => TRUE,
-      ])
-      ->save();
-
-    $paragraph = Paragraph::create([
-      'type' => 'image',
-      'field_image' => [
-        Media::create([
-          'bundle' => 'image',
-          'field_image' => [
-            'target_id' => $this->image->id(),
-          ],
-          'field_copyright' => 'custom elements copyright',
-          'field_description' => '<strong>Custom Elements</strong> <p>image</p> description',
-          'field_source' => 'custom elements images source',
-        ]),
-      ],
-    ]);
-    $paragraph->save();
-
-    $custom_element = $this->getCustomElementGenerator()
-      ->generate($paragraph, 'full');
-    $markup = $this->renderCustomElement($custom_element);
-    // @todo This should have copyright and caption attributes.
-    $expected_markup = <<<EOF
-<pg-image type="image" view-mode="full"><div><div><img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" /></div></div></pg-image>
-EOF;
-    $this->assertMarkupEquals($expected_markup, $markup);
   }
 
   /**
@@ -438,13 +322,13 @@ EOF;
     // The results should contain published media.
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
-  <drupal-drupal-media type="image" view-mode="full" slot="teaser-media">
+  <drupal-media-image-default type="image" view-mode="full" slot="teaser-media">
     <field-image slot="image">
       <div>
         <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
       </div>
     </field-image>
-  </drupal-drupal-media>
+  </drupal-media-image-default>
 </node>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
@@ -459,13 +343,13 @@ EOF;
     // @todo This should be drupal-media. Create issue and fix.
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <drupal-drupal-media type="image" view-mode="full" slot="teaser-media">
+  <drupal-media-image-default type="image" view-mode="full" slot="teaser-media">
     <field-image slot="image">
       <div>
         <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
       </div>
     </field-image>
-  </drupal-drupal-media>
+  </drupal-media-image-default>
 </node>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);

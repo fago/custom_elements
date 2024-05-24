@@ -25,7 +25,6 @@ class FlattenedCeFieldFormatter extends CustomElementsFieldFormatterBase {
    */
   public function build(FieldItemListInterface $items, CustomElement $custom_element, $langcode = NULL) {
     // Process single field value. If the value holds multiple properties:
-    // - Only process 'primitive' properties. (Other ones might be added later.)
     // - Set the 'main' property in a slot or attribute as configured, with the
     //   configured name - or if that's empty: the original property name.
     // - Add any other properties as attributes, with

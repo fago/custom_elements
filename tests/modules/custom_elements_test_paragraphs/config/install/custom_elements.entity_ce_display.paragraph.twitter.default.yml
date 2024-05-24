@@ -1,0 +1,38 @@
+uuid: 11a1b2cf-2ad5-47aa-9559-7fd0cc064838
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - field.field.paragraph.twitter.field_media
+    - paragraphs.paragraphs_type.twitter
+id: paragraph.twitter.default
+targetEntityType: paragraph
+bundle: twitter
+mode: default
+forceAutoProcessing: false
+customElementName: pg-twitter
+content:
+  field_media:
+    formatter: entity_ce_render
+    name: media
+    is_slot: false
+    weight: 0
+    region: content
+    configuration:
+      mode: full
+      flatten: '1'
+hidden:
+  behavior_settings: true
+  created: true
+  default_langcode: true
+  id: true
+  langcode: true
+  parent_field_name: true
+  parent_id: true
+  parent_type: true
+  revision_default: true
+  revision_id: true
+  revision_translation_affected: true
+  status: true
+  type: true
+  uuid: true

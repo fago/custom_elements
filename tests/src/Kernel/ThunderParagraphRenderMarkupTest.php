@@ -4,15 +4,20 @@ namespace Drupal\Tests\custom_elements\Kernel;
 
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
+use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
 
 /**
  * Test rendering custom elements using paragraph bundles' CE displays.
  *
+ * The CE displays for these tests are defined in config/install files
+ * in the custom_elements_thunder module.
+ *
  * @group custom_elements
  */
-class ParagraphFormatterTest extends KernelTestBase {
+class ThunderParagraphRenderMarkupTest extends KernelTestBase {
 
   use CustomElementGeneratorTrait;
 
@@ -79,7 +84,11 @@ class ParagraphFormatterTest extends KernelTestBase {
     $this->installConfig('node');
     $this->installConfig('paragraphs');
     $this->installConfig('user');
+    // @todo Reevaluate what config custom_elements_test_paragraphs really
+    //   needs / make sure that custom_elements_thunder tests / config imports
+    //   run on a 'minimal' Thunder installation.
     $this->installConfig('custom_elements_test_paragraphs');
+    $this->installConfig('custom_elements_thunder');
   }
 
   /**
@@ -145,8 +154,9 @@ class ParagraphFormatterTest extends KernelTestBase {
     // DefaultFieldItemProcessor / TextFieldItemProcessor; field_text is a slot.
     // The field_text output cannot be achieved with the 'raw' formatter,
     // because that will never output (only) the '(summary_)processed' property.
-    // The title can be output using 'auto', 'field:string' or 'raw' which
-    // produce the same result as long as the title contains only 'plain' text.
+    // The title can be output using 'auto', 'field:string' or 'flattened' which
+    // produce the same result, as long as the title contains only 'plain' text.
+    // 'raw' outputs title="{&quot;value&quot;:&quot;The title&quot;}".
     $expected_markup = <<<EOF
 <pg-text type="text" view-mode="full" title="The title">
   <p><strong>Some</strong> example text</p>
@@ -194,6 +204,88 @@ EOF;
     $expected_markup = $vue3_style ?
       '<pg-link type="link" view-mode="full" link="http://example.com" link-title="Example site" :link-options="[]"></pg-link>' :
       '<pg-link type="link" view-mode="full" link="http://example.com" link-title="Example site" link-options="[]"></pg-link>';
+    $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTwitterProcessor
+   */
+  public function testTwitterParagraph($vue3_style = FALSE) {
+    $paragraph = Paragraph::create([
+      'type' => 'twitter',
+      'field_media' => [
+        Media::create([
+          'bundle' => 'twitter',
+          'field_url' => 'https://twitter.com/the_real_fago/status/1189191210709049344',
+        ]),
+      ],
+    ]);
+
+    $expected_markup = $vue3_style ?
+      '<pg-twitter type="twitter" view-mode="full" media-type="twitter" media-src="https://twitter.com/the_real_fago/status/1189191210709049344" :media-src-options="[]"></pg-twitter>' :
+      '<pg-twitter type="twitter" view-mode="full" media-type="twitter" media-src="https://twitter.com/the_real_fago/status/1189191210709049344" media-src-options="[]"></pg-twitter>';
+    $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphVideoProcessor
+   */
+  public function testVideoParagraph() {
+    $paragraph = Paragraph::create([
+      'type' => 'video',
+      'field_video' => [
+        Media::create([
+          'bundle' => 'video',
+          'field_media_video_embed_field' => 'https://www.youtube.com/watch?v=IPR36uraNwc',
+        ]),
+      ],
+    ]);
+
+    $expected_markup = <<<EOF
+<pg-video type="video" view-mode="full" video-type="video" video-src="https://www.youtube.com/embed/IPR36uraNwc" video-src-thumbnail="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphImageProcessor
+   */
+  public function testImageParagraph() {
+    \Drupal::service('file_system')->copy($this->root . '/core/misc/druplicon.png', 'public://example.jpg');
+    $image = File::create([
+      'uri' => 'public://example.jpg',
+    ]);
+    $image->save();
+
+    $paragraph = Paragraph::create([
+      'type' => 'image',
+      'field_image' => [
+        Media::create([
+          'bundle' => 'image',
+          'field_image' => [
+            'target_id' => $image->id(),
+          ],
+          'field_copyright' => 'custom elements copyright',
+          'field_description' => '<strong>Custom Elements</strong> <p>image</p> description',
+          'field_source' => 'custom elements images source',
+        ]),
+      ],
+    ]);
+    $paragraph->save();
+
+    // The image is formatted with a core formatter: 'field:image_url'.
+    // 'flattened' would just give the entity ID (plus width + height). 'auto'
+    // outputs the URL + width + height, and wraps each image in an extra <div>
+    // if the field is multi-value.
+    $expected_markup = <<<EOF
+<pg-image type="image" view-mode="full" image-type="image" image-copyright="custom elements copyright" image-caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" image-src="{$image->uri->url}"></pg-image>
+EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);

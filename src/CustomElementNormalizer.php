@@ -18,7 +18,16 @@ class CustomElementNormalizer implements NormalizerInterface {
   public function normalize($object, $format = NULL, array $context = []) {
     $cache_metadata = $context['cache_metadata'] ?? new BubbleableMetadata();
     $result = $this->normalizeCustomElement($object, $cache_metadata);
-    return $this->convertKeysToCamelCase($result);
+    // By default, convert keys in the outer result array to be valid JS
+    // identifiers. (Actually,
+    // https://vuejs.org/guide/components/registration.html indicates that
+    // PascalCase names, not camelCase, are valid identifiers - but camelCase
+    // was used since the noram was introduced in v2.) 'key_casing' context
+    // parameter can override this.
+    if (!isset($context['key_casing']) || $context['key_casing'] !== 'ignore') {
+      $result = $this->convertKeysToCamelCase($result);
+    }
+    return $result;
   }
 
   /**

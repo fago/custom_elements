@@ -28,9 +28,6 @@ class CustomElementsRenderMarkupVue3Test extends CustomElementsRenderMarkupTest 
   public function testParagraphs() {
     // We test all paragraph types from a single test method so the setup()
     // routine is only run once for all of them - saves time.
-    $this->doTestTwitterParagraph();
-    $this->doTestVideoParagraph();
-    $this->doTestImageParagraph();
     $this->doTestGalleryParagraph();
   }
 

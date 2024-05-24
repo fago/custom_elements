@@ -1,0 +1,44 @@
+uuid: aeb9c081-d23c-4b41-9e3a-0847fe3886d3
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - field.field.media.twitter.field_author
+    - field.field.media.twitter.field_content
+    - field.field.media.twitter.field_url
+    - media.type.twitter
+id: media.twitter.default
+targetEntityType: media
+bundle: twitter
+mode: default
+forceAutoProcessing: false
+customElementName: media-twitter-default
+content:
+  field_url:
+    formatter: flattened
+    name: src
+    is_slot: false
+    weight: 0
+    region: content
+hidden:
+  bundle: true
+  changed: true
+  created: true
+  default_langcode: true
+  field_author: true
+  field_content: true
+  langcode: true
+  metatag: true
+  mid: true
+  name: true
+  path: true
+  revision_created: true
+  revision_default: true
+  revision_log_message: true
+  revision_translation_affected: true
+  revision_user: true
+  status: true
+  thumbnail: true
+  uid: true
+  uuid: true
+  vid: true
