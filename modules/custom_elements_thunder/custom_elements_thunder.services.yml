@@ -1,5 +1,0 @@
-services:
-  custom_elements.processor.thunder_gallery:
-    class: Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
-    tags:
-      - { name: custom_elements_processor, priority: -50 }

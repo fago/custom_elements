@@ -1,0 +1,40 @@
+uuid: 2f308c3f-de54-4727-8ff0-34ce286446ab
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - field.field.media.gallery.field_media_images
+    - media.type.gallery
+id: media.gallery.default
+targetEntityType: media
+bundle: gallery
+mode: default
+forceAutoProcessing: false
+customElementName: media-gallery-default
+content:
+  field_media_images:
+    formatter: entity_ce_render
+    name: sources
+    is_slot: false
+    weight: 0
+    region: content
+hidden:
+  bundle: true
+  changed: true
+  created: true
+  default_langcode: true
+  langcode: true
+  metatag: true
+  mid: true
+  name: true
+  path: true
+  revision_created: true
+  revision_default: true
+  revision_log_message: true
+  revision_translation_affected: true
+  revision_user: true
+  status: true
+  thumbnail: true
+  uid: true
+  uuid: true
+  vid: true

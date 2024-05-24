@@ -23,27 +23,6 @@ class CustomElementsRenderMarkupVue3Test extends CustomElementsRenderMarkupTest 
   }
 
   /**
-   * Tests paragraphs.
-   */
-  public function testParagraphs() {
-    // We test all paragraph types from a single test method so the setup()
-    // routine is only run once for all of them - saves time.
-    $this->doTestGalleryParagraph();
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
-   */
-  public function doTestGalleryParagraph($expected_markup = '') {
-    $expected_json = $this->expectedGalleryParagraphJson();
-    // Parent's output difference: "sources" vs ":sources". (Not the end tag.)
-    $expected_markup = <<<EOF
-<pg-gallery type="gallery" view-mode="full" :sources="$expected_json"></pg-gallery>
-EOF;
-    parent::doTestGalleryParagraph($expected_markup);
-  }
-
-  /**
    * Test nested elements rendering.
    */
   public function testNestedElementsRendering() {

@@ -39,4 +39,11 @@ class ThunderParagraphRenderMarkupVue3Test extends ThunderParagraphRenderMarkupT
     parent::testTwitterParagraph(TRUE);
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function testGalleryParagraph($vue3_style = FALSE) {
+    parent::testGalleryParagraph(TRUE);
+  }
+
 }

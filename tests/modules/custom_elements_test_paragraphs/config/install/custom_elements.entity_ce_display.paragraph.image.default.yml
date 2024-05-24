@@ -19,7 +19,7 @@ content:
     weight: 0
     region: content
     configuration:
-      mode: full
+      mode: default
       flatten: '1'
 hidden:
   behavior_settings: true

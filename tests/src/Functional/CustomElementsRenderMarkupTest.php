@@ -11,7 +11,7 @@ use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\Tests\BrowserTestBase;
 
 /**
- * Test rendering custom elements into markup using the thunder module.
+ * Test rendering custom elements into markup.
  *
  * @group custom_elements
  */
@@ -29,7 +29,6 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    */
   protected static $modules = [
     'custom_elements_test_paragraphs',
-    'custom_elements_thunder',
   ];
 
   /**
@@ -152,91 +151,6 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
   }
 
   /**
-   * Tests paragraphs.
-   */
-  public function testParagraphs() {
-    // We test all paragraph types from a single test method so the setup()
-    // routine is only run once for all of them - saves time.
-    $this->doTestGalleryParagraph();
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
-   */
-  public function doTestGalleryParagraph($expected_markup = '') {
-    $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'gallery', 'default');
-    // @todo Make this possible via some plugin. Until that, delete to let
-    // processors take over.
-    $ce_display->setForceAutoProcessing(TRUE)
-      ->save();
-
-    $media_image_data = [
-      'bundle' => 'image',
-      'thumbnail' => [
-        'target_id' => $this->image->id(),
-      ],
-      'field_image' => [
-        'target_id' => $this->image->id(),
-      ],
-    ];
-    $media_image_1 = Media::create($media_image_data);
-    $media_image_2 = Media::create($media_image_data +
-      [
-        'field_copyright' => 'copyright',
-        'field_description' => 'description',
-        'field_source' => 'source',
-      ]);
-    $paragraph = Paragraph::create([
-      'type' => 'gallery',
-      'field_media' => [
-        Media::create([
-          'bundle' => 'gallery',
-          'field_media_images' => [
-            0 => ['entity' => $media_image_1],
-            1 => ['entity' => $media_image_2],
-          ],
-        ]),
-      ],
-    ]);
-
-    $custom_element = $this->getCustomElementGenerator()
-      ->generate($paragraph, 'full');
-    $markup = $this->renderCustomElement($custom_element);
-    if (!$expected_markup) {
-      $expected_json = $this->expectedGalleryParagraphJson();
-      $expected_markup = <<<EOF
-<pg-gallery type="gallery" view-mode="full" sources="$expected_json"></pg-gallery>
-EOF;
-    }
-    $this->assertMarkupEquals($expected_markup, $markup);
-  }
-
-  /**
-   * Returns dynamic expected value (so other test class can use it too).
-   *
-   * @return string
-   *   Expected value.
-   */
-  protected function expectedGalleryParagraphJson() {
-    $image_url = $this->image->uri->url;
-    return htmlspecialchars(json_encode([
-      [
-        'url' => $image_url,
-        'thumbnail-url' => $image_url,
-        'alt' => '',
-      ],
-      [
-        'url' => $image_url,
-        'thumbnail-url' => $image_url,
-        'alt' => '',
-        'copyright' => 'copyright',
-        'description' => '<p>description</p>
-',
-      ],
-    ]));
-  }
-
-  /**
    * @covers \Drupal\custom_elements\Processor\DefaultContentEntityProcessor
    */
   public function testNodeRendering() {
@@ -290,6 +204,11 @@ EOF;
     $ce_display = $this->ceDisplayStorage->load('node.article.default');
     $ce_display->setForceAutoProcessing(TRUE);
     $ce_display->save();
+    // @todo Remove this (override of saved config) along with the dependency
+    //   of custom_elements_test_paragraphs on custom_elements_thunder.
+    $ce_display = $this->ceDisplayStorage->load('media.image.full');
+    $ce_display->setForceAutoProcessing(TRUE);
+    $ce_display->save();
 
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');
@@ -322,13 +241,13 @@ EOF;
     // The results should contain published media.
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
-  <drupal-media-image-default type="image" view-mode="full" slot="teaser-media">
+  <drupal-media-image-full type="image" view-mode="full" slot="teaser-media">
     <field-image slot="image">
       <div>
         <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
       </div>
     </field-image>
-  </drupal-media-image-default>
+  </drupal-media-image-full>
 </node>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
@@ -343,13 +262,13 @@ EOF;
     // @todo This should be drupal-media. Create issue and fix.
     $expected_markup = <<<EOF
 <node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <drupal-media-image-default type="image" view-mode="full" slot="teaser-media">
+  <drupal-media-image-full type="image" view-mode="full" slot="teaser-media">
     <field-image slot="image">
       <div>
         <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
       </div>
     </field-image>
-  </drupal-media-image-default>
+  </drupal-media-image-full>
 </node>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);

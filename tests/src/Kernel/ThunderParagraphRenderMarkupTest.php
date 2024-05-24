@@ -280,11 +280,100 @@ EOF;
     $paragraph->save();
 
     // The image is formatted with a core formatter: 'field:image_url'.
-    // 'flattened' would just give the entity ID (plus width + height). 'auto'
-    // outputs the URL + width + height, and wraps each image in an extra <div>
-    // if the field is multi-value.
+    // 'file' also outputs width + height; see the gallery test. 'auto' wraps
+    // each image in an extra <div> for multi-value fields.
     $expected_markup = <<<EOF
-<pg-image type="image" view-mode="full" image-type="image" image-copyright="custom elements copyright" image-caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" image-src="{$image->uri->url}"></pg-image>
+<pg-image type="image" view-mode="default" image-type="image" image-copyright="custom elements copyright" image-caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" image-src="{$image->uri->url}"></pg-image>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'default');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
+   */
+  public function testGalleryParagraph($vue3_style = FALSE) {
+    \Drupal::service('file_system')->copy($this->root . '/core/misc/druplicon.png', 'public://example.jpg');
+    $image = File::create([
+      'uri' => 'public://example.jpg',
+    ]);
+    $image->save();
+
+    $media_image_1 = Media::create([
+      'bundle' => 'image',
+      'thumbnail' => [
+        'target_id' => $image->id(),
+      ],
+      'field_image' => [
+        'target_id' => $image->id(),
+      ],
+    ]);
+    $media_image_2 = Media::create([
+      'bundle' => 'image',
+      'thumbnail' => [
+        'target_id' => $image->id(),
+      ],
+      'field_image' => [
+        'target_id' => $image->id(),
+        'alt' => 'alt text',
+        'title' => 'title',
+      ],
+      'field_copyright' => 'copyright',
+      'field_description' => 'description',
+      'field_source' => 'source',
+    ]);
+    $paragraph = Paragraph::create([
+      'type' => 'gallery',
+      'field_media' => [
+        Media::create([
+          'bundle' => 'gallery',
+          'field_media_images' => [
+            0 => ['entity' => $media_image_1],
+            1 => ['entity' => $media_image_2],
+          ],
+        ]),
+      ],
+    ]);
+
+    // Build one array with all image data, preferably flat; most important is
+    // to have all data in separate properties somehow. At least url +
+    // thumbnail-url + copyright + caption + source must be present.
+    // Structure, per the exported config:
+    // - Flatten the gallery paragraph's reference to the gallery media entity.
+    //   (Not super important, but unwraps [type: 'gallery', sources: ARRAY]
+    //   into two separate attributes "media-type" and "media-sources".)
+    // - Do not flatten the gallery media type's entityreference to the image
+    //   media entity, because it's multi-value.
+    // - use 'file' formatter for image, to have the URL with all other
+    //   properties in a flat array. ('auto' outputs inconvenient HMTL; 'raw'
+    //   outputs ID instead of URL.)
+    // Difference with v2 processor: empty 'alt' property is now not output at
+    // all (because getValue() in the formatter returns it as NULL).
+    $expected_json = htmlspecialchars(json_encode([
+      [
+        'element' => 'drupal-media-image-full',
+        'type' => 'image',
+        'image-url' => $image->uri->url,
+        'thumbnail-url' => $image->uri->url,
+      ],
+      [
+        'element' => 'drupal-media-image-full',
+        'type' => 'image',
+        'copyright' => 'copyright',
+        'description' => '<p>description</p>
+',
+        'image-alt' => 'alt text',
+        'image-title' => 'title',
+        'image-url' => $image->uri->url,
+        'thumbnail-url' => $image->uri->url,
+      ],
+    ]));
+    $expected_markup = $vue3_style ?
+    <<< EOF
+<pg-gallery type="gallery" view-mode="full" media-type="gallery" :media-sources="$expected_json"></pg-gallery>
+EOF : <<< EOF
+<pg-gallery type="gallery" view-mode="full" media-type="gallery" media-sources="$expected_json"></pg-gallery>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
