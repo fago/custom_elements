@@ -67,7 +67,11 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   }
 
   /**
-   * {@inheritdoc}
+   * Sets the configuration for this plugin instance.
+   *
+   * @param array $configuration
+   *   An associative array containing the plugin's configuration, that must
+   *   contain at least 'name', 'view_mode' and 'field_definition'.
    */
   public function setConfiguration(array $configuration) {
     $this->configuration = $configuration + $this->defaultConfiguration();

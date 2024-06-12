@@ -10,7 +10,13 @@ use Drupal\custom_elements\CustomElementsBlockRenderHelperTrait;
 use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 
 /**
- * Default processor for content entities.
+ * Default processor for content entities using Core's entity display.
+ *
+ * Since v3, this is not the default behavior for generating a custom element
+ * from a content entity; it's the default fallback when "automatic processing"
+ * is enabled in a Custom Elements Display configuration.
+ *
+ * @see \Drupal\custom_elements\CustomElementGenerator::generate()
  */
 class DefaultContentEntityProcessor implements CustomElementProcessorWithKeyInterface {
 

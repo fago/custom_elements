@@ -31,7 +31,7 @@ class LinkCeFieldFormatter extends RawCeFieldFormatter {
     foreach ($items as $field_item) {
       // This should always be true; see field_types.
       if ($field_item instanceof LinkItemInterface) {
-        // Build URL, instead of sending only its components. It very likely
+        // Build URL, instead of sending only its components. It's very likely
         // that these components are 'uri' and 'options', and the client
         // doesn't want to receive those too. (It would just create confusion.)
         $field_item_value = $this->getFieldItemProperties($field_item, ['uri', 'options']);
