@@ -7,7 +7,6 @@ dependencies:
     - field.field.media.video.field_copyright
     - field.field.media.video.field_description
     - field.field.media.video.field_media_video_embed_field
-    - field.field.media.video.field_media_video_file
     - field.field.media.video.field_source
     - media.type.video
 id: media.video.default
@@ -33,7 +32,6 @@ hidden:
   field_caption: true
   field_copyright: true
   field_description: true
-  field_media_video_file: true
   field_source: true
   langcode: true
   metatag: true

@@ -37,8 +37,6 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
     'image',
     'link',
     'media',
-    'media_entity_instagram',
-    'media_entity_pinterest',
     'media_entity_slideshow',
     'media_entity_twitter',
     'node',

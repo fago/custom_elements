@@ -159,8 +159,17 @@ because of their very small install base.)
   core.entity_view_display.TYPE.BUNDLE.VIEWMODE configuration entity, set
   third_party_settings.custom_elements.enabled = true.)
 
+* custom_elements_thunder:
+  It's been decided to ship 3.x without any of the processors that were present
+  in this submodule in 8.x-2.x. All these processors applied to a paragraph
+  type; it should be possible to replace these with Custom Elements Displays
+  that are now shipped with the submodule. See
+  [the module's README.md](modules/custom_elements_thunder/README.md).
 
-TODO: By default custom-element display config is applied. If that's not
+### Update
+
+TODO re-document this (when the checkbox is there):
+By default custom-element display config is applied. If that's not
 desired, regular displays can be still used by enabling "forceAutoProcessing"
 in the respective entity-ce-display. That way, the automatic-rendering via
 processors is applied again as it was default in 2.x.

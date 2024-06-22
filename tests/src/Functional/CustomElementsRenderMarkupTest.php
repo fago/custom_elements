@@ -28,6 +28,8 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
+    // Also needs custom_elements_thunder; see below.
+    'video_embed_media',
     'custom_elements_test_paragraphs',
   ];
 
@@ -62,6 +64,10 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    // Install custom_elements_thunder after
+    // custom_elements_test_paragraphs, which contains config dependencies.
+    $this->container->get('module_installer')->install(['custom_elements_thunder'], TRUE);
+
     $this->ceDisplayStorage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
 
     $this->node = Node::create([

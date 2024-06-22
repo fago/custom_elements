@@ -1,37 +1,37 @@
-uuid: dadd4eca-7032-44fa-9d3a-18f605a44231
+uuid: 6126ab8b-b1ca-4ae7-90cf-4b7223af5ece
 langcode: en-gb
 status: true
 dependencies:
   config:
+    - core.entity_view_mode.media.full
     - field.field.media.image.field_copyright
     - field.field.media.image.field_description
     - field.field.media.image.field_image
-    - field.field.media.image.field_media_image
     - field.field.media.image.field_source
     - field.field.media.image.field_tags
     - media.type.image
-id: media.image.default
+id: media.image.full
 targetEntityType: media
 bundle: image
-mode: default
+mode: full
 forceAutoProcessing: false
-customElementName: media-image-default
+customElementName: media-image-full
 content:
   field_copyright:
     formatter: flattened
     name: copyright
     is_slot: false
-    weight: 2
+    weight: 3
     region: content
   field_description:
-    formatter: flattened
-    name: caption
+    formatter: 'field:text_default'
+    name: description
     is_slot: false
-    weight: 1
+    weight: 2
     region: content
   field_image:
-    formatter: 'field:image_url'
-    name: src
+    formatter: file
+    name: image
     is_slot: false
     weight: 0
     region: content
@@ -39,14 +39,19 @@ content:
     formatter: flattened
     name: source
     is_slot: false
-    weight: 3
+    weight: 4
+    region: content
+  thumbnail:
+    formatter: file
+    name: thumbnail
+    is_slot: false
+    weight: 1
     region: content
 hidden:
   bundle: true
   changed: true
   created: true
   default_langcode: true
-  field_media_image: true
   field_tags: true
   langcode: true
   metatag: true
@@ -59,7 +64,6 @@ hidden:
   revision_translation_affected: true
   revision_user: true
   status: true
-  thumbnail: true
   uid: true
   uuid: true
   vid: true

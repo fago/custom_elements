@@ -11,8 +11,6 @@ dependencies:
   - drupal:image
   - drupal:link
   - drupal:media
-  - media_entity_instagram:media_entity_instagram
-  - media_entity_pinterest:media_entity_pinterest
   - media_entity_slideshow:media_entity_slideshow
   - media_entity_twitter:media_entity_twitter
   - video_embed_media:video_embed_media
