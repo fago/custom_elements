@@ -7,6 +7,7 @@ use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementsFieldFormatterBase;
+use Drupal\custom_elements\CustomElementsFieldFormatterUtilsTrait;
 
 /**
  * Implementation of the 'flattened' custom element formatter plugin.
@@ -20,6 +21,8 @@ use Drupal\custom_elements\CustomElementsFieldFormatterBase;
  * )
  */
 class FlattenedCeFieldFormatter extends CustomElementsFieldFormatterBase {
+
+  use CustomElementsFieldFormatterUtilsTrait;
 
   /**
    * {@inheritdoc}
@@ -38,7 +41,7 @@ class FlattenedCeFieldFormatter extends CustomElementsFieldFormatterBase {
 
     $element_name = $this->getName();
     $main_property_name = $this->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName();
-    foreach ($this->getFieldValues($field_item) as $name => $value) {
+    foreach ($this->getFieldItemProperties($field_item) as $name => $value) {
       if ($element_name) {
         $set_name = $name === $main_property_name ? $element_name : "$element_name-$name";
       }
@@ -79,26 +82,6 @@ class FlattenedCeFieldFormatter extends CustomElementsFieldFormatterBase {
       $summary[] = $this->t('Only the first field value is output.');
     }
     return $summary;
-  }
-
-  /**
-   * Return all name/value pairs to process for a single field.
-   *
-   * @param \Drupal\Core\Field\FieldItemInterface $field_item
-   *   The field to process.
-   *
-   * @return array
-   *   The field values and keys. (This is always an array, not another
-   *   traversable, for the possible benefit of child classes. The number of
-   *   values is never going to be huge, anyway.)
-   */
-  protected function getFieldValues(FieldItemInterface $field_item): array {
-    // Collect all values into an array.
-    $values = [];
-    foreach ($field_item->getValue() as $name => $value) {
-      $values[$name] = $value;
-    }
-    return $values;
   }
 
 }

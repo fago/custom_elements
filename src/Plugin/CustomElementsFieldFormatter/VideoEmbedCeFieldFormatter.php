@@ -2,7 +2,6 @@
 
 namespace Drupal\custom_elements\Plugin\CustomElementsFieldFormatter;
 
-use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\custom_elements\CustomElement;
@@ -17,6 +16,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @CustomElementsFieldFormatter(
  *   id = "video_embed",
  *   label = @Translation("Video embed URL + thumbnail"),
+ *   field_types = {
+ *     "video_embed_field"
+ *   },
  *   weight = -10
  * )
  */
@@ -36,13 +38,6 @@ class VideoEmbedCeFieldFormatter extends CustomElementsFieldFormatterBase {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->providerManager = $container->get('video_embed_field.provider_manager');
     return $instance;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function isApplicable(string $plugin_id, FieldDefinitionInterface $field_definition) {
-    return $field_definition->getType() === 'video_embed_field';
   }
 
   /**

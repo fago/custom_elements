@@ -47,7 +47,7 @@ interface CustomElementsFieldFormatterInterface extends ConfigurableInterface, D
    * Adds formatted field items into a custom element.
    *
    * @param \Drupal\Core\Field\FieldItemListInterface $items
-   *   The field values to be rendered.
+   *   The field values to build.
    * @param \Drupal\custom_elements\CustomElement $custom_element
    *   Custom element object.
    * @param string $langcode

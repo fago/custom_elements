@@ -24,32 +24,17 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function build(FieldItemListInterface $items, CustomElement $custom_element, $langcode = NULL) {
-    $this->processRaw($items, $custom_element, $this->isSlot(), $this->getName());
-  }
-
-  /**
-   * Fetch raw field items data and adds to the custom element.
-   *
-   * @param \Drupal\Core\Field\FieldItemListInterface $field_items
-   *   Field item list object.
-   * @param \Drupal\custom_elements\CustomElement $custom_element
-   *   The custom element to which to add it.
-   * @param bool $is_slot
-   *   Whether it should be rendered as slot.
-   * @param string $element_name
-   *   Configured element name.
-   */
-  protected function processRaw(FieldItemListInterface $field_items, CustomElement $custom_element, bool $is_slot, string $element_name) {
-    $values = $field_items->getValue();
+    $values = $this->getFieldItemListValue($items);
     // Make single-value fields flat by default.
-    if ($field_items->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1) {
+    if ($items->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1) {
       $values = reset($values);
     }
-    if ($is_slot) {
-      $custom_element->addSlot($element_name, is_scalar($values) || $values instanceof MarkupInterface ? $values : Json::encode($values));
+
+    if ($this->isSlot()) {
+      $custom_element->addSlot($this->getName(), is_scalar($values) || $values instanceof MarkupInterface ? $values : Json::encode($values));
     }
     else {
-      $custom_element->setAttribute($element_name, $values);
+      $custom_element->setAttribute($this->getName(), $values);
     }
   }
 
@@ -66,6 +51,21 @@ class RawCeFieldFormatter extends CustomElementsFieldFormatterBase {
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
     // Nothing needed.
+  }
+
+  /**
+   * Returns value for the given field.
+   *
+   * This is a separate method, for easier extension by child classes.
+   *
+   * @param \Drupal\Core\Field\FieldItemListInterface $items
+   *   The field to process.
+   *
+   * @return array
+   *   The field's value(s).
+   */
+  protected function getFieldItemListValue(FieldItemListInterface $items): array {
+    return $items->getValue();
   }
 
 }

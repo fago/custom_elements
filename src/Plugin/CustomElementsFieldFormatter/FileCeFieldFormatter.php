@@ -2,7 +2,6 @@
 
 namespace Drupal\custom_elements\Plugin\CustomElementsFieldFormatter;
 
-use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemInterface;
 
 /**
@@ -17,7 +16,11 @@ use Drupal\Core\Field\FieldItemInterface;
  *
  * @CustomElementsFieldFormatter(
  *   id = "file",
- *   label = @Translation("File properties")
+ *   label = @Translation("File properties"),
+ *   field_types = {
+ *     "file",
+ *     "image"
+ *   }
  * )
  */
 class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
@@ -25,16 +28,8 @@ class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
   /**
    * {@inheritdoc}
    */
-  public static function isApplicable(string $plugin_id, FieldDefinitionInterface $field_definition) {
-    return in_array($field_definition->getType(), ['file', 'image'], TRUE);
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function getFieldValues(FieldItemInterface $field_item): array {
-    $values = parent::getFieldValues($field_item);
-    unset($values['target_id']);
+  protected function getFieldItemProperties(FieldItemInterface $field_item, array $ignore_properties = []): array {
+    $values = parent::getFieldItemProperties($field_item, ['target_id']);
     // Add url property of the referenced file to the values.
     $values['url'] = $field_item->entity->uri->url;
     return $values;
