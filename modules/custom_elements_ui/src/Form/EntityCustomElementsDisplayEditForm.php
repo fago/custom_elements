@@ -16,6 +16,7 @@ use Drupal\Core\Form\SubformState;
 use Drupal\Core\Url;
 use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
 use Drupal\custom_elements\CustomElementsFieldFormatterPluginManager;
+use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 use Drupal\field_ui\FieldUI;
 use Drupal\field_ui\Form\EntityDisplayFormBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -155,6 +156,12 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     // the form must still display/save the checkboxes for enabling view modes.
     // @todo test: In this case, do not save the CE entity at all?
     if (!$layout_builder_enabled || $entity->getMode() === 'default') {
+      if (!$layout_builder_enabled) {
+        $form['help'] = [
+          '#type' => 'markup',
+          '#markup' => $this->t("<p><strong>Warning: this user interface is subject to change and contains some bugs. As a result:</strong><ul><li><strong>If you want to rename a 'Key': immediately afterwards, press TAB and then press Save for each individual renamed key.</strong></li><li><strong>When editing anything else, do not rename keys at the same time.</strong></li></ul></p>"),
+        ];
+      }
       $form = parent::form($form, $form_state);
 
       if ($layout_builder_enabled) {
@@ -169,6 +176,13 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
           unset($form['fields'][$field_id]);
         }
       }
+    }
+
+    // Remove EntityForm::afterBuild(), which calls copyFormValuesToEntity();
+    // we cannot update $this->entity before form values are properly validated.
+    // Any other validation functions must take this into account.
+    if (!empty($form['#after_build'])) {
+      $form['#after_build'] = array_diff($form['#after_build'], ['::afterBuild']);
     }
 
     return $form;
@@ -225,17 +239,35 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    *
    * @return array
    *   A table row array.
+   *
+   * @todo Redo this with UI revamp in #3455435. parent:form() currently loops
+   *   through field definitions, but we likely want to loop through component
+   *   names instead, so that multiple components for the same fields can be
+   *   set. This means the parameter defenition of buildFieldRow() likey isn't
+   *   good to use anymore.
+   * @todo At the same time (or later?), decide whether we can support other
+   *   'kinds of formatters' (like static values, #3446287) in that same loop.
+   *   If not, we'll need to create some separate loop later (just like
+   *   parent::form() loops through the extraFields at the moment). Ordering
+   *   likely doesn't matter much, since this is going to be reordered by
+   *   weight later, anyway.
+   * @todo Doublecheck whether the buildExtraFieldRow() calls in parent::form()
+   *   do anything, and whether they can be removed.
    */
   protected function buildFieldRow(FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state) {
+    $display_options = NULL;
     $field_name = $field_definition->getName();
-    $default_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
     $label = $field_definition->getLabel();
-    $display_options = $this->entity->getComponent($field_name);
+    $default_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
+    $component_name = $this->getComponentNameFromFieldName($field_name, NULL, FALSE);
+    if ($component_name) {
+      $display_options = $this->entity->getComponent($component_name);
 
-    // Disable fields without any applicable plugins.
-    if (empty($this->getApplicablePluginOptions($field_definition))) {
-      $this->entity->removeComponent($field_name);
-      $display_options = $this->entity->getComponent($field_name);
+      // Disable fields without any applicable plugins.
+      if (empty($this->getApplicablePluginOptions($field_definition))) {
+        $this->entity->removeComponent($component_name);
+        $display_options = $this->entity->getComponent($component_name);
+      }
     }
 
     $field_row['human_name'] = [
@@ -245,7 +277,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Attribute / Slot name'),
       '#title_display' => 'invisible',
-      '#default_value' => $display_options['name'] ?? $default_name,
+      '#default_value' => $component_name ?: $default_name,
       '#size' => 20,
       '#required' => empty($display_options) || $display_options['region'] != 'hidden',
     ];
@@ -291,6 +323,10 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
           '#default_value' => $field_name,
           '#attributes' => ['class' => ['field-name']],
         ],
+        'existing_name' => [
+          '#type' => 'hidden',
+          '#default_value' => $component_name,
+        ],
       ],
       'region' => [
         '#type' => 'select',
@@ -303,7 +339,10 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     ];
 
     // Get the corresponding plugin object.
-    $plugin = $this->entity->getRenderer($field_name);
+    // @todo Safely remove the case for !$component_name in #3446485 / second
+    //   call parameter, when all rows represent components.
+    $plugin = $component_name ? $this->entity->getRenderer($component_name)
+      : $this->entity->getRenderer($field_name, TRUE);
 
     if ($plugin) {
       $field_row = $this->buildFieldRowPluginForm($field_row, $field_name, $plugin, $form, $form_state);
@@ -421,7 +460,71 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
   }
 
   /**
-   * Form validation callback to validate plugin configuration form.
+   * Gets component name from field name.
+   *
+   * This is temporary code as long as the UI still has one row per field. It
+   * doesn't check whether the CE display has multiple components with the
+   * same field name - which isn't supported by the UI yet. There is also no
+   * check on whether a CE display has 'non-field' components.
+   *
+   * WARNING: Re-saving such CE displays through the UI will mess up data!
+   *
+   * @return string
+   *   The component name.
+   */
+  private function getComponentNameFromFieldName(string $field_name, $entity = NULL, $log = TRUE): string {
+    if (!isset($entity)) {
+      $entity = $this->entity;
+    }
+    $component_name = '';
+    $components = $entity->getComponents();
+    foreach ($components as $name => $component) {
+      if (isset($component['field_name']) && $component['field_name'] == $field_name) {
+        $component_name = $name;
+      }
+    }
+
+    if (!$component_name && $log) {
+      $this->logger('custom_elements')->warning('No component name found for field @field_name. Alpha UI code is unstable.', ['@field_name' => $field_name]);
+    }
+
+    return $component_name;
+  }
+
+  /**
+   * Form validation callback for the full form.
+   *
+   * @param array $form
+   *   A nested array of form elements comprising the form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current state of the form.
+   */
+  public function validateForm(array &$form, FormStateInterface $form_state) {
+    parent::validateForm($form, $form_state);
+    $form_values = $form_state->getValues();
+
+    // Validate that no duplicate component name is used.
+    // @todo there still is a bug with this, as long as the 'name' element
+    //   still has AJAX behavior / triggers requests while renaming individual
+    //   duplicate elements. Fix (remove AJAX behavior) in #3446485.
+    $component_names_used = [];
+    foreach ($form['#fields'] as $field_name) {
+      $name = $form_values['fields'][$field_name]['name'];
+      if (isset($component_names_used[$name])) {
+        $form_state->setError($form['fields'][$field_name]['name'], $this->t('Duplicate name %name', ['%name' => $name]));
+      }
+      $component_names_used[$name] = TRUE;
+    }
+
+    // If the form isn't being submitted yet: need to set all components in
+    // the form's entity, so all plugin forms are rebuilt correctly.
+    if (!$form_state->getErrors() && !empty($form_state->getTriggeringElement()['#ajax'])) {
+      $this->doCopyFormValuesToEntity($this->entity, $form, $form_state);
+    }
+  }
+
+  /**
+   * Form validation callback for plugin configuration form.
    *
    * @param array $form
    *   A nested array of form elements comprising the form.
@@ -429,44 +532,93 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    *   The current state of the form.
    */
   public function validatePluginConfigurationForm(array &$form, FormStateInterface $form_state) {
-    // We don't rebuild the entity before validation. The formatter cannot
-    // change when plugin configuration is edited anyway, so we can
-    // instantiate the old one. Also that means plugins get "validate" invoked
-    // before "submit", what makes sense.
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
-    $entity = $this->entity;
-    // Allow formatters to validate their config.
+    // The entity was not populated yet on afterBuild(), because we cannot
+    // guarantee correctness of all components when they are being renamed. So,
+    // temporarily set current component into cloned entity to make sure we can
+    // at least validate its configuration form.
+    $validate_entity = clone $this->entity;
     $field_name = $form_state->getTriggeringElement()['#field_name'];
-    $plugin = $entity->getRenderer($field_name);
-    $plugin_form =& $form['fields'][$field_name]['plugin']['settings_edit_form']['form'];
-    $subform_state = SubformState::createForSubform($plugin_form, $form, $form_state);
-    $plugin->validateConfigurationForm($plugin_form, $subform_state);
+    $component_name = $this->getComponentNameFromFieldName($field_name, $validate_entity);
+    $this->doCopyFormValuesToEntity($validate_entity, $form, $form_state, $component_name);
+
+    // Allow the 'triggering' formatter to validate its configuration.
+    $plugin = $validate_entity->getRenderer($component_name);
+    if ($plugin) {
+      $plugin_form =& $form['fields'][$field_name]['plugin']['settings_edit_form']['form'];
+      $subform_state = SubformState::createForSubform($plugin_form, $form, $form_state);
+      $plugin->validateConfigurationForm($plugin_form, $subform_state);
+    }
+    else {
+      // Should never happen. Not a user-friendly message.
+      $form_state->setError($form['fields'][$field_name]['name'], $this->t('Cannot find renderer for component @name', ['@name' => $component_name]));
+    }
   }
 
   /**
    * {@inheritdoc}
    */
   protected function copyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state) {
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
-    $form_values = $form_state->getValues();
+    // See form(): this is only called on submit, with form values validated.
+    $this->doCopyFormValuesToEntity($entity, $form, $form_state);
+  }
 
+  /**
+   * Copies form values, or a subset, to entity properties.
+   *
+   * This should not change existing entity properties that are not being edited
+   * by this form.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity the current form should operate upon.
+   * @param array $form
+   *   A nested array of form elements comprising the form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current state of the form.
+   * @param string $validate_component
+   *   (Optional) Only make sure the basic properties of the specified component
+   *   are updated, in order to be able to validate the full component's config.
+   *   Do not copy the component's full (unvalidated) configuration yet; leave
+   *   other component's values in an undefined state.
+   */
+  protected function doCopyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state, string $validate_component = '') {
+    assert($entity instanceof EntityCeDisplayInterface);
+    $form_values = $form_state->getValues();
     if ($this->entity instanceof EntityWithPluginCollectionInterface) {
       // Do not manually update values represented by plugin collections.
       $form_values = array_diff_key($form_values, $this->entity->getPluginCollections());
     }
 
+    // 'Rename' components, in a way that components can switch names.
+    $this->renameEntityComponents($entity, $form, $form_state);
+
     // Collect data for 'regular' fields.
+    // @todo Change this structure in #3446485: $form keys will be component
+    //   names, not field names. Rename '#fields' (here and elsewhere)?
     foreach ($form['#fields'] as $field_name) {
       $values = $form_values['fields'][$field_name];
+      $component_name = $values['name'];
+      if ($validate_component && $validate_component !== $component_name) {
+        continue;
+      }
 
       if ($values['region'] == 'hidden') {
         $entity->removeComponent($field_name);
       }
       else {
-        $options = $entity->getComponent($field_name);
-        // Update field settings only if the submit handler told us to.
-        if ($form_state->get('plugin_settings_update') === $field_name) {
-          $plugin = $entity->getRenderer($field_name);
+        $options = $entity->getComponent($component_name);
+        $options['formatter'] = $values['formatter'];
+        $options['field_name'] = $field_name;
+        $options['is_slot'] = (bool) $values['is_slot'];
+        $options['weight'] = $values['weight'];
+        $options['region'] = $values['region'];
+
+        // Update field settings only if the submit handler told us to. Ignore
+        // if we're being called to validate these settings.
+        if ($form_state->get('plugin_settings_update') === $field_name && !$validate_component) {
+          $component_name = $this->getComponentNameFromFieldName($field_name);
+          // getRenderer() needs basic properties to be updated.
+          $entity->setComponent($component_name, $options);
+          $plugin = $entity->getRenderer($component_name);
           $plugin_form =& $form['fields'][$field_name]['plugin']['settings_edit_form']['form'];
           $subform_state = SubformState::createForSubform($plugin_form, $form, $form_state);
           $plugin->submitConfigurationForm($plugin_form, $subform_state);
@@ -475,20 +627,73 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
           // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
           $options['configuration'] = array_diff_key(
             $plugin->getConfiguration(),
-            array_flip(['field_definition', 'view_mode', 'name'])
+            array_flip(['field_definition', 'view_mode', 'name', 'is_slot'])
           );
           $form_state->set('plugin_settings_update', NULL);
         }
-        $options['formatter'] = $values['formatter'];
-        $options['name'] = $values['name'];
-        $options['is_slot'] = (bool) $values['is_slot'];
-        $options['weight'] = $values['weight'];
-        $options['region'] = $values['region'];
-        $entity->setComponent($field_name, $options);
+
+        $entity->setComponent($component_name, $options);
       }
     }
     $entity->setCustomElementName($form_values['custom_element_name']);
     $entity->setForceAutoProcessing($form_values['force_auto']);
+  }
+
+  /**
+   * Renames CE display components according to form state info.
+   *
+   * This method must be called exactly once on $this->entity, each time a full
+   * form is submitted (and rebuilt on AJAX submit, or submitted/saved).
+   * Calling this more than once
+   * - may result in data corruption if a component is renamed to another
+   *   existing component (if that component is also renamed at the same time;
+   *   otherwise a validation error occurs and this is supposedly not called).
+   * - will result in warnings (but no data corruption), otherwise. (We can
+   *   therefore assume that data corruption never occurs if no warnings are
+   *   ever logged.)
+   *
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity
+   *   The CE display whose components to rename. The component names must be
+   *   equal to the 'existing_name' form state values, and will get new names
+   *   if applicable.
+   * @param array $form
+   *   A nested array of form elements comprising the form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current state of the form.
+   *
+   * @todo This setup fails when doing any editing after a rename. It should
+   *   probably be replaced by a setup that keeps the original name in
+   *   $this->entity (with all other changed config) and only does the renaming
+   *   on 'real' submit.
+   */
+  protected function renameEntityComponents(EntityCeDisplayInterface $entity, array $form, FormStateInterface $form_state) {
+    // 'Rename' components, in a way that components can switch names.
+    $new_components = [];
+    $form_values = $form_state->getValues();
+    // @todo Change this structure in #3446485: $form keys will be component
+    //   names, not field names. Rename '#fields' (here and elsewhere)?
+    foreach ($form['#fields'] as $field_name) {
+      $values = $form_values['fields'][$field_name];
+      $component_name = $values['name'];
+      if ($values['region'] != 'hidden') {
+        if (isset($values['parent_wrapper']['existing_name'])) {
+          $existing_name = $values['parent_wrapper']['existing_name'];
+          if ($existing_name && $component_name !== $existing_name) {
+            // Old component can be empty (and populated later) if it used to
+            // be hidden.
+            $new_components[$component_name] = $entity->getComponent($existing_name) ?? [];
+            $entity->removeComponent($existing_name);
+          }
+        }
+        else {
+          // This should never happen. Are we being called twice?
+          $this->logger('custom_elements')->warning('Field row for @field_name somehow has no existing-name. (This suggests it is being renamed more than once.)', ['@field_name' => $field_name]);
+        }
+      }
+    }
+    foreach ($new_components as $component_name => $component) {
+      $entity->setComponent($component_name, $component);
+    }
   }
 
   /**
@@ -551,7 +756,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       }
       catch (\Exception $exception) {
         $this->logger('custom_elements')
-          ->warning($this->t('Error when determining compatible plugins: @error', ['@error' => $exception->getMessage()]));
+          ->warning('Error when determining compatible plugins: @error', ['@error' => $exception->getMessage()]);
       }
     }
     return $applicable_options;

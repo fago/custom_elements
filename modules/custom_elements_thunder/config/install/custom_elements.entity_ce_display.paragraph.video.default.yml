@@ -1,5 +1,4 @@
-uuid: 713b6f2d-d57e-4d19-8acb-377c96af2419
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -12,27 +11,13 @@ mode: default
 forceAutoProcessing: false
 customElementName: pg-video
 content:
-  field_video:
+  video:
     formatter: entity_ce_render
-    name: video
+    field_name: field_video
     is_slot: false
     weight: 0
     region: content
     configuration:
       mode: full
       flatten: '1'
-hidden:
-  behavior_settings: true
-  created: true
-  default_langcode: true
-  id: true
-  langcode: true
-  parent_field_name: true
-  parent_id: true
-  parent_type: true
-  revision_default: true
-  revision_id: true
-  revision_translation_affected: true
-  status: true
-  type: true
-  uuid: true
+hidden: null

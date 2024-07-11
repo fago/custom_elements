@@ -1,5 +1,4 @@
-uuid: 2f308c3f-de54-4727-8ff0-34ce286446ab
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -12,29 +11,10 @@ mode: default
 forceAutoProcessing: false
 customElementName: media-gallery-default
 content:
-  field_media_images:
+  sources:
     formatter: entity_ce_render
-    name: sources
+    field_name: field_media_images
     is_slot: false
     weight: 0
     region: content
-hidden:
-  bundle: true
-  changed: true
-  created: true
-  default_langcode: true
-  langcode: true
-  metatag: true
-  mid: true
-  name: true
-  path: true
-  revision_created: true
-  revision_default: true
-  revision_log_message: true
-  revision_translation_affected: true
-  revision_user: true
-  status: true
-  thumbnail: true
-  uid: true
-  uuid: true
-  vid: true
+hidden: null

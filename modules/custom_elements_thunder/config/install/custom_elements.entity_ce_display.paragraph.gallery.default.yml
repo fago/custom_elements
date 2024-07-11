@@ -1,5 +1,4 @@
-uuid: fdff2c67-c117-42bc-ab6a-51a4c4e91ad1
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -12,27 +11,13 @@ mode: default
 forceAutoProcessing: false
 customElementName: pg-gallery
 content:
-  field_media:
+  media:
     formatter: entity_ce_render
-    name: media
+    field_name: field_media
     is_slot: false
     weight: 0
     region: content
     configuration:
       mode: full
       flatten: '1'
-hidden:
-  behavior_settings: true
-  created: true
-  default_langcode: true
-  id: true
-  langcode: true
-  parent_field_name: true
-  parent_id: true
-  parent_type: true
-  revision_default: true
-  revision_id: true
-  revision_translation_affected: true
-  status: true
-  type: true
-  uuid: true
+hidden: null

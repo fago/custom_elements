@@ -1,5 +1,4 @@
-uuid: 134d7b39-edfd-483d-bd9f-83828bba86a2
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -10,32 +9,19 @@ id: paragraph.text.default
 targetEntityType: paragraph
 bundle: text
 mode: default
+forceAutoProcessing: false
 customElementName: pg-text
 content:
-  field_text:
+  default:
     formatter: auto
-    name: default
+    field_name: field_text
     is_slot: true
     weight: 1
     region: content
-  field_title:
+  title:
     formatter: auto
-    name: title
+    field_name: field_title
     is_slot: false
     weight: 0
     region: content
-hidden:
-  behavior_settings: true
-  created: true
-  default_langcode: true
-  id: true
-  langcode: true
-  parent_field_name: true
-  parent_id: true
-  parent_type: true
-  revision_default: true
-  revision_id: true
-  revision_translation_affected: true
-  status: true
-  type: true
-  uuid: true
+hidden: null

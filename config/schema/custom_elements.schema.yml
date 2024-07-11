@@ -38,9 +38,9 @@ custom_elements.entity_ce_display.*.*.*:
           formatter:
             type: string
             label: 'Custom element formatter ID'
-          name:
+          field_name:
             type: string
-            label: 'Custom element attribute/slot name'
+            label: 'Name of the entity field'
           is_slot:
             type: bool
             label: 'is Slot'
@@ -53,12 +53,6 @@ custom_elements.entity_ce_display.*.*.*:
           configuration:
             type: custom_elements.field_formatter.configuration.[%parent.formatter]
             label: 'Settings'
-    hidden:
-      type: sequence
-      label: 'Hidden'
-      sequence:
-        type: boolean
-        label: 'Value'
 
 # Default schema for entity display field with undefined type.
 custom_elements.field_formatter.configuration.*:

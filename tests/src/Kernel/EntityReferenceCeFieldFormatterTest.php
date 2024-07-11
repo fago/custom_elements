@@ -135,12 +135,12 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
       'mode' => 'default',
     ])
       ->setComponent('name', [
-        'name' => 'name',
+        'field_name' => 'name',
         'is_slot' => FALSE,
         'formatter' => 'flattened',
       ])
-      ->setComponent('ref_user', [
-        'name' => 'ref-user',
+      ->setComponent('ref-user', [
+        'field_name' => 'ref_user',
         'is_slot' => TRUE,
         'formatter' => 'entity_ce_render',
         'configuration' => [
@@ -172,8 +172,8 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
    */
   protected function changeReferenceDisplayComponent(bool $is_slot, array $config = []): void {
     EntityCeDisplay::load('user.user.default')
-      ->setComponent('ref_user', [
-        'name' => 'ref-user',
+      ->setComponent('ref-user', [
+        'field_name' => 'ref_user',
         'is_slot' => $is_slot,
         'formatter' => 'entity_ce_render',
         'configuration' => $config + ['mode' => 'full'],
@@ -185,6 +185,12 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
    * Tests output for an entityreference field with cardinality 1.
    */
   public function testSingleCardinality() {
+    // $referrer:
+    // - name="referrer"
+    // - ref_user field = user with name="target"
+    // CE display:
+    // - name = username (flattened)
+    // - ref-user = entityref-formatter: view mode = "full"
     $referrer = $this->setupUser();
 
     // Slot.
@@ -198,7 +204,7 @@ EOF;
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
 
-    // No slot.
+    // No slot. (Change ref-user config to is_slot = FALSE).
     $this->changeReferenceDisplayComponent(FALSE);
     $data = htmlspecialchars(json_encode([
       'element' => 'drupal-user',
@@ -212,7 +218,7 @@ EOF;
     $this->assertMarkupEquals($expected_markup, $tested_markup);
 
     // Flatten: all referenced fields are added in the current tag, prefixed by
-    // the configured element name.
+    // the configured element name ("ref-user").
     $this->changeReferenceDisplayComponent(FALSE, ['flatten' => TRUE]);
     $expected_markup = <<<EOF
 <drupal-user view-mode="full" name="referrer" ref-user-name="target"></drupal-user>
@@ -226,15 +232,17 @@ EOF;
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
 
+    // Rename component.
     EntityCeDisplay::load('user.user.default')
-      ->setComponent('name', [
-        'name' => 'user-name',
+      ->removeComponent('name')
+      ->setComponent('user-name', [
+        'field_name' => 'name',
         'is_slot' => FALSE,
         'formatter' => 'flattened',
       ])
       ->save();
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" user-name="referrer" ref-user-user-name="target"></drupal-user>
+<drupal-user view-mode="full" ref-user-user-name="target" user-name="referrer"></drupal-user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);

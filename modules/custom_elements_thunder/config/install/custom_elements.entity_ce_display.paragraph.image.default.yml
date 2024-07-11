@@ -1,5 +1,4 @@
-uuid: 30ca9c5d-264e-4e70-b0e5-f80964373fb4
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -12,27 +11,13 @@ mode: default
 forceAutoProcessing: false
 customElementName: pg-image
 content:
-  field_image:
+  image:
     formatter: entity_ce_render
-    name: image
+    field_name: field_image
     is_slot: false
     weight: 0
     region: content
     configuration:
       mode: default
       flatten: '1'
-hidden:
-  behavior_settings: true
-  created: true
-  default_langcode: true
-  id: true
-  langcode: true
-  parent_field_name: true
-  parent_id: true
-  parent_type: true
-  revision_default: true
-  revision_id: true
-  revision_translation_affected: true
-  status: true
-  type: true
-  uuid: true
+hidden: null

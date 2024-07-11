@@ -56,6 +56,9 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
    *
    * @return \Drupal\custom_elements\CustomElementsFieldFormatterInterface|null
    *   The plugin, or NULL.
+   *
+   * @todo the return type will likely be 'widened' with #3446287 (static
+   *   props); implement this before beta.
    */
   public function getRenderer($field_name);
 

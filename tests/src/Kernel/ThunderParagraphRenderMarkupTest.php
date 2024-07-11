@@ -281,7 +281,7 @@ EOF;
     // 'file' also outputs width + height; see the gallery test. 'auto' wraps
     // each image in an extra <div> for multi-value fields.
     $expected_markup = <<<EOF
-<pg-image type="image" view-mode="default" image-type="image" image-copyright="custom elements copyright" image-caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" image-src="{$image->uri->url}"></pg-image>
+<pg-image type="image" view-mode="default" image-type="image" image-caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" image-copyright="custom elements copyright" image-src="{$image->uri->url}"></pg-image>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'default');
     $tested_markup = $this->renderCustomElement($custom_element);

@@ -283,7 +283,7 @@ class CustomElementGenerator {
    *
    * Not accessible or empty fields are not built.
    *
-   * @param \Drupal\Core\Entity\EntityInterface $entity
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
    *   The entity.
    * @param \Drupal\custom_elements\CustomElement $custom_element
    *   The custom element.
@@ -295,7 +295,7 @@ class CustomElementGenerator {
    *   (optional) The user for which to check access, or NULL to check access
    *   for the current user. Defaults to NULL.
    */
-  public function buildCeDisplay(EntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display, string $view_mode, AccountInterface $account = NULL) {
+  public function buildCeDisplay(ContentEntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display, string $view_mode, AccountInterface $account = NULL) {
     $display->setOriginalMode($view_mode);
     $custom_element->setTag($display->getCustomElementName());
 
@@ -307,9 +307,15 @@ class CustomElementGenerator {
       return;
     }
     // Else render using the individual display components.
-    foreach ($display->getComponents() as $field_name => $display_component) {
-      if ($this->fieldIsAccessible($entity, $field_name, $custom_element, $account)) {
-        if ($formatter = $display->getRenderer($field_name)) {
+    foreach ($display->getComponents() as $component_name => $display_component) {
+      if ($formatter = $display->getRenderer($component_name)) {
+        // @todo When implementing static properties per #3446287, 'field_name'
+        // is not necessarily present (or will be reused for the static value,
+        // so we don't have differing config schema?). Also, its method
+        // signatures will be different. Distinguish based on $formatter's
+        // interface.
+        $field_name = $display_component['field_name'];
+        if ($this->fieldIsAccessible($entity, $field_name, $custom_element, $account)) {
           // @todo Move prepareBuild to prepareView phase.
           $formatter->prepareBuild([$entity->get($field_name)]);
           $formatter->build($entity->get($field_name), $custom_element);

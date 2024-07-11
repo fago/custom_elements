@@ -1,5 +1,4 @@
-uuid: 0e6f8e92-1fcf-43c7-a9f2-719c0ac6f56f
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -16,35 +15,12 @@ mode: default
 forceAutoProcessing: false
 customElementName: media-video-default
 content:
-  field_media_video_embed_field:
+  src:
     formatter: video_embed
-    name: src
+    field_name: field_media_video_embed_field
     is_slot: false
     weight: 0
     region: content
     configuration:
       thumbnail_force_https: '1'
-hidden:
-  bundle: true
-  changed: true
-  created: true
-  default_langcode: true
-  field_caption: true
-  field_copyright: true
-  field_description: true
-  field_source: true
-  langcode: true
-  metatag: true
-  mid: true
-  name: true
-  path: true
-  revision_created: true
-  revision_default: true
-  revision_log_message: true
-  revision_translation_affected: true
-  revision_user: true
-  status: true
-  thumbnail: true
-  uid: true
-  uuid: true
-  vid: true
+hidden: null

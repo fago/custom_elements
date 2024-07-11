@@ -1,5 +1,4 @@
-uuid: 6126ab8b-b1ca-4ae7-90cf-4b7223af5ece
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -17,53 +16,34 @@ mode: full
 forceAutoProcessing: false
 customElementName: media-image-full
 content:
-  field_copyright:
+  copyright:
     formatter: flattened
-    name: copyright
+    field_name: field_copyright
     is_slot: false
     weight: 3
     region: content
-  field_description:
+  description:
     formatter: 'field:text_default'
-    name: description
+    field_name: field_description
     is_slot: false
     weight: 2
     region: content
-  field_image:
+  image:
     formatter: file
-    name: image
+    field_name: field_image
     is_slot: false
     weight: 0
     region: content
-  field_source:
+  source:
     formatter: flattened
-    name: source
+    field_name: field_source
     is_slot: false
     weight: 4
     region: content
   thumbnail:
     formatter: file
-    name: thumbnail
+    field_name: thumbnail
     is_slot: false
     weight: 1
     region: content
-hidden:
-  bundle: true
-  changed: true
-  created: true
-  default_langcode: true
-  field_tags: true
-  langcode: true
-  metatag: true
-  mid: true
-  name: true
-  path: true
-  revision_created: true
-  revision_default: true
-  revision_log_message: true
-  revision_translation_affected: true
-  revision_user: true
-  status: true
-  uid: true
-  uuid: true
-  vid: true
+hidden: null

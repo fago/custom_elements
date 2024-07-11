@@ -81,13 +81,13 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     $this->image->save();
 
     $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('node', 'article', 'default');
-    $ce_display->setComponent('field_paragraphs', [
-      'name' => 'paragraphs',
+    $ce_display->setComponent('paragraphs', [
+      'field_name' => 'field_paragraphs',
       'formatter' => 'auto',
       'is_slot' => TRUE,
     ]);
-    $ce_display->setComponent('field_teaser_media', [
-      'name' => 'teaser-media',
+    $ce_display->setComponent('teaser-media', [
+      'field_name' => 'field_teaser_media',
       'formatter' => 'auto',
       'is_slot' => TRUE,
     ]);
@@ -97,13 +97,13 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'text', 'default');
     $ce_display
       ->setCustomElementName('pg-text')
-      ->setComponent('field_text', [
-        'name' => 'default',
+      ->setComponent('default', [
+        'field_name' => 'field_text',
         'formatter' => 'auto',
         'is_slot' => TRUE,
       ])
-      ->setComponent('field_title', [
-        'name' => 'title',
+      ->setComponent('title', [
+        'field_name' => 'field_title',
         'formatter' => 'auto',
         'is_slot' => FALSE,
       ])
@@ -161,8 +161,8 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    */
   public function testNodeRendering() {
     $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('media', 'image', 'default');
-    $ce_display->setComponent('field_image', [
-      'name' => 'image',
+    $ce_display->setComponent('image', [
+      'field_name' => 'field_image',
       'formatter' => 'auto',
       'is_slot' => TRUE,
     ]);

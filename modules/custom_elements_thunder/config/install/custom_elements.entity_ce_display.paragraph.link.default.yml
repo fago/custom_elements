@@ -1,5 +1,4 @@
-uuid: 3013ac4f-9ae2-4cb5-88bf-c1c9646af1bb
-langcode: en-gb
+langcode: en
 status: true
 dependencies:
   config:
@@ -12,24 +11,10 @@ mode: default
 forceAutoProcessing: false
 customElementName: pg-link
 content:
-  field_link:
+  link:
     formatter: flattened
-    name: link
+    field_name: field_link
     is_slot: false
     weight: 0
     region: content
-hidden:
-  behavior_settings: true
-  created: true
-  default_langcode: true
-  id: true
-  langcode: true
-  parent_field_name: true
-  parent_id: true
-  parent_type: true
-  revision_default: true
-  revision_id: true
-  revision_translation_affected: true
-  status: true
-  type: true
-  uuid: true
+hidden: null

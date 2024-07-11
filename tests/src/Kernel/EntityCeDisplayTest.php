@@ -53,7 +53,7 @@ class EntityCeDisplayTest extends KernelTestBase {
     // Check that arbitrary options are correctly stored.
     $expected['component_1'] = [
       'weight' => 10,
-      'name' => 'component',
+      'field_name' => 'component',
       'region' => 'content',
       'configuration' => [
         'third_party_settings' => ['field_test' => ['foo' => 'bar']],
@@ -94,8 +94,8 @@ class EntityCeDisplayTest extends KernelTestBase {
       'bundle' => 'entity_test',
       'mode' => 'default',
     ]);
-    $ce_display->setComponent('user_id', [
-      'name' => 'user',
+    $ce_display->setComponent('user', [
+      'field_name' => 'user_id',
       'is_slot' => TRUE,
       'formatter' => 'field:entity_reference_entity_view',
       'configuration' => [
@@ -105,7 +105,7 @@ class EntityCeDisplayTest extends KernelTestBase {
     // Save and load to make sure config stays.
     $ce_display->save();
     $ce_display = EntityCeDisplay::load($ce_display->id());
-    $formatter = $ce_display->getRenderer('user_id');
+    $formatter = $ce_display->getRenderer('user');
     $this->assertEquals('user', $formatter->getConfiguration()['name']);
     $this->assertEquals(TRUE, $formatter->getConfiguration()['is_slot']);
     $this->assertInstanceOf(CustomElementsFieldFormatterInterface::class, $formatter);
