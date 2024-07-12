@@ -118,23 +118,15 @@ the parent custom element.
 ### Custom element displays
 
 The default processor that renders a whole entity, makes use of "Custom element
-displays". When the `custom_elements_ui` module is enabled, a "Manage custom
-element" tab is available to the "Manage display" tab on any management screen
-for entity types/bundles. There are some subtleties in when/how these displays
-are applied, when an entity is being rendered:
+displays". When the `custom_elements_ui` module is enabled, these can be
+configured next to the "Manage display" option for Drupal's regular displays
+for entity bundles / view modes. There are some subtleties in when/how these
+displays are applied, when an entity is being rendered:
 
-*
-If an entity is rendered by Drupal's standard pipeline (e.g. as part of a list
-of node teasers), custom elements only becomes active if Drupal's regular
-display for the specified (or default) view mode has the "Force rendering as
-custom element" enabled.
-
-Many users of this module never need this option, because
-
-TODO move the above part to above (it can be separated out)
-
-TODO merge the below part into the above section that @fago wrote later? It
-     feels duplicate now. Also, re-check it.
+* If an entity is rendered by Drupal's standard pipeline (e.g. as part of a
+  list of node teasers), custom elements only becomes active if Drupal's
+  regular display for the specified (or default) view mode has the "Force
+  rendering as custom element" enabled.
 
 * When not using layout builder, custom elements renders a certain entity using
   a display specific to the entity type/bundle, similarly to Drupal's standard
@@ -151,8 +143,6 @@ TODO merge the below part into the above section that @fago wrote later? It
     like the "Auto" option in a custom elements display).
   * When no custom element entity-display config is available, a config with
     reasonable defaults is auto-generated and applied.
-
-### Caveat
 
 ## Upgrade from 2.x
 
