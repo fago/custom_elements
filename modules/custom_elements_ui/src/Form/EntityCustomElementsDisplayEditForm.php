@@ -602,7 +602,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       }
 
       if ($values['region'] == 'hidden') {
-        $entity->removeComponent($field_name);
+        $entity->removeComponent($component_name);
       }
       else {
         $options = $entity->getComponent($component_name);
