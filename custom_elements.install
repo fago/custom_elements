@@ -38,3 +38,15 @@ function custom_elements_update_8202() {
  */
 function custom_elements_update_8301() {
 }
+
+/**
+ * Install new entity type for CE display.
+ */
+function custom_elements_update_8302() {
+  // If the definition is not 'installed' yet (i.e. the schema repository does
+  // not know it, even though Drupal does and can work with it), install it.
+  if (!\Drupal::service('entity.last_installed_schema.repository')->getLastInstalledDefinition('entity_ce_display')) {
+    $definition = \Drupal::entityTypeManager()->getDefinition('entity_ce_display');
+    \Drupal::entityDefinitionUpdateManager()->installEntityType($definition);
+  }
+}
