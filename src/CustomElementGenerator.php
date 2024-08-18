@@ -297,6 +297,9 @@ class CustomElementGenerator {
    */
   public function buildCeDisplay(ContentEntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display, string $view_mode, AccountInterface $account = NULL) {
     $display->setOriginalMode($view_mode);
+
+    $custom_element->addCacheableDependency($display);
+
     $custom_element->setTag($display->getCustomElementName());
 
     // When configured, only do auto-processing on entity-level and skip the
