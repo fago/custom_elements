@@ -84,3 +84,19 @@ function custom_elements_ui_local_tasks_alter(&$local_tasks) {
   $local_task = CustomElementsUiLocalTask::create($container, 'custom_elements_ui.local_tasks');
   $local_task->alterLocalTasks($local_tasks);
 }
+
+/**
+ * Implements hook_menu_links_discovered_alter().
+ *
+ * @see \Drupal\custom_elements_ui\Plugin\Derivative\CustomElementsUiLocalTask::getDerivativeDefinitions()
+ */
+function custom_elements_ui_menu_links_discovered_alter(&$links) {
+  if (\Drupal::moduleHandler()->moduleExists('admin_toolbar_tools')) {
+    // Sets the weight of "Manage permissions" links to keep correct order.
+    foreach ($links as $key => $link) {
+      if (str_starts_with($key, 'admin_toolbar_tools.extra_links:entity.entity_permissions_form.')) {
+        $links[$key]['weight'] = 4;
+      }
+    }
+  }
+}
