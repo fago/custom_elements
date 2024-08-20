@@ -96,7 +96,7 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
     $ce_display = $this->getCustomElementGenerator()->getEntityCeDisplay('paragraph', 'text', 'default');
     $ce_display
-      ->setCustomElementName('pg-text')
+      ->setCustomElementName('paragraph-text')
       ->setComponent('default', [
         'field_name' => 'field_text',
         'formatter' => 'auto',
@@ -197,11 +197,11 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
     $markup = $this->renderCustomElement($custom_element);
     // The results should not contain unpublished media.
     $expected_markup = <<<EOF
-<node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <pg-text type="text" view-mode="full" slot="paragraphs">
+<node-article created="{$this->node->created->value}" title="test" uid="0">
+  <paragraph-text slot="paragraphs">
     <p>Some example text</p>
-  </pg-text>
-</node>
+  </paragraph-text>
+</node-article>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
 
@@ -220,11 +220,11 @@ EOF;
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
     $expected_markup = <<<EOF
-<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
-  <pg-text type="text" view-mode="full" slot="paragraphs">
+<node-article uid="0" title="test" created="{$this->node->created->value}">
+  <paragraph-text slot="paragraphs">
     <p>Some example text</p>
-  </pg-text>
-</node>
+  </paragraph-text>
+</node-article>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
 
@@ -246,15 +246,13 @@ EOF;
     $markup = $this->renderCustomElement($custom_element);
     // The results should contain published media.
     $expected_markup = <<<EOF
-<node type="article" view-mode="full" uid="0" title="test" created="{$this->node->created->value}">
-  <drupal-media-image-full type="image" view-mode="full" slot="teaser-media">
-    <field-image slot="image">
-      <div>
-        <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
-      </div>
-    </field-image>
-  </drupal-media-image-full>
-</node>
+<node-article uid="0" title="test" created="{$this->node->created->value}">
+  <field-image slot="teaser-media">
+    <div>
+      <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
+    </div>
+  </field-image>
+</node-article>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
 
@@ -265,17 +263,14 @@ EOF;
     $custom_element = $this->getCustomElementGenerator()
       ->generate($this->node, 'full');
     $markup = $this->renderCustomElement($custom_element);
-    // @todo This should be drupal-media. Create issue and fix.
     $expected_markup = <<<EOF
-<node type="article" view-mode="full" created="{$this->node->created->value}" title="test" uid="0">
-  <drupal-media-image-full type="image" view-mode="full" slot="teaser-media">
-    <field-image slot="image">
-      <div>
-        <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
-      </div>
-    </field-image>
-  </drupal-media-image-full>
-</node>
+<node-article created="{$this->node->created->value}" title="test" uid="0">
+  <field-image slot="teaser-media">
+    <div>
+      <img loading="lazy" src="{$this->image->uri->url}" width="88" height="100" />
+    </div>
+  </field-image>
+</node-article>
 EOF;
     $this->assertMarkupEquals($expected_markup, $markup);
   }

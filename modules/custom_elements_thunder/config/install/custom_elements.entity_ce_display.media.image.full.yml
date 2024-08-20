@@ -46,4 +46,4 @@ content:
     is_slot: false
     weight: 1
     region: content
-hidden: null
+hidden: []

@@ -11,7 +11,7 @@ targetEntityType: media
 bundle: twitter
 mode: default
 forceAutoProcessing: false
-customElementName: media-twitter-default
+customElementName: media-twitter
 content:
   src:
     formatter: flattened
@@ -19,4 +19,4 @@ content:
     is_slot: false
     weight: 0
     region: content
-hidden: null
+hidden: []

@@ -139,28 +139,18 @@ class CustomElementGenerator {
     $custom_element = new CustomElement();
     $custom_element->addCacheableDependency($entity);
 
-    // By default output tags like drupal-node, drupal-comment and for
-    // paragraphs pg-text, pg-image etc.
-    if ($entity->getEntityTypeId() == 'paragraph') {
-      $tag = 'pg-' . $entity->bundle();
-      $prefix = '';
+    // By default output tags like {entity}-{bundle}-{view_mode} or
+    // {entity}-{view_mode} if the entity type does not make use of
+    // bundles.
+    $tag = $entity->getEntityTypeId();
+    if (!empty($entity->getEntityType()->getKeys()['bundle'])) {
+      $tag .= '-' . $entity->bundle();
     }
-    elseif ($entity->getEntityTypeId() == 'node') {
-      $tag = 'node';
-      $prefix = '';
-    }
-    else {
-      $tag = $entity->getEntityTypeId();
-      $prefix = 'drupal';
+    if ($viewMode != 'default') {
+      $tag .= '-' . $viewMode;
     }
     $custom_element->setTag($tag);
-    $custom_element->setTagPrefix($prefix);
-    // Add the bundle as type.
-    if ($entity->bundle() != $entity->getEntityTypeId()) {
-      $custom_element->setAttribute('type', $entity->bundle());
-    }
-    // Add the view mode.
-    $custom_element->setAttribute('view-mode', $viewMode);
+    $custom_element->setTagPrefix('');
 
     // Allow altering the element for the given before and after.
     $this->moduleHandler->alter('custom_element_entity_defaults', $custom_element, $entity, $viewMode);

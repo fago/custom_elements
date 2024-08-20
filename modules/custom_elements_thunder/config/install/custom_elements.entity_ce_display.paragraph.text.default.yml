@@ -10,7 +10,7 @@ targetEntityType: paragraph
 bundle: text
 mode: default
 forceAutoProcessing: false
-customElementName: pg-text
+customElementName: paragraph-text
 content:
   default:
     formatter: auto
@@ -24,4 +24,4 @@ content:
     is_slot: false
     weight: 0
     region: content
-hidden: null
+hidden: []

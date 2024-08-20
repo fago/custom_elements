@@ -156,9 +156,9 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
     // produce the same result, as long as the title contains only 'plain' text.
     // 'raw' outputs title="{&quot;value&quot;:&quot;The title&quot;}".
     $expected_markup = <<<EOF
-<pg-text type="text" view-mode="full" title="The title">
+<paragraph-text title="The title">
   <p><strong>Some</strong> example text</p>
-</pg-text>
+</paragraph-text>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -178,9 +178,9 @@ EOF;
     ]);
 
     $expected_markup = <<<EOF
-<pg-quote type="quote" view-mode="full">
+<paragraph-quote>
   <p><strong>Some</strong> example text</p>
-</pg-quote>
+</paragraph-quote>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -200,8 +200,8 @@ EOF;
     ]);
 
     $expected_markup = $vue3_style ?
-      '<pg-link type="link" view-mode="full" link="http://example.com" link-title="Example site" :link-options="[]"></pg-link>' :
-      '<pg-link type="link" view-mode="full" link="http://example.com" link-title="Example site" link-options="[]"></pg-link>';
+      '<paragraph-link link="http://example.com" link-title="Example site" :link-options="[]"></paragraph-link>' :
+      '<paragraph-link link="http://example.com" link-title="Example site" link-options="[]"></paragraph-link>';
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
@@ -222,8 +222,8 @@ EOF;
     ]);
 
     $expected_markup = $vue3_style ?
-      '<pg-twitter type="twitter" view-mode="full" media-type="twitter" media-src="https://twitter.com/the_real_fago/status/1189191210709049344" :media-src-options="[]"></pg-twitter>' :
-      '<pg-twitter type="twitter" view-mode="full" media-type="twitter" media-src="https://twitter.com/the_real_fago/status/1189191210709049344" media-src-options="[]"></pg-twitter>';
+      '<paragraph-twitter media-src="https://twitter.com/the_real_fago/status/1189191210709049344" :media-src-options="[]"></paragraph-twitter>' :
+      '<paragraph-twitter media-src="https://twitter.com/the_real_fago/status/1189191210709049344" media-src-options="[]"></paragraph-twitter>';
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
@@ -244,7 +244,7 @@ EOF;
     ]);
 
     $expected_markup = <<<EOF
-<pg-video type="video" view-mode="full" video-type="video" video-src="https://www.youtube.com/embed/IPR36uraNwc" video-src-thumbnail="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></pg-video>
+<paragraph-video video-src="https://www.youtube.com/embed/IPR36uraNwc" video-src-thumbnail="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></paragraph-video>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -281,7 +281,7 @@ EOF;
     // 'file' also outputs width + height; see the gallery test. 'auto' wraps
     // each image in an extra <div> for multi-value fields.
     $expected_markup = <<<EOF
-<pg-image type="image" view-mode="default" image-type="image" image-caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" image-copyright="custom elements copyright" image-src="{$image->uri->url}"></pg-image>
+<paragraph-image image-caption="&lt;strong&gt;Custom Elements&lt;/strong&gt; &lt;p&gt;image&lt;/p&gt; description" image-copyright="custom elements copyright" image-src="{$image->uri->url}"></paragraph-image>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'default');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -350,14 +350,12 @@ EOF;
     // all (because getValue() in the formatter returns it as NULL).
     $expected_json = htmlspecialchars(json_encode([
       [
-        'element' => 'drupal-media-image-full',
-        'type' => 'image',
+        'element' => 'media-image-full',
         'image-url' => $image->uri->url,
         'thumbnail-url' => $image->uri->url,
       ],
       [
-        'element' => 'drupal-media-image-full',
-        'type' => 'image',
+        'element' => 'media-image-full',
         'copyright' => 'copyright',
         'description' => '<p>description</p>
 ',
@@ -369,9 +367,9 @@ EOF;
     ]));
     $expected_markup = $vue3_style ?
     <<< EOF
-<pg-gallery type="gallery" view-mode="full" media-type="gallery" :media-sources="$expected_json"></pg-gallery>
+<paragraph-gallery :media-sources="$expected_json"></paragraph-gallery>
 EOF : <<< EOF
-<pg-gallery type="gallery" view-mode="full" media-type="gallery" media-sources="$expected_json"></pg-gallery>
+<paragraph-gallery media-sources="$expected_json"></paragraph-gallery>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);

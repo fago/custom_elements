@@ -9,7 +9,7 @@ targetEntityType: paragraph
 bundle: link
 mode: default
 forceAutoProcessing: false
-customElementName: pg-link
+customElementName: paragraph-link
 content:
   link:
     formatter: flattened
@@ -17,4 +17,4 @@ content:
     is_slot: false
     weight: 0
     region: content
-hidden: null
+hidden: []

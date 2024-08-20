@@ -150,7 +150,7 @@ class EntityCeDisplayTest extends KernelTestBase {
 
     $ce_display->setStatus(FALSE)->save();
     $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
-    $this->assertSame('drupal-entity-test', $loaded_display->getCustomElementName());
+    $this->assertSame('entity-test-entity-test-full', $loaded_display->getCustomElementName());
   }
 
 }

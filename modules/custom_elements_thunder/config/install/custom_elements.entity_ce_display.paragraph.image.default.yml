@@ -9,7 +9,7 @@ targetEntityType: paragraph
 bundle: image
 mode: default
 forceAutoProcessing: false
-customElementName: pg-image
+customElementName: paragraph-image
 content:
   image:
     formatter: entity_ce_render
@@ -20,4 +20,4 @@ content:
     configuration:
       mode: default
       flatten: '1'
-hidden: null
+hidden: []

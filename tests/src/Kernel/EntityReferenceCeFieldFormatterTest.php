@@ -196,9 +196,9 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
     // Slot.
     // @todo fix 'drupal-' prefix
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer">
-  <drupal-user view-mode="full" name="target" slot="ref-user"></drupal-user>
-</drupal-user>
+<user name="referrer">
+  <user name="target" slot="ref-user"></user>
+</user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -207,11 +207,11 @@ EOF;
     // No slot. (Change ref-user config to is_slot = FALSE).
     $this->changeReferenceDisplayComponent(FALSE);
     $data = htmlspecialchars(json_encode([
-      'element' => 'drupal-user',
+      'element' => 'user',
       'name' => 'target',
     ]));
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer" ref-user="$data"></drupal-user>
+<user name="referrer" ref-user="$data"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -221,7 +221,7 @@ EOF;
     // the configured element name ("ref-user").
     $this->changeReferenceDisplayComponent(FALSE, ['flatten' => TRUE]);
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer" ref-user-name="target"></drupal-user>
+<user name="referrer" ref-user-name="target"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -242,7 +242,7 @@ EOF;
       ])
       ->save();
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" ref-user-user-name="target" user-name="referrer"></drupal-user>
+<user ref-user-user-name="target" user-name="referrer"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -260,9 +260,9 @@ EOF;
 
     // Slot: no difference with single-value field.
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer">
-  <drupal-user view-mode="full" name="target" slot="ref-user"></drupal-user>
-</drupal-user>
+<user name="referrer">
+  <user name="target" slot="ref-user"></user>
+</user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -271,10 +271,10 @@ EOF;
     // No slot: array of elements, instead of a single element.
     $this->changeReferenceDisplayComponent(FALSE);
     $data = htmlspecialchars(json_encode([
-      ['element' => 'drupal-user', 'name' => 'target'],
+      ['element' => 'user', 'name' => 'target'],
     ]));
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer" ref-user="$data"></drupal-user>
+<user name="referrer" ref-user="$data"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -283,7 +283,7 @@ EOF;
     // 'Flatten' disregards cardinality, acts as single-value.
     $this->changeReferenceDisplayComponent(FALSE, ['flatten' => TRUE]);
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer" ref-user-name="target"></drupal-user>
+<user name="referrer" ref-user-name="target"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -301,10 +301,10 @@ EOF;
 
     // Slot.
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer">
-  <drupal-user view-mode="full" name="target" slot="ref-user"></drupal-user>
-  <drupal-user view-mode="full" name="target2" slot="ref-user"></drupal-user>
-</drupal-user>
+<user name="referrer">
+  <user name="target" slot="ref-user"></user>
+  <user name="target2" slot="ref-user"></user>
+</user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -313,11 +313,11 @@ EOF;
     // No slot: array of elements, instead of a single element.
     $this->changeReferenceDisplayComponent(FALSE);
     $data = htmlspecialchars(json_encode([
-      ['element' => 'drupal-user', 'name' => 'target'],
-      ['element' => 'drupal-user', 'name' => 'target2'],
+      ['element' => 'user', 'name' => 'target'],
+      ['element' => 'user', 'name' => 'target2'],
     ]));
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer" ref-user="$data"></drupal-user>
+<user name="referrer" ref-user="$data"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
@@ -326,7 +326,7 @@ EOF;
     // 'Flatten' disregards cardinality, acts as single-value.
     $this->changeReferenceDisplayComponent(FALSE, ['flatten' => TRUE]);
     $expected_markup = <<<EOF
-<drupal-user view-mode="full" name="referrer" ref-user-name="target"></drupal-user>
+<user name="referrer" ref-user-name="target"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);

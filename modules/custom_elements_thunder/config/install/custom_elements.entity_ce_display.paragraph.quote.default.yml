@@ -9,7 +9,7 @@ targetEntityType: paragraph
 bundle: quote
 mode: default
 forceAutoProcessing: false
-customElementName: pg-quote
+customElementName: paragraph-quote
 content:
   default:
     formatter: auto
@@ -17,4 +17,4 @@ content:
     is_slot: true
     weight: 1
     region: content
-hidden: null
+hidden: []

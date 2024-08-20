@@ -9,7 +9,7 @@ targetEntityType: paragraph
 bundle: twitter
 mode: default
 forceAutoProcessing: false
-customElementName: pg-twitter
+customElementName: paragraph-twitter
 content:
   media:
     formatter: entity_ce_render
@@ -20,4 +20,4 @@ content:
     configuration:
       mode: full
       flatten: '1'
-hidden: null
+hidden: []

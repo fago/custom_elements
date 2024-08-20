@@ -13,7 +13,7 @@ targetEntityType: media
 bundle: video
 mode: default
 forceAutoProcessing: false
-customElementName: media-video-default
+customElementName: media-video
 content:
   src:
     formatter: video_embed
@@ -23,4 +23,4 @@ content:
     region: content
     configuration:
       thumbnail_force_https: '1'
-hidden: null
+hidden: []

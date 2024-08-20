@@ -265,6 +265,16 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   }
 
   /**
+   * {@inheritDoc}
+   */
+  public function createCopy($mode) {
+    $copy = parent::createCopy($mode);
+    $custom_element = $this->ceGenerator->getViewModeDefaults($this->targetEntityType, $this->bundle, $mode);
+    $copy->setCustomElementName($custom_element->getPrefixedTag());
+    return $copy;
+  }
+
+  /**
    * Converts pre-alpha2 format. Temporary backward compatibility code.
    *
    * @deprecated in custom_elements:3.0.0-alpha2 and is removed from
@@ -295,7 +305,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
       $component['field_name'] = $field_name;
       $this->setComponent($component_name, $component);
     }
-    unset($this->hidden);
+    $this->hidden = [];
   }
 
   /**
@@ -326,10 +336,10 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   public function preSave(EntityStorageInterface $storage) {
-    // Work around some of the parent method's code.
+    // This method is likely unnecessary now, but prevents further needed work
+    // on pre-beta nonempty/null config values.
     $this->hidden = [];
     parent::preSave($storage);
-    unset($this->hidden);
   }
 
   /**
