@@ -12,9 +12,9 @@ use Drupal\custom_elements\CustomElementsProcessorFieldUtilsTrait;
 /**
  * Default processor for content entities using Core's entity display.
  *
- * Since v3, this is not the default behavior for generating a custom element
- * from a content entity; it's the default fallback when "automatic processing"
- * is enabled in a Custom Elements Display configuration.
+ * Since v3 processors on entity-level are used only when
+ * "force automatic-processing" is turned in the CE-display settings of the
+ * view-mode. Before (2.x) this was default.
  *
  * @see \Drupal\custom_elements\CustomElementGenerator::generate()
  */

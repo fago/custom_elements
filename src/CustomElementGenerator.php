@@ -312,11 +312,6 @@ class CustomElementGenerator {
     // Else render using the individual display components.
     foreach ($display->getComponents() as $component_name => $display_component) {
       if ($formatter = $display->getRenderer($component_name)) {
-        // @todo When implementing static properties per #3446287, 'field_name'
-        // is not necessarily present (or will be reused for the static value,
-        // so we don't have differing config schema?). Also, its method
-        // signatures will be different. Distinguish based on $formatter's
-        // interface.
         $field_name = $display_component['field_name'];
         if ($this->fieldIsAccessible($entity, $field_name, $custom_element, $account)) {
           // @todo Move prepareBuild to prepareView phase.
