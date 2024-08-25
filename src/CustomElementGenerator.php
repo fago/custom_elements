@@ -249,7 +249,7 @@ class CustomElementGenerator {
     // Loop over sections and convert render array back to custom elements
     // if blocks render into custom elements.
     foreach (Element::children($build, TRUE) as $key) {
-      $section_element = CustomElement::create('layout-section');
+      $section_element = CustomElement::create('drupal-layout');
       $section_build = $build[$key];
       /** @var \Drupal\Core\Layout\LayoutDefinition $layout */
       $layout = $section_build['#layout'];

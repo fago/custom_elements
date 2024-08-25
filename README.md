@@ -61,7 +61,7 @@ elements, the entity is rendered into custom-elements this way:
 
 * When layout builder is enabled for the view-mode, it's applied and the layout
   is rendered into custom elements. It does so by rendering them into
-  `<layout-section>` elements and allows the contained blocks to render into
+  `<drupal-layout>` elements and allows the contained blocks to render into
   custom elements.
 * When there is a custom-elements display-config for the entity, it's applied.
   The display is configured to use custom-element field formatter plugins to
