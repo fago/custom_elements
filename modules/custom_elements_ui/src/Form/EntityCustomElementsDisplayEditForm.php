@@ -150,13 +150,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#access' => $layout_builder_enabled,
     ];
 
-    $form['force_auto'] = [
-      '#type' => 'checkbox',
-      '#title' => $this->t('Automatic processing'),
-      '#description' => $this->t('Builds the custom element with code-controlled processing logic that varies by field type. This may override the custom element name.'),
-      '#default_value' => $entity->getForceAutoProcessing(),
-    ];
-
     $form['custom_element_name'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Custom element name'),
@@ -228,6 +221,19 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     // Remove "extra fields".
     foreach (array_keys($this->getExtraFields()) as $field_id) {
       unset($form['fields'][$field_id]);
+    }
+
+    $form['force_auto'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Automatic processing'),
+      '#description' => $this->t('Builds the custom element with code-controlled processing logic that varies by field type. This may override the custom element name.'),
+      '#default_value' => $entity->getForceAutoProcessing(),
+      '#weight' => 10,
+    ];
+
+    // Make form-modes show last.
+    if (!empty($form['modes'])) {
+      $form['modes']['#weight'] = 50;
     }
 
     return $form;
