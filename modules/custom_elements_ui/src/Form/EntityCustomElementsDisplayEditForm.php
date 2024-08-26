@@ -138,10 +138,22 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
     $entity = $this->getEntity();
 
+    $layout_builder_enabled = $this->isCoreLayoutBuilderEnabled();
+
+    // If Layout Builder isn't enabled, useLayoutBuilder is ignored, but if
+    // this value is True then don't force-override to False on next save.
+    $form['force_layout'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Use Layout Builder'),
+      '#description' => $this->t('The custom element will contain a list of layout-section elements. Each layout-section element will contain a list of custom elements that represent the individual blocks within that section.'),
+      '#default_value' => $entity->getUseLayoutBuilder(),
+      '#access' => $layout_builder_enabled,
+    ];
+
     $form['force_auto'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Automatic processing'),
-      '#description' => $this->t('Skip this configuration screen; let Drupal figure out how to build the custom element.'),
+      '#description' => $this->t('Builds the custom element with code-controlled processing logic that varies by field type. This may override the custom element name.'),
       '#default_value' => $entity->getForceAutoProcessing(),
     ];
 
@@ -151,20 +163,8 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#description' => $this->t('Defines the custom element which is going to be used for the display. There must be a matching implementation in the frontend to render the display.'),
       '#default_value' => $entity->getCustomElementName(),
       '#size' => 20,
-      '#required' => TRUE,
     ];
-    $layout_builder_enabled = $this->isLayoutBuilderEnabled();
     if ($layout_builder_enabled) {
-      // Name is not used, only if Layout Builder is enabled and forceAuto = on.
-      // @todo Make the name not required when layout-builder=on and auto=on?
-      $form['custom_element_name']['#states'] = [
-        'visible' => [
-          ':input[name="force_auto"]' => ['checked' => FALSE],
-        ],
-      ];
-
-      // @todo We also need to make this invisible (and the field rows visible)
-      //   if auto=off. But first, do #3446485.
       $display = $this->entityDisplayRepository->getViewDisplay($entity->getTargetEntityTypeId(), $entity->getTargetBundle(), $entity->getMode());
       $entity_type = $this->entityTypeManager->getDefinition($display->getTargetEntityTypeId());
       $bundle_parameter_key = $entity_type->getBundleEntityType() ?: 'bundle';
@@ -172,44 +172,59 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         $bundle_parameter_key => $display->getTargetBundle(),
         'view_mode_name' => $display->getMode(),
       ];
-
-      $form['help'] = [
-        '#type' => 'markup',
-        '#markup' => $this->t('<p><em>Layout builder</em> is enabled for this view mode. Thus, for this view mode the configured layout sections and the contained blocks are getting rendered as custom element. Configure the layout to customize how the element should be built.</p>'),
-      ];
-
       $form['manage_layout'] = [
         '#type' => 'link',
         '#title' => $this->t('Manage layout'),
         '#attributes' => ['class' => ['button']],
         '#url' => Url::fromRoute("layout_builder.defaults." . $entity->getTargetEntityTypeId() . '.view', $route_parameters),
+        '#states' => [
+          'visible' => [
+            ':input[name="force_layout"]' => ['checked' => TRUE],
+          ],
+        ],
+      ];
+      // If "Use layout" is originally off, remind the user that it will
+      // still be off if they click "Manage layout" now.
+      if (!$entity->getUseLayoutBuilder()) {
+        $form['manage_layout_message'] = ['#markup' => $this->t('(Save this screen first.)')];
+      }
+
+      $form['force_auto']['#states'] = [
+        'visible' => [
+          ':input[name="force_layout"]' => ['checked' => FALSE],
+        ],
+      ];
+      $form['custom_element_name']['#states'] = [
+        'visible' => [
+          ':input[name="force_layout"]' => ['checked' => FALSE],
+        ],
+        'required' => [
+          ':input[name="force_layout"]' => ['checked' => FALSE],
+        ],
       ];
     }
+    else {
+      // We could make the CE-name not-required when force_auto=on, because
+      // code can set their own CE-name/tag. However,
+      // - an empty CE-name for a loaded entity always gets overwritten with a
+      //   default value by EntityCeDisplay::init();
+      // - the text element is always visible on screen, so saving an empty
+      //   value will just make the user confused about why the value shows as
+      //   non-empty after save.
+      // So, just keep it required.
+      $form['custom_element_name']['#required'] = TRUE;
+    }
 
-    // When displaying the 'default' view mode and layout builder is enabled,
-    // the form must still display/save the checkboxes for enabling view modes.
-    // @todo test: In this case, do not save the CE entity at all?
-    if (!$layout_builder_enabled || $entity->getMode() === 'default') {
-      if (!$layout_builder_enabled) {
-        $form['help'] = [
-          '#type' => 'markup',
-          '#markup' => $this->t("<p><strong>Warning: this user interface is subject to change and contains some bugs. As a result:</strong><ul><li><strong>If you want to rename a 'Key': immediately afterwards, press TAB and then press Save for each individual renamed key.</strong></li></ul></p>"),
-        ];
-      }
-      $form = parent::form($form, $form_state);
-
-      if ($layout_builder_enabled) {
-        unset($form['fields'], $form['refresh']);
-      }
-      else {
-        // @todo hide $form['fields'] or equivalent if autoprocessing is on. (It
-        //   does not listen to #states at the moment.) Not likely to be done
-        //   before #3446485 == reorganizing the whole section.
-        // Remove "extra fields".
-        foreach (array_keys($this->getExtraFields()) as $field_id) {
-          unset($form['fields'][$field_id]);
-        }
-      }
+    // @todo hide $form['fields'] or equivalent if LB/autoprocessing is on.
+    //   (It does not listen to #states at the moment.)
+    $form['help'] = [
+      '#type' => 'markup',
+      '#markup' => $this->t("<p><strong>Warning: this user interface is subject to change and contains some bugs. As a result:</strong><ul><li><strong>If you want to rename a 'Key': immediately afterwards, press TAB and then press Save for each individual renamed key.</strong></li></ul></p>"),
+    ];
+    $form = parent::form($form, $form_state);
+    // Remove "extra fields".
+    foreach (array_keys($this->getExtraFields()) as $field_id) {
+      unset($form['fields'][$field_id]);
     }
 
     return $form;
@@ -221,11 +236,11 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * @return bool
    *   TRUE if it's enabled FALSE otherwise.
    */
-  protected function isLayoutBuilderEnabled() {
+  protected function isCoreLayoutBuilderEnabled(): bool {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
     $entity = $this->getEntity();
     $display = $this->entityDisplayRepository->getViewDisplay($entity->getTargetEntityTypeId(), $entity->getTargetBundle(), $entity->getMode());
-    return $display->getThirdPartySetting('layout_builder', 'enabled');
+    return (bool) $display->getThirdPartySetting('layout_builder', 'enabled');
   }
 
   /**

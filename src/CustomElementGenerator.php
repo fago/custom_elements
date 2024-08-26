@@ -215,21 +215,8 @@ class CustomElementGenerator {
    *   The current view mode.
    */
   public function buildEntityContent(ContentEntityInterface $entity, CustomElement $element, $viewMode) {
-    // Check the "Use layout builder" setting on the original (non-CE) display.
-    $displays = EntityViewDisplay::collectRenderDisplays([$entity], $viewMode);
-    $display = reset($displays);
-    if ($display->getThirdPartySetting('layout_builder', 'enabled')) {
-      // Skip processing of the fields and let the layout builder render it all.
-      $this->buildLayoutBuilderContent($entity, $element, $display);
-    }
-    elseif ($entity_ce_display = $this->getEntityCeDisplay($entity->getEntityTypeId(), $entity->bundle(), $viewMode)) {
-      $this->buildCeDisplay($entity, $element, $entity_ce_display, $viewMode);
-    }
-    else {
-      // When no configuration is there or enabled, fall back to invoking
-      // processors for the entity.
-      $this->process($entity, $element, $viewMode);
-    }
+    $entity_ce_display = $this->getEntityCeDisplay($entity->getEntityTypeId(), $entity->bundle(), $viewMode);
+    $this->buildCeDisplay($entity, $element, $entity_ce_display, $viewMode);
   }
 
   /**
@@ -266,6 +253,7 @@ class CustomElementGenerator {
 
     $custom_element->setSlotFromNestedElements('sections', $section_elements);
     $custom_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build));
+    $custom_element->addCacheableDependency($display);
   }
 
   /**
@@ -279,16 +267,29 @@ class CustomElementGenerator {
    *   The custom element.
    * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $display
    *   Entity custom element display entity.
-   * @param string $view_mode
+   * @param string $viewMode
    *   The view mode being built.
    * @param \Drupal\Core\Session\AccountInterface|null $account
    *   (optional) The user for which to check access, or NULL to check access
    *   for the current user. Defaults to NULL.
    */
-  public function buildCeDisplay(ContentEntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display, string $view_mode, AccountInterface $account = NULL) {
-    $display->setOriginalMode($view_mode);
-
+  public function buildCeDisplay(ContentEntityInterface $entity, CustomElement $custom_element, EntityCeDisplayInterface $display, string $viewMode, AccountInterface $account = NULL) {
     $custom_element->addCacheableDependency($display);
+
+    // If 'use layout builder' is enabled, and if it's enabled on the
+    // corresponding core display (for view mode or default), skip processing
+    // of the fields in the CE display, and let layout builder render it all.
+    if ($display->getUseLayoutBuilder()) {
+      $entity_view_displays = EntityViewDisplay::collectRenderDisplays([$entity], $viewMode);
+      $entity_view_display = reset($entity_view_displays);
+      if ($entity_view_display->getThirdPartySetting('layout_builder', 'enabled')) {
+        assert($entity_view_display instanceof CustomElementsLayoutBuilderEntityViewDisplay);
+        $this->buildLayoutBuilderContent($entity, $custom_element, $entity_view_display);
+        return;
+      }
+    }
+
+    $display->setOriginalMode($viewMode);
 
     $custom_element->setTag($display->getCustomElementName());
 
@@ -296,7 +297,7 @@ class CustomElementGenerator {
     // config of individual components. This is the same behaviour as it was
     // default in 2.x.
     if ($display->getForceAutoProcessing()) {
-      $this->process($entity, $custom_element, $view_mode);
+      $this->process($entity, $custom_element, $viewMode);
       return;
     }
     // Else render using the individual display components.
@@ -323,9 +324,8 @@ class CustomElementGenerator {
    *   The view mode.
    *
    * @return \Drupal\custom_elements\Entity\EntityCeDisplayInterface
-   *   The applicable CE display. If none exists, a suiting display is
-   *   auto-generated. Disabled entity-ce-display objects are considered not
-   *   existing and won't be returned.
+   *   The applicable CE display. If none exists / is enabled, a suiting
+   *   display is auto-generated.
    */
   public function getEntityCeDisplay(string $entityTypeId, string $bundle, string $viewMode) {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity_ce_display */

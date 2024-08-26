@@ -10,6 +10,28 @@ use Drupal\Core\Entity\Display\EntityDisplayInterface;
 interface EntityCeDisplayInterface extends EntityDisplayInterface {
 
   /**
+   * Gets the flag to force building using layout builder.
+   *
+   * When enabled, and when Layout Builder is enabled on the curresponding
+   * Core entity view display. the component options of individual fields are
+   * ignored. Instead, custom elements are built using the layout.
+   *
+   * @return bool
+   *   Whether auto-processing is forced.
+   */
+  public function getUseLayoutBuilder(): bool;
+
+  /**
+   * Sets the flag to force building using layout builder.
+   *
+   * @param bool $status
+   *   The status.
+   *
+   * @return $this
+   */
+  public function setUseLayoutBuilder(bool $status): self;
+
+  /**
    * Gets the flag to force-enable auto processing for the entity.
    *
    * When enabled, the component options of individual fields are ignored.

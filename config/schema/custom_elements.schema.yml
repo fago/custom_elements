@@ -22,9 +22,12 @@ custom_elements.entity_ce_display.*.*.*:
     mode:
       type: string
       label: 'View or form mode machine name'
+    forceLayoutBuilder:
+      type: bool
+      label: 'Build custom element using layout (if enabled in appropriate display).'
     forceAutoProcessing:
       type: bool
-      label: 'When true, ignore this config and fall back to using processors'
+      label: 'Build custom element using processors instead of field config.'
     customElementName:
       type: string
       label: 'Custom element name'

@@ -6,7 +6,7 @@ use Drupal\Core\Config\Entity\ConfigEntityBase;
 use Drupal\Core\Entity\EntityDisplayBase;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Plugin\DefaultLazyPluginCollection as DefaultLazyPluginCollectionAlias;
-use Drupal\custom_elements\CustomElementGenerator;
+use Drupal\custom_elements\CustomElementGeneratorTrait;
 
 /**
  * Custom element display configuration entity.
@@ -30,6 +30,7 @@ use Drupal\custom_elements\CustomElementGenerator;
  *     "bundle",
  *     "mode",
  *     "customElementName",
+ *     "useLayoutBuilder",
  *     "forceAutoProcessing",
  *     "content",
  *     "hidden",
@@ -37,6 +38,8 @@ use Drupal\custom_elements\CustomElementGenerator;
  * )
  */
 class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterface {
+
+  use CustomElementGeneratorTrait;
 
   /**
    * {@inheritdoc}
@@ -61,25 +64,25 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   protected $customElementName;
 
   /**
-   * Status for 'ignore this config / fall back to using processors'.
+   * Whether to build using layout (if enabled in appropriate display).
+   *
+   * @var bool
+   */
+  protected $useLayoutBuilder = FALSE;
+
+  /**
+   * Whether to build using processors instead of display components.
    *
    * @var bool
    */
   protected $forceAutoProcessing = FALSE;
 
   /**
-   * Custom elements generator.
-   *
-   * @var \Drupal\custom_elements\CustomElementGenerator
-   */
-  protected CustomElementGenerator $ceGenerator;
-
-  /**
    * {@inheritdoc}
    */
   public function __construct(array $values, $entity_type) {
+    // Parent constructor requires plugin manager, so don't use 'lazy' getter.
     $this->pluginManager = \Drupal::service('custom_elements.plugin.manager.field.custom_element_formatter');
-    $this->ceGenerator = \Drupal::service('custom_elements.generator');
     parent::__construct($values, $entity_type);
   }
 
@@ -88,6 +91,21 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    */
   public function setOriginalMode(string $viewMode): self {
     $this->originalMode = $viewMode;
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getUseLayoutBuilder(): bool {
+    return !empty($this->useLayoutBuilder);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUseLayoutBuilder(bool $status): self {
+    $this->useLayoutBuilder = $status;
     return $this;
   }
 
@@ -232,7 +250,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     }
 
     if (!$this->getCustomElementName()) {
-      $custom_element = $this->ceGenerator->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->originalMode);
+      $custom_element = $this->getCustomElementGenerator()->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->originalMode);
       $this->setCustomElementName($custom_element->getPrefixedTag());
     }
 
@@ -269,7 +287,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    */
   public function createCopy($mode) {
     $copy = parent::createCopy($mode);
-    $custom_element = $this->ceGenerator->getViewModeDefaults($this->targetEntityType, $this->bundle, $mode);
+    $custom_element = $this->getCustomElementGenerator()->getViewModeDefaults($this->targetEntityType, $this->bundle, $mode);
     $copy->setCustomElementName($custom_element->getPrefixedTag());
     return $copy;
   }

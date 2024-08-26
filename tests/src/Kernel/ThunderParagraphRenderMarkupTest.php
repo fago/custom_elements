@@ -82,9 +82,6 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
     $this->installConfig('node');
     $this->installConfig('paragraphs');
     $this->installConfig('user');
-    // @todo Reevaluate what config custom_elements_test_paragraphs really
-    //   needs / make sure that custom_elements_thunder tests / config imports
-    //   run on a 'minimal' Thunder installation.
     $this->installConfig('custom_elements_test_paragraphs');
     $this->installConfig('custom_elements_thunder');
   }

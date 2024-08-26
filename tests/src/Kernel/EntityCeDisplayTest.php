@@ -2,7 +2,6 @@
 
 namespace Drupal\Tests\custom_elements\Kernel;
 
-use Drupal\Core\Entity\Entity\EntityViewMode;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
@@ -114,43 +113,6 @@ class EntityCeDisplayTest extends KernelTestBase {
       $formatter->settingsSummary()
     );
     $this->assertEquals('some_teaser', $formatter->getSetting('view_mode'));
-  }
-
-  /**
-   * Tests that the default config acts as fallback.
-   */
-  public function testViewModeFallback() {
-    EntityViewMode::create([
-      'id' => 'entity_test.full',
-      'targetEntityType' => 'entity_test',
-    ])->save();
-    $ce_display = EntityCeDisplay::create([
-      'targetEntityType' => 'entity_test',
-      'customElementName' => 'drupal-entity-test',
-      'bundle' => 'entity_test',
-      'mode' => 'default',
-    ]);
-    $ce_display->save();
-    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
-    $this->assertSame($ce_display->getCustomElementName(), $loaded_display->getCustomElementName());
-
-    $ce_display_full = EntityCeDisplay::create([
-      'targetEntityType' => 'entity_test',
-      'customElementName' => 'drupal-entity-test',
-      'bundle' => 'entity_test',
-      'mode' => 'full',
-    ]);
-    $ce_display_full->save();
-    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
-    $this->assertSame($ce_display_full->getCustomElementName(), $loaded_display->getCustomElementName());
-
-    $ce_display_full->setStatus(FALSE)->save();
-    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
-    $this->assertSame($ce_display->getCustomElementName(), $loaded_display->getCustomElementName());
-
-    $ce_display->setStatus(FALSE)->save();
-    $loaded_display = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
-    $this->assertSame('entity-test-entity-test-full', $loaded_display->getCustomElementName());
   }
 
 }
