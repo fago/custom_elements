@@ -172,21 +172,24 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         $bundle_parameter_key => $display->getTargetBundle(),
         'view_mode_name' => $display->getMode(),
       ];
-      $form['manage_layout'] = [
-        '#type' => 'link',
-        '#title' => $this->t('Manage layout'),
-        '#attributes' => ['class' => ['button']],
-        '#url' => Url::fromRoute("layout_builder.defaults." . $entity->getTargetEntityTypeId() . '.view', $route_parameters),
+      $form['manage_layout_wrapper'] = [
+        '#type' => 'fieldset',
         '#states' => [
           'visible' => [
             ':input[name="force_layout"]' => ['checked' => TRUE],
           ],
         ],
       ];
+      $form['manage_layout_wrapper']['manage_layout'] = [
+        '#type' => 'link',
+        '#title' => $this->t('Manage layout'),
+        '#attributes' => ['class' => ['button']],
+        '#url' => Url::fromRoute("layout_builder.defaults." . $entity->getTargetEntityTypeId() . '.view', $route_parameters),
+      ];
       // If "Use layout" is originally off, remind the user that it will
       // still be off if they click "Manage layout" now.
       if (!$entity->getUseLayoutBuilder()) {
-        $form['manage_layout_message'] = ['#markup' => $this->t('(Save this screen first.)')];
+        $form['manage_layout_wrapper']['manage_layout_message'] = ['#markup' => $this->t('(Save this screen first.)')];
       }
 
       $form['force_auto']['#states'] = [
