@@ -142,6 +142,10 @@ the parent custom element.
 
 ## Upgrade from 2.x
 
+**Note** that update hook was added to Custom elements v3 that automatically
+enables Custom elements UI module. Read the next section for implications of
+this upgrade.
+
 ### Preparation
 
 Make sure some submodules are not enabled, or deal with uninstalling the

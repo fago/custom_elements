@@ -50,3 +50,12 @@ function custom_elements_update_8302() {
     \Drupal::entityDefinitionUpdateManager()->installEntityType($definition);
   }
 }
+
+/**
+ * Install Custom elements UI module.
+ */
+function custom_elements_update_8303() {
+  if (\Drupal::service('module_handler')->moduleExists('custom_elements_ui')) {
+    \Drupal::service('module_installer')->install(['custom_elements_ui']);
+  }
+}
