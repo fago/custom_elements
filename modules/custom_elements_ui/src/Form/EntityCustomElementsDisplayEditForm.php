@@ -185,11 +185,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         $form['manage_layout_wrapper']['manage_layout_message'] = ['#markup' => $this->t('(Save this screen first.)')];
       }
 
-      $form['force_auto']['#states'] = [
-        'visible' => [
-          ':input[name="force_layout"]' => ['checked' => FALSE],
-        ],
-      ];
       $form['custom_element_name']['#states'] = [
         'visible' => [
           ':input[name="force_layout"]' => ['checked' => FALSE],
@@ -230,6 +225,13 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#default_value' => $entity->getForceAutoProcessing(),
       '#weight' => 10,
     ];
+    if ($layout_builder_enabled) {
+      $form['force_auto']['#states'] = [
+        'visible' => [
+          ':input[name="force_layout"]' => ['checked' => FALSE],
+        ],
+      ];
+    }
 
     // Make form-modes show last.
     if (!empty($form['modes'])) {
@@ -604,6 +606,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     }
     $entity->setCustomElementName($form_values['custom_element_name']);
     $entity->setForceAutoProcessing($form_values['force_auto']);
+    $entity->setUseLayoutBuilder($form_values['force_layout']);
   }
 
   /**
