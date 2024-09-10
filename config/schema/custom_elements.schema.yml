@@ -50,9 +50,6 @@ custom_elements.entity_ce_display.*.*.*:
           weight:
             type: integer
             label: 'Weight'
-          region:
-            type: string
-            label: 'Region'
           configuration:
             type: custom_elements.field_formatter.configuration.[%parent.formatter]
             label: 'Settings'

@@ -142,10 +142,6 @@ the parent custom element.
 
 ## Upgrade from 2.x
 
-**Note** that update hook was added to Custom elements v3 that automatically
-enables Custom elements UI module. Read the next section for implications of
-this upgrade.
-
 ### Preparation
 
 Make sure some submodules are not enabled, or deal with uninstalling the
@@ -166,10 +162,19 @@ because of their very small install base.)
   shipped with the submodule. See
   [the module's README.md](modules/custom_elements_thunder/README.md).
 
+### Updating from 3.0.0-alpha1
+
+Version 3.0.0-alpha1 had a different structure for 'entity_ce_display' config
+entities. For converting existing entities saved in this version (in either
+configuration files or active storage), update to 3.0.0-alpha2 first, and see
+https://www.drupal.org/node/3455435.
+
 ### Do a test upgrade first, then plan your own update path.
 
 The update introduces breaking changes in the way entities are rendered, and
-there is no automatic update path. The reason for this is:
+there is no automatic update path. (The only thing that is done automatically,
+is enabling the Custom Elements UI submodule, which you will need.) The reason
+for this is:
 
 * There is no 'registry' of bundles and view modes which your site uses for
   rendering custom entities. You could even be rendering entities in view
@@ -182,7 +187,7 @@ To have entities be rendered by the exact same processors as in version 2,
 create a Custom Elements Display for the default view mode of all bundles of
 all entity types in your site, that you use to render custom elements. If you
 don't know which bundles these are, then you could create Custom Elements
-Displays or all bundles. See below code that could be used in an update hook:
+Displays for all bundles. See below code that could be used in an update hook:
 
 **TO DO** - this example should be updated for core entity view displays that
 have layout builder enabled.

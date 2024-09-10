@@ -4,8 +4,10 @@ namespace Drupal\custom_elements_ui\Form;
 
 use Drupal\Component\Plugin\Factory\DefaultFactory;
 use Drupal\Component\Plugin\PluginManagerBase;
+use Drupal\Core\Ajax\ReplaceCommand;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\EntityForm;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityWithPluginCollectionInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
@@ -101,25 +103,49 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * {@inheritdoc}
    */
   public function setEntity(EntityInterface $entity) {
-    // Convert the entity's components to the 'fixed row names' which the form
-    // can use. Add component property 'name' for the editable names.
-    $convert_entity_for_form = TRUE;
-    $converted_components = [];
+    assert($entity instanceof EntityCeDisplayInterface);
+    // Convert loaded entity's components to the 'fixed row names' which the
+    // form can use throughout AJAX reloads. Add fake component properties that
+    // are unset on save():
+    // - 'name' for the editable names,
+    // - 'region' to show fields-to-delete (and to work with Core tabledrag.js)
+    $new_components = $skip_components = $broken_components = [];
+    $remove_components = array_fill_keys(array_keys($entity->getComponents()), TRUE);
     foreach ($entity->getComponents() as $component_name => $component) {
+      if (!isset($component['field_name'])) {
+        $broken_components[$component_name] = TRUE;
+        continue;
+      }
       if (isset($component['name'])) {
-        // The entity is not the format as loaded from disk (which has no
-        // 'name'), so apparently it already was converted. This never happens
-        // in normal operation.
-        $convert_entity_for_form = FALSE;
-        break;
+        // This is an already-converted entity (set by e.g. an AJAX call).
+        $skip_components[$component_name] = TRUE;
+        unset($remove_components[$component_name]);
+        continue;
       }
       $component['name'] = $component_name;
-      $converted_components[$component['field_name']] = $component;
+      $component['region'] = 'content';
+      $new_components[$component['field_name']] = $component;
     }
 
-    if ($convert_entity_for_form) {
-      $remove_components = array_fill_keys(array_keys($entity->getComponents()), TRUE);
-      foreach ($converted_components as $row_name => $component) {
+    if ($broken_components) {
+      $this->messenger()->addWarning($this->t("Some fields in the custom elements display are not shown and will be lost, because they have no 'field_name' property: @keys", ['@keys' => implode(', ', array_keys($broken_components))]));
+    }
+
+    if ($new_components) {
+      if ($skip_components) {
+        // Either all, or none, of the components should already have 'name'
+        // set. A combination of both points to a bug / wrongly saved entity.
+        // But do not log; the form will correct this on save. Only if one
+        // component's 'name' clashes with another's key, warn that it's being
+        // overwritten.
+        $overwritten_components = array_intersect_key($skip_components, $new_components);
+        if ($overwritten_components) {
+          $this->messenger()->addWarning($this->t("Some fields in the custom elements display are not shown and will be lost, because they clash with other components' names: @keys", ['@keys' => implode(', ', array_keys($skip_components))]));
+        }
+      }
+
+      // Key the changed components by the form row names; remove unused keys.
+      foreach ($new_components as $row_name => $component) {
         $entity->setComponent($row_name, $component);
         unset($remove_components[$row_name]);
       }
@@ -206,24 +232,101 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $form['custom_element_name']['#required'] = TRUE;
     }
 
-    // @todo hide $form['fields'] or equivalent if LB/autoprocessing is on.
-    //   (It does not listen to #states at the moment.)
-    $form['help'] = [
-      '#type' => 'markup',
-      '#markup' => $this->t("<p><strong>Warning: this user interface is subject to change and contains some bugs. As a result:</strong><ul><li><strong>If you want to rename a 'Key': immediately afterwards, press TAB and then press Save for each individual renamed key.</strong></li></ul></p>"),
+    // @todo replace by parent::form() when EntityDisplayFormBase is removed
+    //   as parent.
+    $form = EntityForm::form($form, $form_state);
+
+    $field_definitions = $this->getConfiguredFieldDefinitions();
+
+    $form += [
+      '#entity_type' => $this->entity->getTargetEntityTypeId(),
+      '#bundle' => $this->entity->getTargetBundle(),
+      '#fields' => array_keys($field_definitions),
     ];
-    $form = parent::form($form, $form_state);
-    // Remove "extra fields".
-    foreach (array_keys($this->getExtraFields()) as $field_id) {
-      unset($form['fields'][$field_id]);
+
+    $regions = $this->getRegions();
+    $table = [
+      '#type' => 'field_ui_table',
+      '#header' => $this->getTableHeader(),
+      '#regions' => [
+        'content' => $regions['content'],
+      ],
+      '#attributes' => [
+        'class' => ['field-ui-overview'],
+        'id' => 'field-display-overview',
+      ],
+      '#tabledrag' => [
+        [
+          'action' => 'order',
+          'relationship' => 'sibling',
+          'group' => 'field-weight',
+        ],
+        [
+          'action' => 'match',
+          'relationship' => 'parent',
+          'group' => 'field-parent',
+          'subgroup' => 'field-parent',
+          'source' => 'field-name',
+        ],
+      ],
+    ];
+
+    // Build only fields configured in the display.
+    foreach ($field_definitions as $field_name => $field_definition) {
+      $table[$field_name] = $this->buildFieldRow($field_definition, $form, $form_state);
+    }
+
+    $trigger = $form_state->getTriggeringElement();
+    if ($trigger && $trigger['#name'] == 'add_select') {
+      // Add a new field.
+      $field_name = $form_state->getValue('add_select');
+      $field_definition = $this->getFieldDefinitions()[$field_name];
+      // Component name is never saved; for the moment, it must be equal to the
+      // field name.
+      $component_name = $field_name;
+      $default_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
+      $this->entity->setComponent($component_name, [
+        'region' => 'content',
+        'name' => $default_name,
+        'field_name' => $field_name,
+        'is_slot' => str_starts_with($field_definition->getType(), 'text') ? 1 : 0,
+        'formatter' => 'auto',
+      ]);
+      $table[$field_name] = $this->buildFieldRow($field_definition, $form, $form_state);
+
+      $form['#fields'][] = $field_name;
+    }
+
+    $form['fields'] = $table;
+
+    // Add new fields: for now, only the ones that aren't added yet.
+    $add_options = [];
+    $configured_fields_as_keys = array_flip($form['#fields']);
+    foreach ($this->getFieldDefinitions() as $field_name => $field_definition) {
+      if (!isset($configured_fields_as_keys[$field_name])) {
+        $add_options[$field_name] = $field_definition->getLabel();
+      }
+    }
+    if ($add_options) {
+      asort($add_options);
+      $form['add_select'] = [
+        '#type' => 'select',
+        '#title' => $this->t('Add field'),
+        '#options' => $add_options,
+        '#empty_option' => $this->t('- Select -'),
+        '#ajax' => [
+          'callback' => '::multistepAjax',
+          'wrapper' => 'field-display-overview-wrapper',
+          'effect' => 'fade',
+        ],
+      ];
     }
 
     $form['force_auto'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Automatic processing'),
-      '#description' => $this->t('Builds the custom element with code-controlled processing logic that varies by field type. This may override the custom element name.'),
+      '#description' => $this->t('Builds the custom element with code-controlled processing logic that varies by field type. This may override the custom element name. The field table above will not be used.'),
       '#default_value' => $entity->getForceAutoProcessing(),
-      '#weight' => 10,
     ];
     if ($layout_builder_enabled) {
       $form['force_auto']['#states'] = [
@@ -233,10 +336,67 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       ];
     }
 
-    // Make form-modes show last.
-    if (!empty($form['modes'])) {
-      $form['modes']['#weight'] = 50;
+    // Custom display settings.
+    if ($this->entity->getMode() == 'default') {
+      // Only show the settings if there is at least one custom display mode.
+      $display_mode_options = $this->getDisplayModeOptions();
+      // Unset default option.
+      unset($display_mode_options['default']);
+      if ($display_mode_options) {
+        $form['modes'] = [
+          '#type' => 'details',
+          '#title' => $this->t('Custom display settings'),
+        ];
+        // Prepare default values for the 'Custom display settings' checkboxes.
+        $default = [];
+        if ($enabled_displays = array_filter($this->getDisplayStatuses())) {
+          $default = array_keys(array_intersect_key($display_mode_options, $enabled_displays));
+        }
+        natcasesort($display_mode_options);
+        $form['modes']['display_modes_custom'] = [
+          '#type' => 'checkboxes',
+          '#title' => $this->t('Use custom display settings for the following @display_context modes', ['@display_context' => $this->displayContext]),
+          '#options' => $display_mode_options,
+          '#default_value' => $default,
+        ];
+        // Provide link to manage display modes.
+        $form['modes']['display_modes_link'] = $this->getDisplayModesLink();
+      }
     }
+
+    // In overviews involving nested rows from contributed modules (i.e.
+    // field_group), the 'plugin type' selects can trigger a series of changes
+    // in child rows. The #ajax behavior is therefore not attached directly to
+    // the selects, but triggered by the client-side script through a hidden
+    // #ajax 'Refresh' button. A hidden 'refresh_rows' input tracks the name of
+    // affected rows.
+    // This module doesn't need that, but is still using that functionality
+    // (copied from the field_ui module), for the moment.
+    $form['refresh_rows'] = ['#type' => 'hidden'];
+    $form['refresh'] = [
+      '#type' => 'submit',
+      '#value' => $this->t('Refresh'),
+      '#op' => 'refresh_table',
+      '#submit' => ['::multistepSubmit'],
+      '#ajax' => [
+        'callback' => '::multistepAjax',
+        'wrapper' => 'field-display-overview-wrapper',
+        'effect' => 'fade',
+        // The button stays hidden, so we hide the Ajax spinner too. Ad-hoc
+        // spinners will be added manually by the client-side script.
+        'progress' => 'none',
+      ],
+      '#attributes' => ['class' => ['visually-hidden']],
+    ];
+
+    $form['actions'] = ['#type' => 'actions'];
+    $form['actions']['submit'] = [
+      '#type' => 'submit',
+      '#button_type' => 'primary',
+      '#value' => $this->t('Save'),
+    ];
+
+    $form['#attached']['library'][] = 'custom_elements_ui/drupal.custom_elements_ui';
 
     return $form;
   }
@@ -281,6 +441,34 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function getRegions() {
+    // This form does not really implement regions; it shows only the "content"
+    // region. "hidden" is used for rows that will be deleted upon save.
+    return [
+      'content' => [
+        'title' => $this->t('-'),
+        'invisible' => TRUE,
+        'message' => $this->t('No components are displayed.'),
+      ],
+      'hidden' => [
+        'title' => $this->t('Delete'),
+        'message' => '',
+      ],
+    ];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getRowRegion(&$row) {
+    // Place all rows in the "content" region, regardless whether their
+    // 'region' value is "content" or "hidden".
+    return 'content';
+  }
+
+  /**
    * Builds the table row structure for a single field.
    *
    * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
@@ -304,14 +492,11 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    *   parent::form() loops through the extraFields at the moment). Ordering
    *   likely doesn't matter much, since this is going to be reordered by
    *   weight later, anyway.
-   * @todo Doublecheck whether the buildExtraFieldRow() calls in parent::form()
-   *   do anything, and whether they can be removed.
    */
   protected function buildFieldRow(FieldDefinitionInterface $field_definition, array $form, FormStateInterface $form_state) {
     $display_options = NULL;
     $field_name = $field_definition->getName();
     $label = $field_definition->getLabel();
-    $default_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
     $component_name = $this->getComponentNameFromFieldName($field_name, NULL, FALSE);
     if ($component_name) {
       $display_options = $this->entity->getComponent($component_name);
@@ -330,9 +515,9 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Attribute / Slot name'),
       '#title_display' => 'invisible',
-      '#default_value' => $display_options['name'] ?? $default_name,
+      '#default_value' => $display_options['name'],
       '#size' => 20,
-      '#required' => empty($display_options) || $display_options['region'] != 'hidden',
+      '#required' => $display_options['region'] != 'hidden',
     ];
     $field_row['is_slot'] = [
       '#type' => 'checkbox',
@@ -359,7 +544,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         '#type' => 'textfield',
         '#title' => $this->t('Weight for @title', ['@title' => $label]),
         '#title_display' => 'invisible',
-        '#default_value' => $display_options ? $display_options['weight'] : '0',
+        '#default_value' => $display_options['weight'] ?? '0',
         '#size' => 3,
         '#attributes' => ['class' => ['field-weight']],
       ],
@@ -377,14 +562,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
           '#attributes' => ['class' => ['field-name']],
         ],
       ],
-      'region' => [
-        '#type' => 'select',
-        '#title' => $this->t('Region for @title', ['@title' => $label]),
-        '#title_display' => 'invisible',
-        '#options' => $this->getRegionOptions(),
-        '#default_value' => $display_options ? $display_options['region'] : 'hidden',
-        '#attributes' => ['class' => ['field-region']],
-      ],
     ];
 
     // Get the corresponding plugin object.
@@ -396,6 +573,19 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     if ($plugin) {
       $field_row = $this->buildFieldRowPluginForm($field_row, $field_name, $plugin, $form, $form_state);
     }
+
+    // Use the dropdown ("hidden" value) for rows that will be deleted upon
+    // save. (Replacing this by a 'delete' button would involve replacing /
+    // altering Core 'tabledrag' related code which is still being used here.)
+    $field_row['region'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Delete @title', ['@title' => $label]),
+      '#title_display' => 'invisible',
+      '#options' => $this->getRegionOptions(),
+      '#default_value' => $display_options ? $display_options['region'] : 'hidden',
+      '#attributes' => ['class' => ['field-region']],
+    ];
+
     return $field_row;
   }
 
@@ -516,10 +706,27 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * @return string
    *   The component name.
    *
-   * @todo remove in #3446485.
+   * @todo Remove this method; at the same time, change the component name for
+   *   the 'add_select' case to still be unique.
    */
   private function getComponentNameFromFieldName(string $field_name, $entity = NULL, $log = TRUE): string {
     return $field_name;
+  }
+
+  /**
+   * Gets the field definitions currently configured in the CE display.
+   */
+  private function getConfiguredFieldDefinitions(): array {
+    $field_definitions = $this->getFieldDefinitions();
+    $configured_field_definitions = [];
+    foreach ($this->entity->getComponents() as $component) {
+      $field_name = $component['field_name'];
+      if (isset($field_definitions[$field_name])) {
+        $configured_field_definitions[$field_name] = $field_definitions[$field_name];
+      }
+    }
+
+    return $configured_field_definitions;
   }
 
   /**
@@ -570,39 +777,34 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $values = $form_values['fields'][$field_name];
       $component_name = $field_name;
 
-      if ($values['region'] == 'hidden') {
-        $entity->removeComponent($component_name);
-      }
-      else {
-        $options = $entity->getComponent($component_name);
-        $options['formatter'] = $values['formatter'];
-        $options['field_name'] = $field_name;
-        $options['name'] = $values['name'];
-        $options['is_slot'] = (bool) $values['is_slot'];
-        $options['weight'] = $values['weight'];
-        $options['region'] = $values['region'];
+      $options = $entity->getComponent($component_name);
+      $options['formatter'] = $values['formatter'];
+      $options['field_name'] = $field_name;
+      $options['name'] = $values['name'];
+      $options['is_slot'] = (bool) $values['is_slot'];
+      $options['weight'] = $values['weight'];
+      $options['region'] = $values['region'];
 
-        // Update field settings only if the submit handler told us to.
-        if ($form_state->get('plugin_settings_update') === $field_name) {
-          $component_name = $this->getComponentNameFromFieldName($field_name);
-          // getRenderer() needs basic properties to be updated.
-          $entity->setComponent($component_name, $options);
-          $plugin = $entity->getRenderer($component_name);
-          $plugin_form =& $form['fields'][$field_name]['plugin']['settings_edit_form']['form'];
-          $subform_state = SubformState::createForSubform($plugin_form, $form, $form_state);
-          $plugin->submitConfigurationForm($plugin_form, $subform_state);
-          // Remove some fixed variables which are passed as part of
-          // configuration from configuration storage.
-          // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
-          $options['configuration'] = array_diff_key(
-            $plugin->getConfiguration(),
-            array_flip(['field_definition', 'view_mode', 'name', 'is_slot'])
-          );
-          $form_state->set('plugin_settings_update', NULL);
-        }
-
+      // Update field settings only if the submit handler told us to.
+      if ($form_state->get('plugin_settings_update') === $field_name) {
+        $component_name = $this->getComponentNameFromFieldName($field_name);
+        // getRenderer() needs basic properties to be updated.
         $entity->setComponent($component_name, $options);
+        $plugin = $entity->getRenderer($component_name);
+        $plugin_form =& $form['fields'][$field_name]['plugin']['settings_edit_form']['form'];
+        $subform_state = SubformState::createForSubform($plugin_form, $form, $form_state);
+        $plugin->submitConfigurationForm($plugin_form, $subform_state);
+        // Remove some fixed variables which are passed as part of
+        // configuration from configuration storage.
+        // @see \Drupal\custom_elements\Entity\EntityCeDisplay::getRenderer()
+        $options['configuration'] = array_diff_key(
+          $plugin->getConfiguration(),
+          array_flip(['field_definition', 'view_mode', 'name', 'is_slot'])
+        );
+        $form_state->set('plugin_settings_update', NULL);
       }
+
+      $entity->setComponent($component_name, $options);
     }
     $entity->setCustomElementName($form_values['custom_element_name']);
     $entity->setForceAutoProcessing($form_values['force_auto']);
@@ -612,15 +814,32 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
   /**
    * {@inheritdoc}
    */
+  public function multistepAjax($form, FormStateInterface $form_state) {
+    $response = parent::multistepAjax($form, $form_state);
+
+    $trigger = $form_state->getTriggeringElement();
+    if ($trigger['#name'] == 'add_select') {
+      $response->addCommand(new ReplaceCommand('.js-form-item-add-select', $form['add_select']));
+    }
+
+    return $response;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function save(array $form, FormStateInterface $form_state) {
     $components = $this->entity->getComponents();
     // Components are keyed by the form's 'fixed row value'. Key them by
     // component name as defined the schema.
-    $remove_components = array_fill_keys(array_keys($components), TRUE);
-    $set_components = [];
+    $new_components = [];
     foreach ($components as $form_row_name => $component) {
+      if ($component['region'] === 'hidden') {
+        continue;
+      }
+
       $component_name = $component['name'];
-      if (isset($set_components[$component_name])) {
+      if (isset($new_components[$component_name])) {
         // Duplicate name; the first one is more likely to be the one we want.
         // Do not cancel; just don't save.
         // @todo figure out duplicate name detection after #3446485.
@@ -632,9 +851,15 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       }
 
       unset($component['name']);
+      unset($component['region']);
+      $new_components[$component_name] = $component;
+    }
+
+    // Key the changed components by their intended names; remove unused keys.
+    $remove_components = array_fill_keys(array_keys($components), TRUE);
+    foreach ($new_components as $component_name => $component) {
       $this->entity->setComponent($component_name, $component);
       unset($remove_components[$component_name]);
-      $set_components[$component_name] = TRUE;
     }
     foreach (array_keys($remove_components) as $key) {
       $this->entity->removeComponent($key);
@@ -722,10 +947,10 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $this->t('Is Slot'),
       $this->t('Formatter'),
       $this->t('Weight'),
-      // There is a hidden column for this "parent_wrapper" element.
+      // Hidden column for "parent_wrapper" element:
       '',
-      ['data' => $this->t('Display')],
       ['data' => $this->t('Settings'), 'colspan' => 3],
+      ['data' => $this->t('Action')],
     ];
   }
 

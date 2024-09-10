@@ -53,7 +53,6 @@ class EntityCeDisplayTest extends KernelTestBase {
     $expected['component_1'] = [
       'weight' => 10,
       'field_name' => 'component',
-      'region' => 'content',
       'configuration' => [
         'third_party_settings' => ['field_test' => ['foo' => 'bar']],
         'settings' => [],
@@ -68,7 +67,6 @@ class EntityCeDisplayTest extends KernelTestBase {
     // Load the entity.
     $ce_display = EntityCeDisplay::load($ce_display->id());
     $this->assertNotNull($ce_display, 'The entity was loaded successfully.');
-    $expected['component_1']['region'] = 'content';
     $this->assertEquals($expected['component_1'], $ce_display->getComponent('component_1'));
 
     // Testing saving auto-processing.

@@ -11,6 +11,9 @@ use Drupal\Core\Plugin\DefaultPluginManager;
  * Plugin type manager for field custom element formatters.
  *
  * @ingroup custom_element_formatter
+ *
+ * @internal
+ *   This class may still change as other (non-field) plugin types are added.
  */
 class CustomElementsFieldFormatterPluginManager extends DefaultPluginManager {
 

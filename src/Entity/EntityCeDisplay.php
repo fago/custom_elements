@@ -33,7 +33,6 @@ use Drupal\custom_elements\CustomElementGeneratorTrait;
  *     "useLayoutBuilder",
  *     "forceAutoProcessing",
  *     "content",
- *     "hidden",
  *   }
  * )
  */
@@ -156,6 +155,10 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    *   A formatter plugin or NULL if the component does not exist.
    *
    * @todo remove $get_actual_field_name in #3446485.
+   *
+   * @internal
+   *    This method's return value may still be widened as other (non-field)
+   *    plugin types are added.
    */
   public function getRenderer($field_name, bool $get_actual_field_name = FALSE) {
     if (isset($this->plugins[$field_name])) {
@@ -272,14 +275,11 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
             'field_name' => $field_name,
             'formatter' => 'auto',
             'weight' => $component['weight'],
-            'region' => $this->getDefaultRegion(),
             'is_slot' => str_starts_with($field_definitions[$field_name]->getType(), 'text') ? 1 : 0,
           ]);
         }
       }
     }
-
-    $this->convertAlpha1Format();
   }
 
   /**
@@ -290,40 +290,6 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     $custom_element = $this->getCustomElementGenerator()->getViewModeDefaults($this->targetEntityType, $this->bundle, $mode);
     $copy->setCustomElementName($custom_element->getPrefixedTag());
     return $copy;
-  }
-
-  /**
-   * Converts pre-alpha2 format. Temporary backward compatibility code.
-   *
-   * @deprecated in custom_elements:3.0.0-alpha2 and is removed from
-   *   custom_elements:3.0.0-alpha3. May or may not be alpha4 or later but
-   *   likely before beta1.
-   * @see https://www.drupal.org/project/custom_elements/issues/3455435
-   *
-   * @todo remove when implementing static properties per #3446287 or earlier.
-   */
-  protected function convertAlpha1Format(): void {
-    // Either all components should be clearly old-format, or we exit silently.
-    $components = $this->getComponents();
-    if (!$components) {
-      return;
-    }
-    foreach ($components as $component_name => $component) {
-      if (isset($component['field_name']) || !isset($component['name'])) {
-        return;
-      }
-    }
-
-    // Always log, for as long as this method exists.
-    \Drupal::logger('custom_elements')->notice('Converted CE display @id from old format. Please change code / saved config.', ['@id' => $this->id() . ' ' . json_encode($component)]);
-    $this->content = [];
-    foreach ($components as $field_name => $component) {
-      $component_name = $component['name'];
-      unset($component['name']);
-      $component['field_name'] = $field_name;
-      $this->setComponent($component_name, $component);
-    }
-    $this->hidden = [];
   }
 
   /**
@@ -354,10 +320,9 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   public function preSave(EntityStorageInterface $storage) {
-    // This method is likely unnecessary now, but prevents further needed work
-    // on pre-beta nonempty/null config values.
-    $this->hidden = [];
-    parent::preSave($storage);
+    // Skip over parent method: we don't have regions. Only sort content.
+    ksort($this->content);
+    ConfigEntityBase::preSave($storage);
   }
 
   /**
