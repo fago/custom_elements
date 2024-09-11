@@ -111,7 +111,6 @@ class CustomElementNormalizer implements NormalizerInterface {
     $data = [];
     foreach ($element->getSortedSlotsByName() as $slot_key => $slot_entries) {
       $slot_data = [];
-      $normalize_as_simple_value = $element->hasSlotNormalizationStyle($slot_key, CustomElement::NORMALIZE_AS_SIMPLE_VALUE);
       foreach ($slot_entries as $index => $slot) {
         $slot_key = $slot['key'];
 
@@ -121,17 +120,13 @@ class CustomElementNormalizer implements NormalizerInterface {
         }
         elseif ($slot['content'] instanceof MarkupInterface) {
           $slot_data[$index]['content'] = (string) $slot['content'];
-          if (!empty($slot['attributes']) && !$normalize_as_simple_value && $slot['attributes'] instanceof Attribute) {
+          if (!empty($slot['attributes']) && $slot['attributes'] instanceof Attribute) {
             $slot_data[$index] = array_merge($slot_data[$index], $slot['attributes']->toArray());
           }
         }
 
         // Remove possible doubled slot attributes.
         unset($slot_data[$index]['slot']);
-
-        if ($normalize_as_simple_value) {
-          $slot_data[$index] = $slot_data[$index]['content'] ?? NULL;
-        }
       }
 
       if ($element->hasSlotNormalizationStyle($slot_key, CustomElement::NORMALIZE_AS_SINGLE_VALUE)) {

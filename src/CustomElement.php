@@ -90,7 +90,6 @@ class CustomElement implements CacheableDependencyInterface {
    *   Array keyed by slot name and normalization style constant, with the value
    *   indicating whether it's enabled.
    *
-   * @see self::NORMALIZE_AS_SIMPLE_VALUE
    * @see self::NORMALIZE_AS_SINGLE_VALUE
    */
   protected $slotNormalizationStyles = [];
@@ -99,16 +98,6 @@ class CustomElement implements CacheableDependencyInterface {
    * Normalize assuming the slot is single-valued.
    */
   const NORMALIZE_AS_SINGLE_VALUE = 'single';
-
-  /**
-   * Normalize assuming each slot entry is a simple value, with no attributes.
-   */
-  const NORMALIZE_AS_SIMPLE_VALUE = 'simple';
-
-  /**
-   * Normalize as single and simple value.
-   */
-  const NORMALIZE_AS_SINGLE_SIMPLE_VALUE = 'single+simple';
 
   /**
    * Creates a new custom element.
@@ -329,11 +318,9 @@ class CustomElement implements CacheableDependencyInterface {
         ->setAttributes($attributes)
         ->setSlot('default', $value);
     }
-    // If just markup is given, we can use it directly as slot and assume this
-    // is a simple value.
+    // If just markup is given, we can use it directly as slot.
     elseif ($value) {
       $slot = $value;
-      $this->setSlotNormalizationStyle($key, self::NORMALIZE_AS_SIMPLE_VALUE);
     }
     // If no value is given, simply create a nested custom element.
     else {
@@ -439,10 +426,8 @@ class CustomElement implements CacheableDependencyInterface {
    * @param string $key
    *   The slot name.
    * @param string $style
-   *   One of the following constants:
-   *   - Drupal\custom_elements\CustomElement::NORMALIZE_AS_SIMPLE_VALUE
-   *   - Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_VALUE
-   *   - Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_SIMPLE_VALUE.
+   *   Normalization style. A single value is currently supported:
+   *   Drupal\custom_elements\CustomElement::NORMALIZE_AS_SIMPLE_VALUE.
    * @param bool $enable
    *   Whether to enable the style (default) or disable it.
    *
@@ -450,14 +435,7 @@ class CustomElement implements CacheableDependencyInterface {
    */
   public function setSlotNormalizationStyle($key, $style, $enable = TRUE) {
     $key = $this->fixSlotKey($key);
-    // Special support for often need style covering both cases.
-    if ($style == self::NORMALIZE_AS_SINGLE_SIMPLE_VALUE) {
-      $this->slotNormalizationStyles[$key][self::NORMALIZE_AS_SIMPLE_VALUE] = $enable;
-      $this->slotNormalizationStyles[$key][self::NORMALIZE_AS_SINGLE_VALUE] = $enable;
-    }
-    else {
-      $this->slotNormalizationStyles[$key][$style] = $enable;
-    }
+    $this->slotNormalizationStyles[$key][$style] = $enable;
     return $this;
   }
 
@@ -467,9 +445,8 @@ class CustomElement implements CacheableDependencyInterface {
    * @param string $key
    *   The slot name.
    * @param string $style
-   *   One of the following constants:
-   *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SIMPLE_VALUE
-   *    - \Drupal\custom_elements\CustomElement::NORMALIZE_AS_SINGLE_VALUE.
+   *   Normalization style. A single value is currently supported:
+   *   Drupal\custom_elements\CustomElement::NORMALIZE_AS_SIMPLE_VALUE.
    *
    * @return bool
    *   Whether the style is enabled.
