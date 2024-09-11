@@ -322,6 +322,10 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   public function preSave(EntityStorageInterface $storage) {
     // Skip over parent method: we don't have regions. Only sort content.
     ksort($this->content);
+    // Ensure the hidden property is not NULL, parent code requires it.
+    if (!isset($this->hidden)) {
+      $this->hidden = [];
+    }
     ConfigEntityBase::preSave($storage);
   }
 
