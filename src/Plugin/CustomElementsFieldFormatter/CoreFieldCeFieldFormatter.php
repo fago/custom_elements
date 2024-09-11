@@ -214,10 +214,37 @@ class CoreFieldCeFieldFormatter extends CustomElementsFieldFormatterBase {
   }
 
   /**
+   * Returns the array of settings, not including defaults for missing settings.
+   *
+   * CE field formatters which wrap Core field formatters, unlike others,
+   * return a different value vs getConfiguration(); this method returns only
+   * the 'settings' sub array, i.e. the settings for the Core field formatter.
+   */
+  public function getSettings() {
+    return $this->configuration['settings'] ?? [];
+  }
+
+  /**
+   * Returns the value of a setting, but not its default value if absent.
+   */
+  public function getSetting($key) {
+    return $this->configuration['settings'][$key] ?? NULL;
+  }
+
+  /**
    * {@inheritdoc}
    */
-  public function settingsForm(array $form, FormStateInterface $form_state) {
-    return $this->getCoreFormatter()->settingsForm($form, $form_state);
+  public function setSettings(array $settings) {
+    $this->configuration['settings'] = $settings;
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setSetting($key, $value) {
+    $this->configuration['settings'][$key] = $value;
+    return $this;
   }
 
   /**

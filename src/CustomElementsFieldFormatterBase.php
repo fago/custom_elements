@@ -55,31 +55,6 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   /**
    * {@inheritdoc}
    */
-  public function defaultConfiguration() {
-    return [];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getConfiguration() {
-    return $this->configuration;
-  }
-
-  /**
-   * Sets the configuration for this plugin instance.
-   *
-   * @param array $configuration
-   *   An associative array containing the plugin's configuration, that must
-   *   contain at least 'name', 'view_mode' and 'field_definition'.
-   */
-  public function setConfiguration(array $configuration) {
-    $this->configuration = $configuration + $this->defaultConfiguration();
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
   }
 
@@ -135,13 +110,6 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   /**
    * {@inheritdoc}
    */
-  public function settingsForm(array $form, FormStateInterface $form_state) {
-    return [];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function settingsSummary() {
     return [];
   }
@@ -149,29 +117,73 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
   /**
    * {@inheritdoc}
    */
-  public static function defaultSettings() {
+  public function defaultConfiguration() {
     return [];
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getSettings() {
-    return $this->configuration['settings'] ?? [];
+  public function getConfiguration() {
+    return $this->configuration;
+  }
+
+  /**
+   * Sets the configuration for this plugin instance.
+   *
+   * @param array $configuration
+   *   An associative array containing the plugin's configuration, that must
+   *   contain at least 'name', 'view_mode' and 'field_definition'.
+   */
+  public function setConfiguration(array $configuration) {
+    $this->configuration = $configuration + $this->defaultConfiguration();
   }
 
   /**
    * {@inheritdoc}
+   *
+   * DO NOT USE. Use non-static defaultConfiguration() instead.
+   */
+  public static function defaultSettings() {
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * This duplicates getConfiguration(), because we have to implement both
+   * ConfigurableInterface and PluginSettingsInterface.
+   *
+   * @see \Drupal\custom_elements\CustomElementsFieldFormatterBase::getConfiguration()
+   */
+  public function getSettings() {
+    return $this->configuration ?? [];
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * This duplicates getConfiguration()[$key], provided a value for $key is
+   * present in defaultConfiguration().
+   *
+   * @see \Drupal\custom_elements\CustomElementsFieldFormatterBase::getConfiguration()
    */
   public function getSetting($key) {
-    return $this->configuration['settings'][$key] ?? NULL;
+    // Unlike core field formatters, this base class has already merged default
+    // configuration into $this->configuration.
+    return $this->configuration[$key] ?? NULL;
   }
 
   /**
    * {@inheritdoc}
    */
   public function setSettings(array $settings) {
-    $this->configuration['settings'] = $settings;
+    // Prevent deleting base configuration values that are necessary for
+    // operation / that get special treatment by EntityCeDisplay::getRenderer().
+    $this->configuration = array_intersect_key($this->configuration, array_flip(
+      ['field_definition', 'view_mode', 'name', 'is_slot']
+    ));
+    $this->configuration = array_merge($this->configuration, $settings);
     return $this;
   }
 
@@ -179,7 +191,7 @@ abstract class CustomElementsFieldFormatterBase extends PluginBase implements Cu
    * {@inheritdoc}
    */
   public function setSetting($key, $value) {
-    $this->configuration['settings'][$key] = $value;
+    $this->configuration[$key] = $value;
     return $this;
   }
 

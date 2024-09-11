@@ -70,6 +70,14 @@ interface CustomElementsFieldFormatterInterface extends ConfigurableInterface, D
   public static function isApplicable(string $plugin_id, FieldDefinitionInterface $field_definition);
 
   /**
+   * Returns a short summary for the current formatter settings.
+   *
+   * @return string[]
+   *   A short summary of the formatter settings.
+   */
+  public function settingsSummary();
+
+  /**
    * Allows a plugin to define whether it should be removed.
    *
    * If this method returns TRUE then the plugin should be removed.
