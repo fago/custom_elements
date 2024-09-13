@@ -18,7 +18,11 @@ trait CustomElementsEntityViewDisplayTrait {
    *   The entities.
    */
   public function buildMultipleViaCustomElements(array &$build_list, array $entities) {
+    $custom_elements = $this->getCustomElementGenerator()->generateMultiple($entities, $this->originalMode);
     foreach ($entities as $id => $entity) {
+      if (!isset($custom_elements[$id])) {
+        continue;
+      }
       // We cannot take over #theme, since we cannot override existing build
       // defaults. Thus it'S done via custom_elements_entity_view_alter() later
       // on.
@@ -28,7 +32,7 @@ trait CustomElementsEntityViewDisplayTrait {
       // This is already there by default, but write again to enforce it.
       $build['#' . $entity->getEntityTypeId()] = $entity;
       $build['#view_mode'] = $this->originalMode;
-      $build['#custom_element'] = $this->getCustomElementGenerator()->generate($entity, $build['#view_mode']);
+      $build['#custom_element'] = $custom_elements[$id];
     }
   }
 
