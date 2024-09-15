@@ -10,6 +10,7 @@ theme components, while the actually rendering of the components is handled by
 a frontend application (possibly in the browser).
 
 The Custom Elements module provides
+ * the UI to configure the custom element output for entities by view-mode (3.x only)
  * the API to build a (nested tree) of custom element objects, with associated
 cache metadata
  * the API to serialize a tree of custom objects into markup or into
@@ -23,8 +24,8 @@ Today's browsers provide [an API](https://html.spec.whatwg.org/multipage/custom-
 for developers to define their own HTML elements, like
 `<flag-icon country="nl"></flag-icon>`. Besides that, many frontend frameworks
 render their components using the same, or similar custom elements syntax.
-That way, we can render a custom element with [Web components](https://developer.mozilla.org/de/docs/Web/Web_Components) or suiting frontend
-frameworks, like [Vue.js](https://vuejs.org/).
+That way, we can render a custom element with [Web components](https://developer.mozilla.org/de/docs/Web/Web_Components) or any component-oriented frontend
+framework, like [Vue.js](https://vuejs.org/)  or [React](https://react.dev/).
 
 ## Usage
 
@@ -37,8 +38,8 @@ the markup may be added to the `custom_elements/main` library, e.g. in a custom
 theme. This library is attached to every custom element markup rendered via
 Drupal.
 
-To use custom elements for outputting specific entity bundles / view modes,
-enable the corresponding checkbox on their "Manage Display" tab.
+To use custom element markup for outputting specific entity bundles / view modes,
+enable the "Force custom elements rendering" checkbox on their "Manage Display" tab.
 
 ### Full decoupling
 
@@ -48,13 +49,37 @@ modules switches Drupal's main content renderer to provide API responses using
 custom elements markup or a custom elements JSON serialization for complete
 pages.
 
-When such a module calls the Custom Elements API directly, the explicit
-configuration on the "Manage display" tab is unnecessary.
+### Lupus Decoupled Drupal
 
 Lupus Decoupled Drupal builds upon Lupus Custom Elements Renderer and packages
 it up into an easily usable decoupled setup, see https://lupus-decoupled.org
 
-## Methods of rendering custom elements
+## Custom element render formats
+
+The module supports two main serialization modes:
+
+* Markup - Render custom elements into HTML-like markup.
+* JSON - Render a JSON tree representation of custom elements.
+
+The markup variant supports multiple styles to cater for the different needs
+of different frameworks.
+
+### Custom Element markup styles
+
+Custom elements use "slots" for handling content distribution, i.e. for passing
+nested content to an element. However, the concrete syntax used for handling
+slots may differ by various frameworks. Thus, the module supports rendering to
+different markup styles while it defaults to the Web component style syntax,
+which is supported by Vue 2 as well (via its legacy slot syntax). In addition,
+the module supports the [Vue2 and Vue 3](https://vuejs.org/v2/guide/components-slots.html#Named-Slots-Shorthand)
+syntax which can be enabled via config:
+
+    drush config:set custom_elements.settings  markup_style vue-3
+
+
+## Further details
+
+### Methods of rendering custom elements
 
 By default, the module does nothing unless its API is used by other modules
 (e.g. the Lupus CE renderer) or it's configured to take over entity rendering
@@ -92,43 +117,7 @@ for rendering. This is equivalent to how Drupal's regular displays work. The
 same fields are enabled as in Drupal's regular 'internal default' display, and
 all fields are rendered in "Automatic processing" mode.
 
-3. Using automatic processing (PHP code)
-
-This method uses processor services (PHP classes) to render entities. This was
-the default in version 2.x and is still used when "Use automatic processing"
-is enabled in the Custom Elements display.
-
-Processor services can also be used to render individual fields; this is still
-the default (i.e. a newly created Custom Elements Display has all fields set
-to the "Automatic processing" formatter.)
-
-See "Automatic rendering with processors" for more information below.
-
-## Custom element render formats
-
-The module supports two main serialization modes:
-
-* Markup - Render custom elements into HTML-like markup.
-* JSON - Render a JSON tree representation of custom elements.
-
-The markup variant supports multiple styles to cater for the different needs
-of different frameworks.
-
-### Custom Element markup styles
-
-Custom elements use "slots" for handling content distribution, i.e. for passing
-nested content to an element. However, the concrete syntax used for handling
-slots may differ by various frameworks. Thus, the module supports rendering to
-different markup styles while it defaults to the Web component style syntax,
-which is supported by Vue 2 as well (via its legacy slot syntax). In addition,
-the module supports the [Vue2 and Vue 3](https://vuejs.org/v2/guide/components-slots.html#Named-Slots-Shorthand)
-syntax which can be enabled via config:
-
-    drush config:set custom_elements.settings  markup_style vue-3
-
-## Further details
-
-### Automatic rendering with processors
+3. Using automatic processing with processors
 
 The module comes with Custom element processors that try to implement
 a reasonable default for content entities and fields. These defaults can be
@@ -140,27 +129,43 @@ maps simple fields and their properties to attributes and falls back to
 rendering more complex fields to regular markup, which gets added as slot to
 the parent custom element.
 
+This was the default in version 2.x and is still used when "Use automatic processing"
+is enabled in the Custom Elements display.
+
+Processor services can also be used to render individual fields; this is still
+the default (i.e. a newly created Custom Elements Display has all fields set
+to the "Automatic processing" formatter.)
+
+
 ## Upgrade from 2.x
 
-### Preparation
+Generally, the core module and its API remain unchanged. However, with
+the addition of the configuration-based rendering the default output
+of an entity rendered as custom element changed. Besides that some
+small API changes / simplifications have been applied.
 
-Make sure some submodules are not enabled, or deal with uninstalling the
-nonexistent modules later: (They have been removed as of the first 3.x release
-because of their very small install base.)
+Please take a list of change records for details:
+
+https://www.drupal.org/list-changes/custom_elements
+
+
+### Sub-modules
 
 * custom_elements_everywhere:
-  There is no 100% replacement; all entities/bundles can have Custom Elements
-  enabled in the corresponding "Manage display" tab in the UI. (In terms of
-  configuration: in each applicable
+  The module is gone in 3.x - please uninstall it before updating.
+  Instead, simply enable "force custom elements rendering" for all view
+  modes as desired. This can be done in the corresponding "Manage display"
+  tab in the UI. 
+  In terms of configuration: in each applicable
   core.entity_view_display.TYPE.BUNDLE.VIEWMODE configuration entity, set
-  third_party_settings.custom_elements.enabled = true.)
+  third_party_settings.custom_elements.enabled = true.
 
 * custom_elements_thunder:
-  Version 3.x ships without any of the processors that were present in 8.x-2.x.
-  All these processors applied to a paragraph type; it should be possible to
-  replace these with Custom Elements Displays (configuration) that are now
-  shipped with the submodule. See
-  [the module's README.md](modules/custom_elements_thunder/README.md).
+  Version 2.x implements a couple of example processors for the thunder
+  paragraphs. Those have been removed and replaced by Custom Element
+  display configuration that works similarly. 
+  See [the module's README.md](modules/custom_elements_thunder/README.md)
+  for further details.
 
 ### Updating from 3.0.0-alpha1
 
