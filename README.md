@@ -155,7 +155,7 @@ https://www.drupal.org/list-changes/custom_elements
   The module is gone in 3.x - please uninstall it before updating.
   Instead, simply enable "force custom elements rendering" for all view
   modes as desired. This can be done in the corresponding "Manage display"
-  tab in the UI. 
+  tab in the UI.
   In terms of configuration: in each applicable
   core.entity_view_display.TYPE.BUNDLE.VIEWMODE configuration entity, set
   third_party_settings.custom_elements.enabled = true.
@@ -163,7 +163,7 @@ https://www.drupal.org/list-changes/custom_elements
 * custom_elements_thunder:
   Version 2.x implements a couple of example processors for the thunder
   paragraphs. Those have been removed and replaced by Custom Element
-  display configuration that works similarly. 
+  display configuration that works similarly.
   See [the module's README.md](modules/custom_elements_thunder/README.md)
   for further details.
 
@@ -174,76 +174,116 @@ entities. For converting existing entities saved in this version (in either
 configuration files or active storage), update to 3.0.0-alpha2 first, and see
 https://www.drupal.org/node/3455435.
 
-### Do a test upgrade first, then plan your own update path.
+### Plan your custom update path
 
 The update introduces breaking changes in the way entities are rendered, and
 there is no automatic update path. (The only thing that is done automatically,
-is enabling the Custom Elements UI submodule, which you will need.) The reason
-for this is:
+is enabling the Custom Elements UI submodule.) Reasons:
 
-* There is no 'registry' of bundles and view modes which your site uses for
-  rendering custom entities. You could even be rendering entities in view
-  modes with names that are unknown to Drupal.
-* There's a way to provide almost-perfect backward compatibility, but it
-  creates unnecessary configuration that is likely detrimental in the longer
-  term.
+* Creating 'version 2 compatible' Custom Elements Displays (i.e. with
+  automatic processing enabled) for every entity type + bundle may be
+  detrimental in the longer term, because
+  * Your Drupal installation will contain a lot of unused configuration.
+  * Especially view modes handled by the default entity processor in the
+    custom_elements module, are likely to produce the same output with new
+    default settings of a Custom Elements Display (which does not need to be
+    created and saved beforehand). This provides more flexibility for future
+    configuration.
+* Custom Elements Displays with automatic processing enabled still don't provide
+  perfect backward compatibility, e.g. [the "type" attribute is removed](https://www.drupal.org/node/3474724).
+* Any view mode that uses Layout Builder to build custom elements, now
+  requires a Custom Elements Display that enables this option. But it is not
+  easy to automatically detect whether Layout Builder is used: in version 2,
+  this not only depends on configuration, but also on whether entities are built
+  by a custom processor (in another module). See below code comments for more
+  detailed info.
 
-To have entities be rendered by the exact same processors as in version 2,
-create a Custom Elements Display for the default view mode of all bundles of
-all entity types in your site, that you use to render custom elements. If you
-don't know which bundles these are, then you could create Custom Elements
-Displays for all bundles. See below code that could be used in an update hook:
+Example code is provided below, that could create Custom Elements Displays with
+automatic processing enabled. Please weigh the following options, from 'worst'
+to 'best' in terms of future flexibility:
+* During the upgrade, create Custom Elements Displays that enable automatic
+  processing everywhere, per below code.
+* Make a list of which exact bundles + view modes you use for rendering custom
+  elements, and only create Custom Elements Displays with automatic
+  processing for those.
+* Make the same list, and test if your output is the same when using default
+  (not necessarily precreated) Custom Elements Displays, and/or if you can
+  tweak Custom Elements Displays slightly to get a desired result.
 
-**TO DO** - this example should be updated for core entity view displays that
-have layout builder enabled.
+Regardless of your choice: if you are using Layout Builder then some Custom
+Elements Displays will need to be precreated, and some things will need to be
+checked. Below code does this / outputs notices.
+
 ```php
-// Note v3 must be installed already.
-$storage = \Drupal::entityTypeManager()->getStorage('entity_ce_display');
-foreach ($ALL_APPROPRIATE_ENTITY_TYPES as $entity_type_id) {
-    /** @var \Drupal\Core\Entity\EntityTypeBundleInfoInterface $bundle_info */
-    $bundle_info = \Drupal::service('entity_type.bundle.info');
-    $bundles = $bundle_info->getBundleInfo($entity_type_id);
+  // Version 3 must be installed already.
+  //
+  // FALSE creates only CE displays with "Layout Builder" enabled (which are
+  // required), and skips creating CE displays with just "automatic processing".
+  $create_auto_ce_displays = FALSE;
+
+  /** @var \Drupal\Core\Entity\EntityDisplayRepositoryInterface $core_display_repo */
+  $core_display_repo = \Drupal::service('entity_display.repository');
+  $storage = \Drupal::entityTypeManager()->getStorage('entity_ce_display');
+
+  foreach ($ALL_APPROPRIATE_ENTITY_TYPES as $entity_type_id) {
+    $view_modes = $core_display_repo->getViewModes($entity_type_id);
+    $bundles = \Drupal::service('entity_type.bundle.info')->getBundleInfo($entity_type_id);
     foreach (array_keys($bundles) as $bundle_key) {
+      $core_display = $core_display_repo->getViewDisplay($entity_type_id, $bundle_key);
+      $layout_builder_default = $core_display->getThirdPartySetting('layout_builder', 'enabled') && $core_display->status();
       // Skip already existing CE displays.
-      $ce_display_id = "$entity_type_id.$bundle_key.default";
-      if ($storage->load($ce_display_id) === NULL) {
-        // Create and save CE display with default values (it gets roughly the
-        // same enabled fields as a default Core entity view display), but
-        // turn on automatic processing. (This means those fields aren't used
-        // at all and do not show in the UI. Already enabling these fields can
-        // provide a marginal benefit for later editing, though.)
-        EntityCeDisplay::create([
-          'targetEntityType' => $entity_type_id,
-          'bundle' => $bundle_key,
-          'mode' => 'default',
-        ])->setForceAutoProcessing(TRUE)
-          ->save();
+      if (!$storage->load("$entity_type_id.$bundle_key.default")) {
+        // Create CE display; remove default components/fields, to signify
+        // these are not used. (Keeping them wouldn't make a practical
+        // difference, and might provide a marginal benefit for later editing &
+        // turning off automatic processing. But this is clearer, especially
+        // because "Automatic processing" is located at the bottom of the UI.)
+        $ce_display = EntityCeDisplay::create(['mode' => 'default', 'targetEntityType' => $entity_type_id, 'bundle' => $bundle_key]);
+        foreach (array_keys($ce_display->getComponents()) as $name) {
+          $ce_display->removeComponent($name);
+        }
+        // If Layout Builder is enabled on default Core display, then enable it
+        // here too; otherwise enable automatic processing.
+        if ($layout_builder_default) {
+          $ce_display->setUseLayoutBuilder(TRUE);
+          // Any non-default view mode will use this default CE display and
+          // therefore also use Layout Builder, IF their specific (Core) Entity
+          // View Display either has Layout Builder enabled, or is disabled /
+          // does not exist. This equals version 2 behavior where
+          // DefaultContentEntityProcessor handled this view mode. However,
+          // * If the view mode is handled by a custom processor, then Layout
+          //   Builder needs to be circumvented with a CE Display that has
+          //   Layout Builder disabled and automatic processing enabled. This
+          //   situation is not detected here, so it needs to be done manually.
+          \Drupal::logger('custom_elements')->notice("$entity_type_id.$bundle_key has Layout Builder enabled for the 'default' view mode. If custom processors are used for any non-default view modes, CE displays must still be created for these, with 'Layout builder' disabled and 'Automatic processing' enabled.");
+          // * If the view mode's Entity View Display has layout builder
+          //   disabled, then it was still handled internally by
+          //   DefaultContentEntityProcessorprocessor. Enable the equivalent
+          //   option on the default CE display, to get the same behavior.
+        }
+        $ce_display->setForceAutoProcessing(TRUE);
+        if ($layout_builder_default || $create_auto_ce_displays) {
+          $ce_display->save();
+        }
+      }
+      if (!$layout_builder_default) {
+        // Loop through non-default view modes; see if Layout Builder is enabled.
+        // Note: if not enabled, the display doesn't necessarily exist in config.
+        foreach (array_keys($view_modes) as $view_mode_key) {
+          $core_display = $core_display_repo->getViewDisplay($entity_type_id, $bundle_key, $view_mode_key);
+          $layout_builder = $core_display->getThirdPartySetting('layout_builder', 'enabled') && $core_display->status();
+          if ($layout_builder) {
+            // Inverse of above: if the view mode is handled by a custom
+            // processor, then Layout Builder was not used in version 2, and we
+            // are fine. If it is handled by DefaultContentEntityProcessor, we
+            // need a CE display with Layout Builder explicitly enabled.
+            \Drupal::logger('custom_elements')->notice("$entity_type_id.$bundle_key has Layout Builder enabled for the '$view_mode_key' view mode. If custom processors are NOT used, a CE display must still be created, with 'Layout builder' enabled.");
+          }
+        }
       }
     }
   }
-}
 ```
-
-This means all view modes (including future new ones) that will be used for
-rendering custom elements, will fall back to "Automatic processing". Many site
-owners will instead prefer having explicitly configured Custom Elements
-Displays for all the view modes they use, to provide more flexibility
-(configurability through the UI) in the future. Therefore, the above code is
-not included in a standard update hook.
-
-Also, bundles which are rendered using the standard
-DefaultContententityProcessor in version 2, very likely do not need
-"Automatic processing" enabled, to be backward compatible: the default settings
-of Custom Elements Displays produce exactly the same output.
-
-Please weigh the options of
-* enabling "Automatic processing" everywhere, during the upgrade, per above code
-* investigating which exact bundles + view modes you use for rendering custom
-  elements, and only creating Custom Elements Displays with "Automatic
-  processing" for those
-* investigating the same, and testing if your output is the same in the default
-  situation and/or if you can tweak Custom Elements Displays slightly, export
-  the configuration, and re-import them during/after the production update.
 
 ## Credits
 
