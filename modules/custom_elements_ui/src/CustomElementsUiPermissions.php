@@ -56,7 +56,7 @@ class CustomElementsUiPermissions implements ContainerInjectionInterface {
         // Create a permission for each fieldable entity to manage custom
         // element display.
         $permissions['administer ' . $entity_type_id . ' custom element display'] = [
-          'title' => $this->t('%entity_label: Administer display', ['%entity_label' => $entity_type->getLabel()]),
+          'title' => $this->t('%entity_label: Administer custom element', ['%entity_label' => $entity_type->getLabel()]),
           'dependencies' => $dependencies,
         ];
       }
