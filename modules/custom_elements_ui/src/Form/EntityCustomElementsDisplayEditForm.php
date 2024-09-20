@@ -164,6 +164,23 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
     $entity = $this->getEntity();
 
+    $form['custom_element_name'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Custom element name'),
+      '#description' => $this->t('Defines the custom element which is going to be used for the display. There must be a matching implementation in the frontend to render the display.'),
+      '#default_value' => $entity->getCustomElementName(),
+      '#size' => 20,
+      // We could make the CE-name not-required when force_auto=on, because
+      // code can set their own CE-name/tag. However,
+      // - an empty CE-name for a loaded entity always gets overwritten with a
+      //   default value by EntityCeDisplay::init();
+      // - the text element is always visible on screen, so saving an empty
+      //   value will just make the user confused about why the value shows as
+      //   non-empty after save.
+      // So, just keep it required.
+      '#required' => TRUE,
+    ];
+
     $layout_builder_enabled = $this->isCoreLayoutBuilderEnabled();
 
     // If Layout Builder isn't enabled, useLayoutBuilder is ignored, but if
@@ -176,13 +193,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#access' => $layout_builder_enabled,
     ];
 
-    $form['custom_element_name'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Custom element name'),
-      '#description' => $this->t('Defines the custom element which is going to be used for the display. There must be a matching implementation in the frontend to render the display.'),
-      '#default_value' => $entity->getCustomElementName(),
-      '#size' => 20,
-    ];
     if ($layout_builder_enabled) {
       $display = $this->entityDisplayRepository->getViewDisplay($entity->getTargetEntityTypeId(), $entity->getTargetBundle(), $entity->getMode());
       $entity_type = $this->entityTypeManager->getDefinition($display->getTargetEntityTypeId());
@@ -210,26 +220,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       if (!$entity->getUseLayoutBuilder()) {
         $form['manage_layout_wrapper']['manage_layout_message'] = ['#markup' => $this->t('(Save this screen first.)')];
       }
-
-      $form['custom_element_name']['#states'] = [
-        'visible' => [
-          ':input[name="force_layout"]' => ['checked' => FALSE],
-        ],
-        'required' => [
-          ':input[name="force_layout"]' => ['checked' => FALSE],
-        ],
-      ];
-    }
-    else {
-      // We could make the CE-name not-required when force_auto=on, because
-      // code can set their own CE-name/tag. However,
-      // - an empty CE-name for a loaded entity always gets overwritten with a
-      //   default value by EntityCeDisplay::init();
-      // - the text element is always visible on screen, so saving an empty
-      //   value will just make the user confused about why the value shows as
-      //   non-empty after save.
-      // So, just keep it required.
-      $form['custom_element_name']['#required'] = TRUE;
     }
 
     // @todo replace by parent::form() when EntityDisplayFormBase is removed

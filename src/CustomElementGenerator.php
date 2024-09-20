@@ -236,49 +236,48 @@ class CustomElementGenerator {
         $ce_display = $this->getEntityCeDisplay($entity_type_id, $bundle, $viewMode);
         $ce_display->setOriginalMode($viewMode);
 
+        $ce_name = $ce_display->getCustomElementName();
         if ($entity_view_display = $this->checkLayoutBuilderDisplay($ce_display, current($entities))) {
           // Skip processing of display components and let layout builder
           // render everything.
           foreach ($entities as $key => $entity) {
             $custom_elements[$key]->addCacheableDependency($ce_display);
+            $custom_elements[$key]->setTag($ce_name);
             $this->buildLayoutBuilderContent($entity, $custom_elements[$key], $entity_view_display);
           }
         }
-        else {
-          $ce_name = $ce_display->getCustomElementName();
-          if ($ce_display->getForceAutoProcessing()) {
-            // Only do auto-processing on entity-level; skip processing of
-            // display components. This was default behaviour in 2.x.
-            foreach ($entities as $key => $entity) {
-              $custom_elements[$key]->addCacheableDependency($ce_display);
-              $custom_elements[$key]->setTag($ce_name);
-              $this->process($entity, $custom_elements[$key], $viewMode);
-            }
+        elseif ($ce_display->getForceAutoProcessing()) {
+          // Only do auto-processing on entity-level; skip processing of
+          // display components. This was default behaviour in 2.x.
+          foreach ($entities as $key => $entity) {
+            $custom_elements[$key]->addCacheableDependency($ce_display);
+            $custom_elements[$key]->setTag($ce_name);
+            $this->process($entity, $custom_elements[$key], $viewMode);
           }
-          else {
-            // Build entity components, one by one, for this bundle's entities.
-            foreach ($entities as $key => $entity) {
-              $custom_elements[$key]->addCacheableDependency($ce_display);
-              $custom_elements[$key]->setTag($ce_name);
-            }
+        }
+        else {
+          // Build entity components, one by one, for this bundle's entities.
+          foreach ($entities as $key => $entity) {
+            $custom_elements[$key]->addCacheableDependency($ce_display);
+            $custom_elements[$key]->setTag($ce_name);
+          }
 
-            foreach ($ce_display->getComponents() as $component_name => $display_component) {
-              if ($formatter = $ce_display->getRenderer($component_name)) {
-                $grouped_items = [];
-                $field_name = $display_component['field_name'];
-                foreach ($entities as $key => $entity) {
-                  if ($this->fieldIsAccessible($entity, $field_name, $custom_elements[$key], $account)) {
-                    $items = $entity->get($field_name);
-                    $items->filterEmptyItems();
-                    $grouped_items[$key] = $items;
-                  }
+          foreach ($ce_display->getComponents() as $component_name => $display_component) {
+            if ($formatter = $ce_display->getRenderer($component_name)) {
+              $grouped_items = [];
+              $field_name = $display_component['field_name'];
+              foreach ($entities as $key => $entity) {
+                if ($this->fieldIsAccessible($entity, $field_name, $custom_elements[$key], $account)) {
+                  $items = $entity->get($field_name);
+                  $items->filterEmptyItems();
+                  $grouped_items[$key] = $items;
                 }
-                if ($grouped_items) {
-                  $formatter->prepareBuild($grouped_items);
+              }
+              if ($grouped_items) {
+                $formatter->prepareBuild($grouped_items);
 
-                  foreach ($grouped_items as $key => $items) {
-                    $formatter->build($items, $custom_elements[$key]);
-                  }
+                foreach ($grouped_items as $key => $items) {
+                  $formatter->build($items, $custom_elements[$key]);
                 }
               }
             }
