@@ -9,17 +9,18 @@ replace those with Custom Elements Displays that are included as configuration.
 Given the very low install base of this module, there's no
 seamless/supported upgrade path.
 
-## Status of processors
+## Status of support
 
 The video processor from version 8.x-2.x was still dependent on the
 [Video Embed field](https://www.drupal.org/project/video_embed_field) module,
 which has not been used by Thunder's video media type since version
-8.x-3.x-beta1 / 3.3.0-beta1 (targeted at Drupal 9). The converted configuration
-still has this dependency (and the custom_elements module contains a
-"video_embed" CE field formatter that applies to 'video_embed_field' fields.
+8.x-3.x-beta1 / 3.3.0-beta1 (targeted at Drupal 9).
 
-(Other processers' status wasn't checked in detail, but this one stands out, as
-the module still has a dependency on video_embed_field.)
+Support for this module, and therefore the 'old' video paragraph / media type,
+has been dropped as of custom_elements v3.0.0, because video_embed_field is not
+compatible with Drupal 11. All 3.x-beta versions of the custom_elements module
+contained configuration for the 'old' video paragraph, including a rewritten
+field formatter, that still works with the video_embed_field module.
 
 ## Upgrading this module from version 8.x-2.x
 

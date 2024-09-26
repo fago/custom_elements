@@ -2,13 +2,13 @@
 
 namespace Drupal\Tests\custom_elements\Functional;
 
+use Drupal\Tests\BrowserTestBase;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
-use Drupal\Tests\BrowserTestBase;
 
 /**
  * Test rendering custom elements into markup.
@@ -29,7 +29,6 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    */
   protected static $modules = [
     // Also needs custom_elements_thunder; see below.
-    'video_embed_media',
     'custom_elements_test_paragraphs',
   ];
 

@@ -2,7 +2,7 @@ name: Custom Elements UI
 description: 'Provides a user interface for the Custom Elements module.'
 package: Other
 type: module
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10 || ^11
 dependencies:
   - custom_elements:custom_elements
   - drupal:field_ui

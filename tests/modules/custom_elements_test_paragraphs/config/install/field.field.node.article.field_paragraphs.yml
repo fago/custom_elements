@@ -26,15 +26,12 @@ settings:
     target_bundles: null
     target_bundles_drag_drop:
       text:
-        weight: -27
-        enabled: false
-      image:
         weight: -26
         enabled: false
-      gallery:
+      image:
         weight: -25
         enabled: false
-      video:
+      gallery:
         weight: -24
         enabled: false
       quote:

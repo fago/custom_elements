@@ -14,7 +14,7 @@ class CustomElementNormalizer implements NormalizerInterface {
   /**
    * {@inheritdoc}
    */
-  public function normalize($object, $format = NULL, array $context = []) {
+  public function normalize(mixed $object, ?string $format = NULL, array $context = []): array|string|int|float|bool|\ArrayObject|null {
     $cache_metadata = $context['cache_metadata'] ?? new BubbleableMetadata();
     $result = $this->normalizeCustomElement($object, $cache_metadata);
     // By default, convert keys in the outer result array to be valid JS
@@ -32,7 +32,7 @@ class CustomElementNormalizer implements NormalizerInterface {
   /**
    * {@inheritdoc}
    */
-  public function supportsNormalization($data, $format = NULL) {
+  public function supportsNormalization(mixed $data, ?string $format = NULL, array $context = []): bool {
     return $data instanceof CustomElement;
   }
 
@@ -149,6 +149,15 @@ class CustomElementNormalizer implements NormalizerInterface {
     }, array_keys($array));
 
     return array_combine($keys, $array);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getSupportedTypes(?string $format): array {
+    return [
+      CustomElement::class => TRUE,
+    ];
   }
 
 }

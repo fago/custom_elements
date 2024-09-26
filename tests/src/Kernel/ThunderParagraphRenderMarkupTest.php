@@ -2,10 +2,10 @@
 
 namespace Drupal\Tests\custom_elements\Kernel;
 
+use Drupal\KernelTests\KernelTestBase;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\file\Entity\File;
-use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
 
@@ -42,8 +42,6 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
     'node',
     'paragraphs',
     'system',
-    'video_embed_field',
-    'video_embed_media',
     'taxonomy',
     'text',
     'user',
@@ -221,28 +219,6 @@ EOF;
     $expected_markup = $vue3_style ?
       '<paragraph-twitter media-src="https://twitter.com/the_real_fago/status/1189191210709049344" :media-src-options="[]"></paragraph-twitter>' :
       '<paragraph-twitter media-src="https://twitter.com/the_real_fago/status/1189191210709049344" media-src-options="[]"></paragraph-twitter>';
-    $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
-    $tested_markup = $this->renderCustomElement($custom_element);
-    $this->assertMarkupEquals($expected_markup, $tested_markup);
-  }
-
-  /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphVideoProcessor
-   */
-  public function testVideoParagraph() {
-    $paragraph = Paragraph::create([
-      'type' => 'video',
-      'field_video' => [
-        Media::create([
-          'bundle' => 'video',
-          'field_media_video_embed_field' => 'https://www.youtube.com/watch?v=IPR36uraNwc',
-        ]),
-      ],
-    ]);
-
-    $expected_markup = <<<EOF
-<paragraph-video video-src="https://www.youtube.com/embed/IPR36uraNwc" video-src-thumbnail="https://img.youtube.com/vi/IPR36uraNwc/maxresdefault.jpg"></paragraph-video>
-EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($paragraph, 'full');
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);

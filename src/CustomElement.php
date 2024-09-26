@@ -253,7 +253,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @return $this
    */
-  public function setSlotFromRenderArray($key, array $build, string $tag = 'div', array $attributes = [], int $index = NULL, int $weight = 0) {
+  public function setSlotFromRenderArray($key, array $build, string $tag = 'div', array $attributes = [], ?int $index = NULL, int $weight = 0) {
     // @phpstan-ignore-next-line
     $markup = \Drupal::service('renderer')->renderPlain($build);
     // Add cache metadata as needed from the cache metadata attached to the
@@ -284,7 +284,7 @@ class CustomElement implements CacheableDependencyInterface {
    *
    * @see ::addSlot()
    */
-  public function setSlot(string $key, $value, string $tag = 'div', array $attributes = [], int $index = NULL, int $weight = 0) {
+  public function setSlot(string $key, $value, string $tag = 'div', array $attributes = [], ?int $index = NULL, int $weight = 0) {
     if (in_array($tag, static::$noEndTags) && !empty($value)) {
       throw new \LogicException(sprintf('Tag %s is no-end tag and should not have a content.', $tag));
     }

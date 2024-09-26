@@ -33,7 +33,7 @@ trait CustomElementsProcessorFieldUtilsTrait {
    *   returned, i.e. TRUE if entity has the field and field is viewable if
    *   requested, FALSE otherwise.
    */
-  public function fieldIsAccessible(ContentEntityInterface $entity, string $field_name, CustomElement $element, AccountInterface $account = NULL, bool $return_as_object = FALSE) {
+  public function fieldIsAccessible(ContentEntityInterface $entity, string $field_name, CustomElement $element, ?AccountInterface $account = NULL, bool $return_as_object = FALSE) {
     if ($entity->hasField($field_name)) {
       $field = $entity->get($field_name);
       if ($field->isEmpty()) {
@@ -67,7 +67,7 @@ trait CustomElementsProcessorFieldUtilsTrait {
    *   returned, i.e. TRUE means access is explicitly allowed, FALSE means
    *   access is either explicitly forbidden or "no opinion".
    */
-  public function entityIsAccessible(?EntityInterface $entity, CustomElement $element, AccountInterface $account = NULL, bool $return_as_object = FALSE) {
+  public function entityIsAccessible(?EntityInterface $entity, CustomElement $element, ?AccountInterface $account = NULL, bool $return_as_object = FALSE) {
     if (!empty($entity)) {
       $element->addCacheableDependency($entity);
       $entity_access = $entity->access('view', $account, TRUE);

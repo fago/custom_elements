@@ -174,7 +174,7 @@ class CustomElementGenerator {
    * @return \Drupal\custom_elements\CustomElement
    *   Custom element containing entity properties as attributes and slots.
    */
-  public function generate(ContentEntityInterface $entity, string $viewMode, string $langcode = NULL, AccountInterface $account = NULL) {
+  public function generate(ContentEntityInterface $entity, string $viewMode, ?string $langcode = NULL, ?AccountInterface $account = NULL) {
     $custom_elements = $this->generateMultiple([$entity], $viewMode, $langcode, $account);
     return current($custom_elements);
   }
@@ -197,7 +197,7 @@ class CustomElementGenerator {
    *   Custom elements containing entities' properties as attributes and slots,
    *   keyed by the same value as the corresponding entities.
    */
-  public function generateMultiple(array $entities, string $viewMode, string $langcode = NULL, AccountInterface $account = NULL): array {
+  public function generateMultiple(array $entities, string $viewMode, ?string $langcode = NULL, ?AccountInterface $account = NULL): array {
     foreach ($entities as &$entity) {
       $entity = $this->entityRepository->getTranslationFromContext($entity, $langcode);
     }
@@ -220,7 +220,7 @@ class CustomElementGenerator {
    *   Custom elements containing entities' properties as attributes and slots,
    *   keyed by the same value as the corresponding entities.
    */
-  public function buildEntityContent(array $entities, string $viewMode, AccountInterface $account = NULL): array {
+  public function buildEntityContent(array $entities, string $viewMode, ?AccountInterface $account = NULL): array {
     // Process custom elements by bundle, because most CE displays require
     // components to be prepared by bundle. Retain original order of entities
     // in the return value.

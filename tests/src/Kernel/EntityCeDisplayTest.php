@@ -3,10 +3,10 @@
 namespace Drupal\Tests\custom_elements\Kernel;
 
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\KernelTests\KernelTestBase;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
-use Drupal\KernelTests\KernelTestBase;
 
 /**
  * Tests the entity custom element display configuration entities.

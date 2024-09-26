@@ -4,14 +4,14 @@ namespace Drupal\Tests\custom_elements\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\Entity\EntityViewMode;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\node\Traits\NodeCreationTrait;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
-use Drupal\KernelTests\KernelTestBase;
-use Drupal\Tests\node\Traits\NodeCreationTrait;
 
 /**
  * Tests rendering of entityreference fields.
