@@ -61,7 +61,7 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
    * @return string
    *   The entity type id.
    */
-  public function getCustomElementName();
+  public function getCustomElementName(): string;
 
   /**
    * Sets the custom element name to be displayed.
@@ -71,7 +71,7 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
    *
    * @return $this
    */
-  public function setCustomElementName(string $name);
+  public function setCustomElementName(string $name): self;
 
   /**
    * {@inheritDoc}
@@ -80,6 +80,14 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
    *   The plugin, or NULL.
    */
   public function getRenderer($field_name);
+
+  /**
+   * Gets the entity view displays that are this entity's config dependencies.
+   *
+   * @return \Drupal\Core\Entity\Display\EntityDisplayInterface[]
+   *   Entity views displays which this CE display depends on.
+   */
+  public function getConfigDependencyEntityViewDisplays(): array;
 
   /**
    * Sets the originally requested view mode, when building a CE display.
