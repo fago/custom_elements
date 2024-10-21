@@ -8,6 +8,7 @@ use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
+use Symfony\Component\Yaml\Parser;
 
 /**
  * Test rendering custom elements using paragraph bundles' CE displays.
@@ -37,8 +38,15 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
     'image',
     'link',
     'media',
-    'media_entity_slideshow',
-    'media_entity_twitter',
+    // @todo uncomment these + tests when there is a D11 compatible release.
+    //   Restor fields + paragraph/media types in custom_elements_test_para,
+    //   re-import all CE displays in setup() and functional tests, and re-add
+    //   modules to composer.json's "require-dev" section and
+    //   custom_elements_test_paragraphs.info.yml.
+    //   Alternatively, state clearly why these won't be tested anymore. (See
+    //   custom_elements_test_paragraphs/README.md.)
+    // 'media_entity_slideshow',
+    // 'media_entity_twitter',
     'node',
     'paragraphs',
     'system',
@@ -81,7 +89,44 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
     $this->installConfig('paragraphs');
     $this->installConfig('user');
     $this->installConfig('custom_elements_test_paragraphs');
-    $this->installConfig('custom_elements_thunder');
+    // @todo reinstate installing all config when we can, and remove
+    //   importPartialParagraphConfig again.
+    // $this->installConfig('custom_elements_thunder');
+    $this->importPartialThunderConfig(['twitter', 'gallery']);
+  }
+
+  /**
+   * Imports custom_elements_thunder config except unsupported modules.
+   *
+   * Only needs to be used when the full module cannot be installed because of
+   * incompatible dependency modules.
+   */
+  private function importPartialThunderConfig(array $exclude_bundles) {
+    $config_dir = dirname(dirname(dirname(__DIR__)))
+      . '/modules/custom_elements_thunder/config/install';
+    // Avoid warnings when opendir does not have the permissions to open a
+    // directory.
+    if ($handle = opendir($config_dir)) {
+      while (FALSE !== ($filename = readdir($handle))) {
+        if (str_ends_with($filename, '.yml') && !array_filter(
+          $exclude_bundles,
+          function ($bundle) use ($filename) {
+            return str_contains($filename, $bundle);
+          }
+        )) {
+          $config_name = substr($filename, 0, strlen($filename) - 4);
+          $data = file_get_contents("$config_dir/$filename");
+          $parser = new Parser();
+          $data = $parser->parse($data);
+          $config = \Drupal::configFactory()->getEditable($config_name);
+          foreach ($data as $data_key => $value) {
+            $config->set($data_key, $value);
+          }
+          $config->save();
+        }
+      }
+      closedir($handle);
+    }
   }
 
   /**
@@ -202,10 +247,18 @@ EOF;
     $this->assertMarkupEquals($expected_markup, $tested_markup);
   }
 
+  // phpcs:disable
+  // @todo reinstate when there's a D11 compatible release; see $modules.
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTwitterProcessor
-   */
+   * /
   public function testTwitterParagraph($vue3_style = FALSE) {
+    // Of note:
+    // - This tests only the most simple rendering of a twitter paragraph. The
+    //   media type also has a field_author and field_content, which are
+    //   output by Thunder's regular entity view displays in certain view modes.
+    // - This file contains no tests for instagram (same field structure as
+    //   twitter) and pinterest (media type only contains field_url) paragraphs.
     $paragraph = Paragraph::create([
       'type' => 'twitter',
       'field_media' => [
@@ -223,6 +276,8 @@ EOF;
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
   }
+  */
+  // phpcs:enable
 
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphImageProcessor
@@ -261,9 +316,11 @@ EOF;
     $this->assertMarkupEquals($expected_markup, $tested_markup);
   }
 
+  // phpcs:disable
+  // @todo reinstate when there's a D11 compatible release; see $modules.
   /**
    * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
-   */
+   * /
   public function testGalleryParagraph($vue3_style = FALSE) {
     \Drupal::service('file_system')->copy($this->root . '/core/misc/druplicon.png', 'public://example.jpg');
     $image = File::create([
@@ -348,5 +405,6 @@ EOF;
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
   }
-
+  */
+  // phpcs:enable
 }

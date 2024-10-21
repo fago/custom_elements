@@ -11,6 +11,16 @@ seamless/supported upgrade path.
 
 ## Status of support
 
+No Custom Elements Displays (configuration) are not provided for the 'instagram'
+and 'pinterest' paragraphs and media types. These were simply forgotten, due
+to the fact that the latest 8.x-2.x module lacked automated tests for them.
+They are very similar to the 'twitter' paragraphs / media type:
+- the paragraph types contain a single entityreference field 'field_media';
+- the media types contain a 'field_url' field, plus 'instagram' contains two
+  extra fields 'field_author' and 'field_content' (just like twitter).
+So it would be quite simple to add them, especially since the shipped Custom
+Elements Display for the 'twitter' media type only has the URL field enabled.
+
 The video processor from version 8.x-2.x was still dependent on the
 [Video Embed field](https://www.drupal.org/project/video_embed_field) module,
 which has not been used by Thunder's video media type since version

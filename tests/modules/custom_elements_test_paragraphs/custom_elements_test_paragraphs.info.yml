@@ -1,7 +1,7 @@
 name: Custom Elements Test Paragraphs
 type: module
 description: Paragraphs as provided by Thunder.
-core_version_requirement: ^8.8 || ^9 || ^10
+core_version_requirement: ^10 || ^11
 package: Testing
 hidden: true
 dependencies:
@@ -11,8 +11,6 @@ dependencies:
   - drupal:image
   - drupal:link
   - drupal:media
-  - media_entity_slideshow:media_entity_slideshow
-  - media_entity_twitter:media_entity_twitter
   - drupal:taxonomy
   - drupal:text
   - custom_elements:custom_elements

@@ -332,7 +332,9 @@
     this.$regionSelect = $(row).find('select.field-region');
 
     // Attach change listeners to select and input elements in the row.
-    $(row).find('select').on('change', Drupal.customElementsUIOverview.onChange);
+    $(row)
+      .find('select')
+      .on('change', Drupal.customElementsUIOverview.onChange);
 
     return this;
   };

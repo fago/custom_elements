@@ -9,11 +9,15 @@ use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
+use Symfony\Component\Yaml\Parser;
 
 /**
  * Test rendering custom elements into markup.
  *
  * @group custom_elements
+ *
+ * @todo convert these into kernel tests. The only(?) reason this isn't yet,
+ *   is the filesystem copy has not been dealt with.
  */
 class CustomElementsRenderMarkupTest extends BrowserTestBase {
 
@@ -63,9 +67,13 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    // Install custom_elements_thunder after
-    // custom_elements_test_paragraphs, which contains config dependencies.
-    $this->container->get('module_installer')->install(['custom_elements_thunder'], TRUE);
+    // custom_elements_thunder config depends on custom_elements_test_paragraphs
+    // config, but we can't declare it as a dependency; setting it in $modules
+    // goes wrong (because wrong install order). Install it here.
+    // @todo install full module when all dependencies are D11 compatible
+    //   (module name: custom_elements_thunder) and remove the line below.
+    // $this->container->get('module_installer')->install(['ce_thunder'], TRUE);
+    $this->importPartialThunderConfig(['twitter', 'gallery']);
 
     $this->ceDisplayStorage = \Drupal::service('entity_type.manager')->getStorage('entity_ce_display');
 
@@ -107,6 +115,40 @@ class CustomElementsRenderMarkupTest extends BrowserTestBase {
         'is_slot' => FALSE,
       ])
       ->save();
+  }
+
+  /**
+   * Imports custom_elements_thunder config except unsupported modules.
+   *
+   * Only needs to be used when the full module cannot be installed because of
+   * incompatible dependency modules.
+   */
+  private function importPartialThunderConfig(array $exclude_bundles) {
+    $config_dir = dirname(dirname(dirname(__DIR__)))
+      . '/modules/custom_elements_thunder/config/install';
+    // Avoid warnings when opendir does not have the permissions to open a
+    // directory.
+    if ($handle = opendir($config_dir)) {
+      while (FALSE !== ($filename = readdir($handle))) {
+        if (str_ends_with($filename, '.yml') && !array_filter(
+          $exclude_bundles,
+          function ($bundle) use ($filename) {
+            return str_contains($filename, $bundle);
+          }
+        )) {
+          $config_name = substr($filename, 0, strlen($filename) - 4);
+          $data = file_get_contents("$config_dir/$filename");
+          $parser = new Parser();
+          $data = $parser->parse($data);
+          $config = \Drupal::configFactory()->getEditable($config_name);
+          foreach ($data as $data_key => $value) {
+            $config->set($data_key, $value);
+          }
+          $config->save();
+        }
+      }
+      closedir($handle);
+    }
   }
 
   /**

@@ -32,18 +32,22 @@ class ThunderParagraphRenderMarkupVue3Test extends ThunderParagraphRenderMarkupT
     parent::testLinkParagraph(TRUE);
   }
 
+  // phpcs:disable
+  // @todo reinstate when there's a D11 compatible release; see parent.
   /**
    * {@inheritdoc}
-   */
+   * /
   public function testTwitterParagraph($vue3_style = FALSE) {
     parent::testTwitterParagraph(TRUE);
   }
 
   /**
    * {@inheritdoc}
-   */
+   * /
   public function testGalleryParagraph($vue3_style = FALSE) {
     parent::testGalleryParagraph(TRUE);
   }
+  */
+  // phpcs:enable
 
 }
