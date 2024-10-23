@@ -82,14 +82,6 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
   public function getRenderer($field_name);
 
   /**
-   * Gets the entity view displays that are this entity's config dependencies.
-   *
-   * @return \Drupal\Core\Entity\Display\EntityDisplayInterface[]
-   *   Entity views displays which this CE display depends on.
-   */
-  public function getConfigDependencyEntityViewDisplays(): array;
-
-  /**
    * Sets the originally requested view mode, when building a CE display.
    */
   public function setOriginalMode(string $viewMode): self;

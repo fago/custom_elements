@@ -397,26 +397,40 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   }
 
   /**
-   * {@inheritdoc}
+   * Gets the entity view displays that are this entity's config dependencies.
+   *
+   * @return \Drupal\Core\Entity\Display\EntityDisplayInterface[]
+   *   Entity views displays which this CE display depends on.
    */
-  public function getConfigDependencyEntityViewDisplays(): array {
+  protected function getConfigDependencyEntityViewDisplays(): array {
     $displays = [];
     if ($this->getUseLayoutBuilder()) {
       // Building a custom element depends on the "use layout builder" setting
-      // in the corresponding entity view display. To guarantee consistent
-      // output, define it as a dependency.
+      // in corresponding entity view displays. Note that, if that setting is
+      // disabled, this CE display's useLayoutBuilder property is ignored.
+      // There can be two ways of reasoning about this:
+      // - This situation is exactly the same as if the entity view display
+      //   didn't exist, therefore such an entity view display is not a
+      //   dependency. (Just like we cannot declare a dependency on a
+      //   nonexistent entity view display object.)
+      // - If the setting is re-enabled, this influences the output (because
+      //   useLayoutBuilder property is not ignored anymore), therefore such an
+      //   entity view display IS a dependendy.
+      // We choose the latter.
       if ($this->mode !== 'default') {
-        // It's either the display with the same view mode, or the default.
+        // This entity is used when building a custom element using our own
+        // view mode; this uses either the entity view display with our view
+        // mode (preferred), or the default. Depend only on that display.
         // entityDisplayRepository::>getViewDisplay() cannot check if a display
-        // actually exists. Do the loading by ourselves.
+        // actually exists, so do 'generic' loading.
         $displays = $this->entityTypeManager()
           ->getStorage('entity_view_display')
           ->loadMultiple([
             $this->targetEntityType . '.' . $this->bundle . '.' . $this->mode,
             $this->targetEntityType . '.' . $this->bundle . '.default',
           ]);
-        // Disabled displays are not dependencies. (If no displays are enabled,
-        // Core auto-generates the default ones, so we have 0 dependencies.)
+        // Disabled displays are ignored. (If no displays are enabled, Core
+        // auto-generates the default ones, so we have 0 dependencies.)
         $displays = array_filter(
           $displays,
           fn($display) => $display->status()

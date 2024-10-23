@@ -6,6 +6,7 @@ use Drupal\Component\Plugin\Factory\DefaultFactory;
 use Drupal\Component\Plugin\PluginManagerBase;
 use Drupal\Core\Ajax\AjaxResponse;
 use Drupal\Core\Ajax\ReplaceCommand;
+use Drupal\Core\Entity\Display\EntityDisplayInterface;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityForm;
@@ -165,6 +166,16 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
     $entity = $this->getEntity();
 
+    [$show_lb_option, $lb_extra_message, $layout_link_view_mode, $always_show_non_lb_settings]
+      = $this->layoutBuilderEnabledOptions();
+
+    if (!$show_lb_option && $lb_extra_message) {
+      // General message, when "use LB" is not applicable / invisible.
+      $form['header_message'] = [
+        '#markup' => '<p><em>' . $lb_extra_message . '</em></p>',
+      ];
+    }
+
     $form['custom_element_name'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Custom element name'),
@@ -182,25 +193,24 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#required' => TRUE,
     ];
 
-    $layout_builder_enabled = $this->isCoreLayoutBuilderEnabled();
-
     // If Layout Builder isn't enabled, useLayoutBuilder is ignored, but if
     // this value is True then don't force-override to False on next save.
     $form['force_layout'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Use Layout Builder'),
-      '#description' => $this->t('The custom element will contain a list of layout-section elements. Each layout-section element will contain a list of custom elements that represent the individual blocks within that section.'),
+      '#description' => $this->t("The custom element will consist of 'drupal-layout' elements, each representing a layout's section."),
       '#default_value' => $entity->getUseLayoutBuilder(),
-      '#access' => $layout_builder_enabled,
+      '#access' => (bool) $show_lb_option,
     ];
-
-    if ($layout_builder_enabled) {
-      $display = $this->entityDisplayRepository->getViewDisplay($entity->getTargetEntityTypeId(), $entity->getTargetBundle(), $entity->getMode());
-      $entity_type = $this->entityTypeManager->getDefinition($display->getTargetEntityTypeId());
+    if ($show_lb_option && $lb_extra_message) {
+      $form['force_layout']['#description'] .= '<br>' . $lb_extra_message;
+    }
+    if ($layout_link_view_mode) {
+      $entity_type = $this->entityTypeManager->getDefinition($entity->getTargetEntityTypeId());
       $bundle_parameter_key = $entity_type->getBundleEntityType() ?: 'bundle';
       $route_parameters = [
-        $bundle_parameter_key => $display->getTargetBundle(),
-        'view_mode_name' => $display->getMode(),
+        $bundle_parameter_key => $entity->getTargetBundle(),
+        'view_mode_name' => $layout_link_view_mode,
       ];
       $form['manage_layout_wrapper'] = [
         '#type' => 'fieldset',
@@ -218,8 +228,23 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       ];
       // If "Use layout" is originally off, remind the user that it will
       // still be off if they click "Manage layout" now.
+      $messages = [];
       if (!$entity->getUseLayoutBuilder()) {
-        $form['manage_layout_wrapper']['manage_layout_message'] = ['#markup' => $this->t('(Save this screen first.)')];
+        $messages[] = $this->t('(Save this screen first.)');
+      }
+      if ($layout_link_view_mode != $this->entity->getMode()) {
+        $messages[] = $this->t('Note this is the layout for view mode %other_mode, not %this_mode.', [
+          '%this_mode' => $this->entity->getMode(),
+          '%other_mode' => $layout_link_view_mode,
+        ]);
+      }
+      if ($show_lb_option && !$always_show_non_lb_settings) {
+        // The field list cannot be hidden (because draggable-js stuff), which
+        // makes it unclear that it's sometimes not used.
+        $messages[] = $this->t("The below field table is not used when 'Use Layout Builder' or 'Automatic processing' are enabled.");
+      }
+      if ($messages) {
+        $form['manage_layout_wrapper']['manage_layout_message'] = ['#markup' => implode('<br>', $messages)];
       }
     }
 
@@ -228,6 +253,34 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     $form = EntityForm::form($form, $form_state);
 
     $field_definitions = $this->getConfiguredFieldDefinitions();
+
+    if ($show_lb_option && !$always_show_non_lb_settings) {
+      // The field list cannot be hidden (because draggable-js stuff), which
+      // makes it unclear that it's sometimes not used.
+      // This was added into the fieldset above, if possible.
+      if (!$layout_link_view_mode) {
+        $form['fields_usage_message_wrapper'] = [
+          '#type' => 'fieldset',
+          '#states' => [
+            'visible' => [
+              ':input[name="force_layout"]' => ['checked' => TRUE],
+            ],
+          ],
+          'message' => [
+            '#markup' => $this->t("The below field table is not used when 'Use Layout Builder' or 'Automatic processing' are enabled."),
+          ],
+        ];
+      }
+    }
+    elseif ($entity->getForceAutoProcessing()) {
+      // Since we moved the autoprocessing option to below the field table,
+      // it's not clear that the field table is not used, especially if it
+      // contains several fields. No need to make it invisible dynamically
+      // when autoprocessing gets enabled.
+      $form['fields_usage_message_wrapper'] = [
+        '#markup' => '<p><em>' . $this->t("The below field table is not used when 'Automatic processing' is enabled.") . '</em></p>',
+      ];
+    }
 
     $form += [
       '#entity_type' => $this->entity->getTargetEntityTypeId(),
@@ -319,7 +372,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#description' => $this->t('Builds the custom element with code-controlled processing logic that varies by field type. This may override the custom element name. The field table above will not be used.'),
       '#default_value' => $entity->getForceAutoProcessing(),
     ];
-    if ($layout_builder_enabled) {
+    if (!$always_show_non_lb_settings) {
       $form['force_auto']['#states'] = [
         'visible' => [
           ':input[name="force_layout"]' => ['checked' => FALSE],
@@ -393,16 +446,164 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
   }
 
   /**
-   * Checks layout_builder is enabled for the current view display.
+   * Checks if Layout Builder option in our CE display is usable.
    *
-   * @return bool
-   *   TRUE if it's enabled FALSE otherwise.
+   * This is split out into a separate private method, and returns several
+   * values at once, to abstract away the convoluted logic of deriving them.
+   *
+   * @return array
+   *   Four values indicating:
+   *   - Whether the "Use layout builder" option should be visible (bool)
+   *   - An extra message to add either to the "Use layout builder" option
+   *     description, or if the option isn't visible: this is a general message
+   *     to display on top of the screen.
+   *   - The view mode to use in the link to the layout edit page. (Empty if
+   *     the option is invisible, or if there is no logical single layout to
+   *     refer to.)
+   *   - Whether the other options should always remain visible (because they
+   *     are used by view modes cannot use the "Use layout builder" option.) If
+   *     false, these options have no functions when "Use layout builder" is
+   *     enabled.
    */
-  protected function isCoreLayoutBuilderEnabled(): bool {
-    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $entity */
-    $entity = $this->getEntity();
-    $display = $this->entityDisplayRepository->getViewDisplay($entity->getTargetEntityTypeId(), $entity->getTargetBundle(), $entity->getMode());
-    return (bool) $display->getThirdPartySetting('layout_builder', 'enabled');
+  private function layoutBuilderEnabledOptions(): array {
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = $this->getEntity();
+    $id_bundle_prefix = $ce_display->getTargetEntityTypeId() . '.' . $ce_display->getTargetBundle() . '.';
+    if ($ce_display->getMode() === 'default') {
+      // Prepare: check existence of CE displays and entity view displays.
+      $non_default_ce_display_ids = $this->entityTypeManager->getStorage('entity_ce_display')
+        ->getQuery()
+        ->accessCheck(FALSE)
+        ->condition('id', $id_bundle_prefix, 'STARTS_WITH')
+        ->condition('status', TRUE)
+        ->condition('id', $id_bundle_prefix . 'default', '<>')
+        ->execute();
+      $ce_displays_in_keys = array_flip($non_default_ce_display_ids);
+
+      $display_storage = $this->entityTypeManager->getStorage('entity_view_display');
+      $view_display_ids = $display_storage->getQuery()
+        ->accessCheck(FALSE)
+        ->condition('id', $id_bundle_prefix, 'STARTS_WITH')
+        ->condition('status', TRUE)
+        ->condition('id', $id_bundle_prefix . 'default', '<>')
+        ->execute();
+      /** @var \Drupal\Core\Entity\Entity\EntityViewDisplay[] $non_default_view_displays */
+      $non_default_view_displays = $display_storage->loadMultiple($view_display_ids);
+
+      // Derive (view modes with) own displays which can/not use Layout Builder.
+      $non_default_view_displays_not_using_lb = array_filter(
+        $non_default_view_displays,
+        fn($display) => !$display->getThirdPartySetting('layout_builder', 'enabled')
+      );
+      $non_default_view_displays_without_own_ce_not_using_lb = array_diff_key($non_default_view_displays_not_using_lb, $ce_displays_in_keys);
+
+      // Get the default entity view display separately: it's also returned
+      // if disabled/nonexistent in active configuration.
+      $default_view_display = $this->entityDisplayRepository->getViewDisplay($ce_display->getTargetEntityTypeId(), $ce_display->getTargetBundle());
+
+      // This default CE display can be used for building in several view modes.
+      // Whether a Layout is used, is determined by this CE display's "use LB"
+      // option, plus the "use LB" setting in:
+      // - the default entity view display, for
+      //   - "default" view mode,
+      //   - any view mode that has no own entity view display AND no own CE
+      //     display. This includes nonexistent view modes.
+      // - their own entity view display, for any view mode where that exists
+      //   AND which has no own CE display.
+      if ($default_view_display->getThirdPartySetting('layout_builder', 'enabled')) {
+        $enable_option = TRUE;
+        $layout_link_view_mode = 'default';
+        // This CE display's "use LB" option can influence building in all view
+        // modes (including nonexistent ones), except:
+        // 1. those with their own CE display; this speaks for itself, because
+        //    they are visible in other tabs on the screen.
+        // 2. those without their own CE display but with their own view display
+        //    that does not have "use LB" enabled. Those are still using this
+        //    CE display's other settings.
+        // If the second category exists: add this info, because it is not
+        // apparent.
+        $extra_message = '';
+        if ($non_default_view_displays_without_own_ce_not_using_lb) {
+          $args = ['%modes' => $this->getViewModeLabelsFromDisplays($non_default_view_displays_without_own_ce_not_using_lb)];
+          $extra_message = $non_default_ce_display_ids
+            ? $this->t("This is done for all view modes that don't have their own custom element display, <em>except</em> %modes (which always use the below settings).", $args)
+            : $this->t('This is done for all view modes <em>except</em> %modes (which always use the below settings).', $args);
+        }
+        $always_keep_other_settings_enabled = (bool) $non_default_view_displays_without_own_ce_not_using_lb;
+      }
+      else {
+        // This CE display's "use LB" option can only influence building in view
+        // modes without their own CE display but with their own view display
+        // that has "use LB" enabled.
+        $non_default_view_displays_using_lb = array_filter(
+          $non_default_view_displays,
+          fn($display) => $display->getThirdPartySetting('layout_builder', 'enabled')
+        );
+        $non_default_view_displays_without_own_ce_using_lb = array_diff_key($non_default_view_displays_using_lb, $ce_displays_in_keys);
+        $enable_option = (bool) $non_default_view_displays_without_own_ce_using_lb;
+        $layout_link_view_mode = count($non_default_view_displays_without_own_ce_using_lb) == 1
+          ? current($non_default_view_displays_without_own_ce_using_lb)->getMode() : '';
+        $extra_message = $enable_option ? $this->t('The default display has "use Layout Builder" disabled, so this option can only influence building custom elements for view mode: %lb_modes.', [
+          '%lb_modes' => $this->getViewModeLabelsFromDisplays($non_default_view_displays_without_own_ce_using_lb),
+        ]) : '';
+
+        // This CE display's other settings are used by 'default' and all other
+        // view modes without their own CE display (including nonexistent view
+        // modes). If those view modes exist: extend the message for some extra
+        // clarity. (Without naming them; that gets too long.)
+        if ($enable_option && $non_default_view_displays_without_own_ce_not_using_lb) {
+          $extra_message .= ' ' . ($non_default_ce_display_ids
+            ? $this->t("Other view modes (that don't have their own custom element display) use the below settings.")
+            : $this->t('Other view modes use the below settings.'));
+        }
+        $always_keep_other_settings_enabled = TRUE;
+      }
+    }
+    else {
+      // This non-default CE display's "use LB" option can influence building
+      // (only in its own view mode), if:
+      // - the corresponding entity view display exists and has use-LB enabled;
+      // - it does not exist, but the default entity view display has use-LB
+      //   enabled.
+      // entityDisplayRepository::>getViewDisplay() cannot check if a display
+      // actually exists, so do 'generic' loading.
+      $displays = $this->entityTypeManager->getStorage('entity_view_display')
+        ->loadMultiple([
+          $id_bundle_prefix . $ce_display->getMode(),
+          $id_bundle_prefix . 'default',
+        ]);
+      // Disabled displays are ignored. If none remain, LB is not enabled.
+      $displays = array_filter(
+        $displays,
+        fn($display) => $display->status()
+      );
+      if (count($displays) > 1) {
+        // Check the non-default display.
+        unset($displays[$id_bundle_prefix . 'default']);
+      }
+      $enable_option = $displays && current($displays)->getThirdPartySetting('layout_builder', 'enabled');
+      // If only the default display exists, the "edit" link should point to
+      // it.
+      $layout_link_view_mode = $enable_option ? current($displays)->getMode() : '';
+      $extra_message = '';
+      $always_keep_other_settings_enabled = FALSE;
+    }
+    return [$enable_option, $extra_message, $layout_link_view_mode, $always_keep_other_settings_enabled];
+  }
+
+  /**
+   * Gets view modes from Entity (CE/view) displays, as comma separated string.
+   */
+  protected function getViewModeLabelsFromDisplays(array $displays): string {
+    $view_mode_info = $this->entityDisplayRepository->getViewModes($this->entity->getTargetEntityTypeId());
+    $labels = array_map(
+      function ($display) use ($view_mode_info) {
+        assert($display instanceof EntityDisplayInterface);
+        return $view_mode_info[$display->getMode()]['label'] ?? $display->getMode();
+      },
+      $displays
+    );
+    return implode(', ', $labels);
   }
 
   /**
