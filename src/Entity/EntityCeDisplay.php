@@ -4,6 +4,7 @@ namespace Drupal\custom_elements\Entity;
 
 use Drupal\Core\Config\Entity\ConfigEntityBase;
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Entity\EntityDisplayBase;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
@@ -306,6 +307,14 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     $copy = parent::createCopy($mode);
     $custom_element = $this->getCustomElementGenerator()->getViewModeDefaults($this->targetEntityType, $this->bundle, $mode);
     $copy->setCustomElementName($custom_element->getPrefixedTag());
+    if ($copy->getUseLayoutBuilder()) {
+      // Disable LB if the corresponding entity view display does not have it
+      // enabled. The 'enabled' value is ignored, but is still confusing.
+      $display = $this->loadEntityViewDisplay($mode);
+      if (!$display || !$display->getThirdPartySetting('layout_builder', 'enabled')) {
+        $copy->setUseLayoutBuilder(FALSE);
+      }
+    }
     return $copy;
   }
 
@@ -421,23 +430,10 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
         // This entity is used when building a custom element using our own
         // view mode; this uses either the entity view display with our view
         // mode (preferred), or the default. Depend only on that display.
-        // entityDisplayRepository::>getViewDisplay() cannot check if a display
-        // actually exists, so do 'generic' loading.
-        $displays = $this->entityTypeManager()
-          ->getStorage('entity_view_display')
-          ->loadMultiple([
-            $this->targetEntityType . '.' . $this->bundle . '.' . $this->mode,
-            $this->targetEntityType . '.' . $this->bundle . '.default',
-          ]);
         // Disabled displays are ignored. (If no displays are enabled, Core
         // auto-generates the default ones, so we have 0 dependencies.)
-        $displays = array_filter(
-          $displays,
-          fn($display) => $display->status()
-        );
-        if (count($displays) > 1) {
-          unset($displays[$this->targetEntityType . '.' . $this->bundle . '.default']);
-        }
+        $display = $this->loadEntityViewDisplay();
+        $displays = $display ? [$display] : [];
       }
       else {
         // This entity is used for all view modes that have no own CE display,
@@ -463,6 +459,39 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
       }
     }
     return $displays;
+  }
+
+  /**
+   * Loads an entity view display containing settings used by this CE display.
+   *
+   * @param string $mode
+   *   (Optional) view mode. Default is the current view mode (note, not the
+   *   requested view mode).
+   *
+   * @return \Drupal\Core\Entity\Entity\EntityViewDisplay|null
+   *   The display, or NULL if none exist in active config / none are enabled.
+   */
+  protected function loadEntityViewDisplay(string $mode = ''): ?EntityViewDisplay {
+    // entityDisplayRepository::>getViewDisplay() cannot check if a display
+    // actually exists, so do 'generic' loading.
+    // Optimization: possibly load two at once, instead of doing two loads.
+    $displays = $this->entityTypeManager()
+      ->getStorage('entity_view_display')
+      ->loadMultiple([
+        $this->targetEntityType . '.' . $this->bundle . '.' . ($mode ?: $this->mode),
+        $this->targetEntityType . '.' . $this->bundle . '.default',
+      ]);
+    // Disabled displays are ignored. (If no displays are enabled, Core
+    // auto-generates the default ones, so we have 0 dependencies.)
+    $displays = array_filter(
+      $displays,
+      fn($display) => $display->status()
+    );
+    if (count($displays) > 1) {
+      unset($displays[$this->targetEntityType . '.' . $this->bundle . '.default']);
+    }
+
+    return reset($displays) ?: NULL;
   }
 
   /**
