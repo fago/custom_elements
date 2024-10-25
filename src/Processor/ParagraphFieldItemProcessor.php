@@ -39,7 +39,7 @@ class ParagraphFieldItemProcessor implements CustomElementProcessorWithKeyInterf
     /** @var \Drupal\paragraphs\ParagraphInterface $paragraph */
     $paragraph = $field_item->entity;
     if ($this->entityIsAccessible($paragraph, $element)) {
-      $paragraph_element = $this->getCustomElementGenerator()->generate($paragraph, $viewMode, $key);
+      $paragraph_element = $this->getCustomElementGenerator()->generate($paragraph, $viewMode);
       // Set content without wrapping tag.
       $element->setFromCustomElement($paragraph_element);
     }

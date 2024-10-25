@@ -39,7 +39,7 @@ class MediaReferenceFieldItemProcessor implements CustomElementProcessorWithKeyI
     /** @var \Drupal\media\MediaInterface $media_entity */
     $media_entity = $field_item->entity;
     if ($this->entityIsAccessible($media_entity, $element)) {
-      $media_element = $this->getCustomElementGenerator()->generate($media_entity, $viewMode, $key);
+      $media_element = $this->getCustomElementGenerator()->generate($media_entity, $viewMode);
       // Set element content from media element to avoid a wrapper tag.
       $element->setFromCustomElement($media_element);
     }
