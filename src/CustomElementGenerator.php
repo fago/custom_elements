@@ -234,7 +234,7 @@ class CustomElementGenerator {
     foreach ($entities_by_type_bundle_key as $entity_type_id => $entities_by_bundle_key) {
       foreach ($entities_by_bundle_key as $bundle => $entities) {
         $ce_display = $this->getEntityCeDisplay($entity_type_id, $bundle, $viewMode);
-        $ce_display->setOriginalMode($viewMode);
+        $ce_display->set('originalMode', $viewMode);
 
         $ce_name = $ce_display->getCustomElementName();
         if ($entity_view_display = $this->checkLayoutBuilderDisplay($ce_display, current($entities))) {

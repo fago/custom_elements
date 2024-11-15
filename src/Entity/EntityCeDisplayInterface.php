@@ -81,9 +81,4 @@ interface EntityCeDisplayInterface extends EntityDisplayInterface {
    */
   public function getRenderer($field_name);
 
-  /**
-   * Sets the originally requested view mode, when building a CE display.
-   */
-  public function setOriginalMode(string $viewMode): self;
-
 }

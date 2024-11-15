@@ -104,7 +104,11 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   }
 
   /**
-   * {@inheritdoc}
+   * Sets the originally requested view mode, when building a CE display.
+   *
+   * @deprecated in custom_elements:3.1.0 and is removed from
+   *   custom_elements:4.0.0. use set('originalMode', $viewMode).
+   * @see https://www.drupal.org/project/custom_elements/issues/3484476
    */
   public function setOriginalMode(string $viewMode): self {
     $this->originalMode = $viewMode;
@@ -336,6 +340,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * {@inheritdoc}
    */
   public function removeComponent($name) {
+    // Skip over parent method, to ignore $this->hidden.
     unset($this->content[$name]);
     unset($this->plugins[$name]);
 
@@ -398,7 +403,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     }
 
     // Depend on related entity view displays.
-    foreach ($this->getConfigDependencyEntityViewDisplays() as $display) {
+    foreach ($this->getConfigDependencyEntityViewDisplaysInternal() as $display) {
       $this->addDependency('config', $display->getConfigDependencyName());
     }
 
@@ -410,8 +415,22 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    *
    * @return \Drupal\Core\Entity\Display\EntityDisplayInterface[]
    *   Entity views displays which this CE display depends on.
+   *
+   * @deprecated in custom_elements:3.1.0 and is removed from
+   *   custom_elements:4.0.0. There's no public replacement.
+   * @see https://www.drupal.org/project/custom_elements/issues/3475342
    */
-  protected function getConfigDependencyEntityViewDisplays(): array {
+  public function getConfigDependencyEntityViewDisplays(): array {
+    return $this->getConfigDependencyEntityViewDisplaysInternal();
+  }
+
+  /**
+   * Gets the entity view displays that are this entity's config dependencies.
+   *
+   * @return \Drupal\Core\Entity\Display\EntityDisplayInterface[]
+   *   Entity views displays which this CE display depends on.
+   */
+  private function getConfigDependencyEntityViewDisplaysInternal(): array {
     $displays = [];
     if ($this->getUseLayoutBuilder()) {
       // Building a custom element depends on the "use layout builder" setting
@@ -424,7 +443,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
       //   nonexistent entity view display object.)
       // - If the setting is re-enabled, this influences the output (because
       //   useLayoutBuilder property is not ignored anymore), therefore such an
-      //   entity view display IS a dependendy.
+      //   entity view display IS a dependency.
       // We choose the latter.
       if ($this->mode !== 'default') {
         // This entity is used when building a custom element using our own
