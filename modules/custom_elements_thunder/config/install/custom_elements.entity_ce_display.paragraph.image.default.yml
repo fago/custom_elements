@@ -16,8 +16,6 @@ content:
     field_name: field_image
     is_slot: false
     weight: 0
-    region: content
     configuration:
       mode: default
       flatten: '1'
-hidden: []

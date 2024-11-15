@@ -16,8 +16,6 @@ content:
     field_name: field_media
     is_slot: false
     weight: 0
-    region: content
     configuration:
       mode: full
       flatten: '1'
-hidden: []

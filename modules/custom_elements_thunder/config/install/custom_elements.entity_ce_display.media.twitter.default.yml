@@ -18,5 +18,3 @@ content:
     field_name: field_url
     is_slot: false
     weight: 0
-    region: content
-hidden: []

@@ -16,5 +16,3 @@ content:
     field_name: field_text
     is_slot: true
     weight: 1
-    region: content
-hidden: []

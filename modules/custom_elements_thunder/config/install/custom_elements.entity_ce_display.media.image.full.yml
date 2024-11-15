@@ -21,29 +21,23 @@ content:
     field_name: field_copyright
     is_slot: false
     weight: 3
-    region: content
   description:
     formatter: 'field:text_default'
     field_name: field_description
     is_slot: false
     weight: 2
-    region: content
   image:
     formatter: file
     field_name: field_image
     is_slot: false
     weight: 0
-    region: content
   source:
     formatter: flattened
     field_name: field_source
     is_slot: false
     weight: 4
-    region: content
   thumbnail:
     formatter: file
     field_name: thumbnail
     is_slot: false
     weight: 1
-    region: content
-hidden: []

@@ -20,23 +20,18 @@ content:
     field_name: field_description
     is_slot: false
     weight: 1
-    region: content
   copyright:
     formatter: flattened
     field_name: field_copyright
     is_slot: false
     weight: 2
-    region: content
   source:
     formatter: flattened
     field_name: field_source
     is_slot: false
     weight: 3
-    region: content
   src:
     formatter: 'field:image_url'
     field_name: field_image
     is_slot: false
     weight: 0
-    region: content
-hidden: []

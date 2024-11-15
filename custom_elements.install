@@ -59,3 +59,40 @@ function custom_elements_update_8303() {
     \Drupal::service('module_installer')->install(['custom_elements_ui']);
   }
 }
+
+/**
+ * Clean up alpha format configuration.
+ */
+function custom_elements_update_8304() {
+  // Load all CE displays; there can't be extremely many yet.
+  $all_ids = \Drupal::entityQuery('entity_ce_display')
+    ->accessCheck(FALSE)
+    ->execute();
+  /** @var \Drupal\custom_elements\Entity\EntityCeDisplay[] $ce_displays */
+  $ce_displays = \Drupal::entityTypeManager()->getStorage('entity_ce_display')
+    ->loadMultiple($all_ids);
+  foreach ($ce_displays as $ce_display) {
+    $changed = FALSE;
+    // The 'hidden' property is not used at all in CE displays anymore. The
+    // default value (of the parent class property) is []. Version alpha1 saved
+    // it as null for a while. Reset it to []; so the null value is removed on
+    // save and cannot lead to obscure bugs in the future.
+    if ($ce_display->get('hidden') === NULL) {
+      $ce_display->set('hidden', []);
+      $changed = TRUE;
+    }
+    // Remove region from components; it's also not used and removed from the
+    // schema.
+    foreach ($ce_display->getComponents() as $key => $value) {
+      if (isset($value['region']) && $value['region'] === 'content') {
+        unset($value['region']);
+        $ce_display->setComponent($key, $value);
+        $changed = TRUE;
+      }
+    }
+
+    if ($changed) {
+      $ce_display->save();
+    }
+  }
+}
