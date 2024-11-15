@@ -115,211 +115,295 @@ class CustomElementGeneratorTest extends KernelTestBase {
   }
 
   /**
-   * Tests building custom elements using generate().
+   * Tests building custom elements using generate(), without core displays.
+   *
+   * This is not a usual situation. See testGenerateDefaultCore().
    */
-  public function testGenerate() {
+  public function testGenerateNoCore() {
     // With [array-key-part 1] CE displays enabled, build custom element in
     // [array-key-part 2] view mode. Expect [value] to be used for generating.
     $this->dotestGenerate([], [
+      // No CE displays exist: one is auto-created with a name based on the
+      // view mode and fields based on the core display - which also does not
+      // exist / is auto-created, with just the "name" field.
+      'neither:default' => 'ce-autogen-default--core-autogen',
+      'neither:unknown' => 'ce-autogen-unknown--core-autogen',
+      'neither:full'    => 'ce-autogen-full--core-autogen',
+
+      // If a CE display exists, its name is always taken from the display, so
+      // it doesn't change per view mode like the auto-created one above does.
+      // (So, ":unknown" is always the same as ":default".)
       'default:default' => 'ce-default',
-      'default:unknown' => 'ce-default',
       'default:full'    => 'ce-default',
       'both:default'    => 'ce-default',
-      'both:unknown'    => 'ce-default',
       'both:full'       => 'ce-full',
 
-      // neither: and full: are not very realistic; they imply that the default
-      // CE display exists and is explicitly disabled (which cannot be done
-      // through the UI). Test only once, skip in further tests: we can assume
-      // that full:full == both:full always, and the 3 others never change.
-      'neither:default' => 'autocreated-ce-default',
-      // Autocreated CE name is different from default. (This is the only case
-      // where "unknown" view mode differs from "default".)
-      'neither:unknown' => 'autocreated-ce-default-unknown',
-      'neither:full'    => 'autocreated-ce-full',
-      'full:default'    => 'autocreated-ce-default',
-      'full:unknown'    => 'autocreated-ce-default-unknown',
+      // Test only once, skip in further tests: we can assume
+      // that full:full == both:full and full:default == neither:default.
+      'full:default'    => 'ce-autogen-default--core-autogen',
+      'full:unknown'    => 'ce-autogen-unknown--core-autogen',
       'full:full'       => 'ce-full',
     ]);
-  }
 
-  /**
-   * Tests generate() with CE displays set to 'auto processing'.
-   */
-  public function testGenerateAuto() {
-    // With [array-key-part 1] CE displays enabled, build CE in
-    // [array-key-part 2] view mode. Expect [value] to be used.
+    // Same, with 'auto processing' enabled in CE displays.
     $this->dotestGenerate(['forceAutoProcessing' => TRUE], [
-      'default:default' => 'autoprocessed-ce-default',
-      'default:unknown' => 'autoprocessed-ce-default',
-      'default:full'    => 'autoprocessed-ce-default',
-      'both:unknown'    => 'autoprocessed-ce-default',
-      'both:default'    => 'autoprocessed-ce-default',
-      'both:full'       => 'autoprocessed-ce-full',
+      'default:default' => 'ce-autoprocessed-default--core-autogen',
+      'default:full'    => 'ce-autoprocessed-default--core-autogen',
+      'both:default'    => 'ce-autoprocessed-default--core-autogen',
+      'both:full'       => 'ce-autoprocessed-full--core-autogen',
     ]);
-  }
 
-  /**
-   * Tests generate() with CE displays set to LB, but no layouts present.
-   */
-  public function testGenerateLayoutWithoutCoreDisplays() {
     // No core entity view display present (i.e. default entity view display
-    // autogenerted by core): no effect/same results as testGenerate() / auto().
+    // autogenerted by core): useLayoutBuilder has no effect.
     $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
       'default:default' => 'ce-default',
-      'default:unknown' => 'ce-default',
       'default:full'    => 'ce-default',
       'both:default'    => 'ce-default',
-      'both:unknown'    => 'ce-default',
       'both:full'       => 'ce-full',
     ]);
 
     $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
-      'default:default' => 'autoprocessed-ce-default',
-      'default:unknown' => 'autoprocessed-ce-default',
-      'default:full'    => 'autoprocessed-ce-default',
-      'both:default'    => 'autoprocessed-ce-default',
-      'both:unknown'    => 'autoprocessed-ce-default',
-      'both:full'       => 'autoprocessed-ce-full',
+      'default:default' => 'ce-autoprocessed-default--core-autogen',
+      'default:full'    => 'ce-autoprocessed-default--core-autogen',
+      'both:default'    => 'ce-autoprocessed-default--core-autogen',
+      'both:full'       => 'ce-autoprocessed-full--core-autogen',
     ]);
   }
 
   /**
-   * Tests generate() with CE displays set to LB, and core displays without LB.
+   * Tests generate() with default core display (not using Layout Builder).
    *
-   * Difference with previous test: a 'full' entity view display is present,
-   * but it has no LB setting. This should have no effect / the same result.
+   * This is the default situation on a freshly installed site. (A default Core
+   * entity view display is always saved into active configuration, which
+   * ensures fields are output.)
+   *
+   * Difference with previous test: all ce-auto*-* are now using fields from
+   * this core display, instead of an autogenerated one.
    */
-  public function testGenerateLayoutWithCoreDisplaysWithoutLayout() {
-    $this->prepareTestGenerateCoreDisplays(['default*', 'full*']);
-    $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
+  public function testGenerateCoreDefault() {
+    $this->prepareTestGenerateCoreDisplays(['default-noLB']);
+
+    $this->dotestGenerate([], [
+      // Default core entity view display exisst: its fields are used in all
+      // view modes.
+      'neither:default' => 'ce-autogen-default--core-default',
+      'neither:unknown' => 'ce-autogen-unknown--core-default',
+      'neither:full'    => 'ce-autogen-full--core-default',
+
       'default:default' => 'ce-default',
-      'default:unknown' => 'ce-default',
       'default:full'    => 'ce-default',
       'both:default'    => 'ce-default',
-      'both:unknown'    => 'ce-default',
+      'both:full'       => 'ce-full',
+    ]);
+
+    $this->dotestGenerate(['forceAutoProcessing' => TRUE], [
+      'default:default' => 'ce-autoprocessed-default--core-default',
+      'default:full'    => 'ce-autoprocessed-default--core-default',
+      'both:default'    => 'ce-autoprocessed-default--core-default',
+      'both:full'       => 'ce-autoprocessed-full--core-default',
+    ]);
+
+    // useLayoutbuilder has no effect, i.e. all below have the same results as
+    // in the first half.
+    $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
+      'neither:default' => 'ce-autogen-default--core-default',
+      'neither:unknown' => 'ce-autogen-unknown--core-default',
+      'neither:full'    => 'ce-autogen-full--core-default',
+
+      'default:default' => 'ce-default',
+      'default:full'    => 'ce-default',
+      'both:default'    => 'ce-default',
       'both:full'       => 'ce-full',
     ]);
 
     $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
-      'default:default' => 'autoprocessed-ce-default',
-      'default:unknown' => 'autoprocessed-ce-default',
-      'default:full'    => 'autoprocessed-ce-default',
-      'both:default'    => 'autoprocessed-ce-default',
-      'both:unknown'    => 'autoprocessed-ce-default',
-      'both:full'       => 'autoprocessed-ce-full',
+      'default:default' => 'ce-autoprocessed-default--core-default',
+      'default:full'    => 'ce-autoprocessed-default--core-default',
+      'both:default'    => 'ce-autoprocessed-default--core-default',
+      'both:full'       => 'ce-autoprocessed-full--core-default',
     ]);
   }
 
   /**
-   * Tests generate() with CE set to LB, and both core displays having LB.
+   * Tests generate() with both core displays (not using Layout Builder).
+   *
+   * Difference with previous test: all ce-auto*-full--* are now using fields
+   * from the "full" display.
    */
-  public function testGenerateLayoutWithBothCoreDisplays() {
-    $this->prepareTestGenerateCoreDisplays(['default', 'full']);
+  public function testGenerateCoreBoth() {
+    $this->prepareTestGenerateCoreDisplays(['default-noLB', 'full-noLB']);
+
+    $this->dotestGenerate([], [
+      'neither:default' => 'ce-autogen-default--core-default',
+      'neither:unknown' => 'ce-autogen-unknown--core-default',
+      'neither:full'    => 'ce-autogen-full--core-full',
+
+      'default:default' => 'ce-default',
+      'default:full'    => 'ce-default',
+      'both:default'    => 'ce-default',
+      'both:full'       => 'ce-full',
+    ]);
+
+    // Again: LB has no effect, only autoprocessing. Skip LB here.
+    $this->dotestGenerate(['forceAutoProcessing' => TRUE], [
+      'default:default' => 'ce-autoprocessed-default--core-default',
+      'default:full'    => 'ce-autoprocessed-default--core-full',
+      'both:default'    => 'ce-autoprocessed-default--core-default',
+      'both:full'       => 'ce-autoprocessed-full--core-full',
+    ]);
+  }
+
+  /**
+   * Tests generate() with both core displays having Layout Builder enabled.
+   */
+  public function testGenerateCoreBothWithLayout() {
+    $this->prepareTestGenerateCoreDisplays(['default-LB', 'full-LB']);
+
+    // If Layout Builder is not enabled in CE display: same as previous test.
+    $this->dotestGenerate([], [
+      'neither:default' => 'ce-autogen-default--core-default',
+      'neither:unknown' => 'ce-autogen-unknown--core-default',
+      'neither:full'    => 'ce-autogen-full--core-full',
+
+      'default:default' => 'ce-default',
+      'default:full'    => 'ce-default',
+      'both:default'    => 'ce-default',
+      'both:full'       => 'ce-full',
+    ]);
+
+    // Again: LB has no effect, only autoprocessing. Skip LB here.
+    $this->dotestGenerate(['forceAutoProcessing' => TRUE], [
+      'default:default' => 'ce-autoprocessed-default--core-default',
+      'default:full'    => 'ce-autoprocessed-default--core-full',
+      'both:default'    => 'ce-autoprocessed-default--core-default',
+      'both:full'       => 'ce-autoprocessed-full--core-full',
+    ]);
+
     $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
-      'default:default' => 'layout',
-      // Fall back to default CE display, see LB enabled, fall back to default
-      // core entity view display for LB setting + layout.
-      'default:unknown' => 'layout',
-      // Fall back to default CE display, see LB enabled, use LB setting
-      // + layout from "full" core entity view display.
-      'default:full'    => 'layout',
-      'both:default'    => 'layout',
-      'both:unknown'    => 'layout',
-      'both:full'       => 'layout',
+      'default:default' => 'ce-default-layout',
+      // "unknown" view mode: fall back to default CE display, see LB enabled,
+      // fall back to default core entity view display for LB setting + layout.
+      // "full" view mode: fall back to default CE display, see LB enabled,
+      // use LB setting + layout from "full" core entity view display.
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-default-layout',
+      'both:full'       => 'ce-full-layout',
     ]);
 
     // forceAutoProcessing makes no difference: useLayoutBuilder has
     // precedence.
     $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
-      'default:default' => 'layout',
-      'default:unknown' => 'layout',
-      'default:full'    => 'layout',
-      'both:default'    => 'layout',
-      'both:unknown'    => 'layout',
-      'both:full'       => 'layout',
+      'default:default' => 'ce-default-layout',
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-default-layout',
+      'both:full'       => 'ce-full-layout',
     ]);
   }
 
   /**
-   * Tests generate() with CE set to LB, and default core display having LB.
+   * Tests generate() with default core display having Layout Builder enabled.
    */
-  public function testGenerateLayoutWithDefaultCoreDisplay() {
-    $this->prepareTestGenerateCoreDisplays(['default']);
+  public function testGenerateCoreDefaultWithLayout() {
+    $this->prepareTestGenerateCoreDisplays(['default-LB']);
+
     $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
-      'default:default' => 'layout',
+      // "neither:*" behaves the same as when LB is disabled in Core display
+      // (testGenerateCoreDefault()).
+      'neither:default' => 'ce-autogen-default--core-default',
+      'neither:unknown' => 'ce-autogen-unknown--core-default',
+      'neither:full'    => 'ce-autogen-full--core-default',
+
+      'default:default' => 'ce-default-layout',
       // Fall back to default CE display, see LB enabled, fall back to default
       // core entity view display for LB setting + layout.
-      'default:unknown' => 'layout',
-      // Fall back to default CE display, see LB enabled, use LB setting
-      // + layout from "full" core entity view display.
-      'default:full'    => 'layout',
-      'both:default'    => 'layout',
-      'both:unknown'    => 'layout',
-      'both:full'       => 'layout',
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-default-layout',
+      'both:full'       => 'ce-full-layout',
     ]);
 
     $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
-      'default:default' => 'layout',
-      'default:unknown' => 'layout',
-      'default:full'    => 'layout',
-      'both:default'    => 'layout',
-      'both:unknown'    => 'layout',
-      'both:full'       => 'layout',
+      'default:default' => 'ce-default-layout',
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-default-layout',
+      'both:full'       => 'ce-full-layout',
     ]);
   }
 
   /**
-   * Tests generate() with CE set to LB, and full core display having LB.
+   * Tests generate() with default display having LB enabled, and full disabled.
    */
-  public function testGenerateLayoutWithFullCoreDisplay() {
-    $this->prepareTestGenerateCoreDisplays(['full']);
-    $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
-      'default:default' => 'ce-default',
-      // Fall back to default CE display, see LB enabled, fall back to default
-      // core entity view display for LB setting and see it disabled.
-      'default:unknown' => 'ce-default',
-      // Fall back to default CE display, see LB enabled, fall back to default
-      // core entity view display for LB setting + layout.
-      'default:full'    => 'layout',
-      'both:default'    => 'ce-default',
-      'both:unknown'    => 'ce-default',
-      'both:full'       => 'layout',
-    ]);
+  public function testGenerateCoreDefaultWithLayoutFullWithout() {
+    $this->prepareTestGenerateCoreDisplays(['default-LB', 'full-noLB']);
 
-    $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
-      'default:default' => 'autoprocessed-ce-default',
-      'default:unknown' => 'autoprocessed-ce-default',
-      'default:full'    => 'layout',
-      'both:default'    => 'autoprocessed-ce-default',
-      'both:unknown'    => 'autoprocessed-ce-default',
-      'both:full'       => 'layout',
-    ]);
-  }
-
-  /**
-   * Tests generate() with CE set to LB, default display with LB, full without.
-   */
-  public function testGenerateLayoutWithDefaultCoreDisplayAndFullWithout() {
-    $this->prepareTestGenerateCoreDisplays(['default', 'full*']);
     $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
-      'default:default' => 'layout',
-      'default:unknown' => 'layout',
+      'default:default' => 'ce-default-layout',
       // Fall back to default CE display, see LB enabled, check full core
       // display, do not see LB enabled, fall back to building using CE display.
       'default:full'    => 'ce-default',
-      'both:default'    => 'layout',
-      'both:unknown'    => 'layout',
+      'both:default'    => 'ce-default-layout',
       'both:full'       => 'ce-full',
     ]);
 
     $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
-      'default:default' => 'layout',
-      'default:unknown' => 'layout',
-      'default:full'    => 'autoprocessed-ce-default',
-      'both:default'    => 'layout',
-      'both:unknown'    => 'layout',
-      'both:full'       => 'autoprocessed-ce-full',
+      'default:default' => 'ce-default-layout',
+      'default:full'    => 'ce-autoprocessed-default--core-full',
+      'both:default'    => 'ce-default-layout',
+      'both:full'       => 'ce-autoprocessed-full--core-full',
+    ]);
+  }
+
+  /**
+   * Tests generate() with default display having LB disabled, and full enabled.
+   */
+  public function testGenerateCoreDefaultWithoutLayoutFullWith() {
+    $this->prepareTestGenerateCoreDisplays(['default-noLB', 'full-LB']);
+
+    $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
+      'default:default' => 'ce-default',
+      // "unknown" view mode: fall back to default CE display, see LB enabled,
+      // fall back to default core entity view display for LB setting and see
+      // it disabled -> ce-default.
+      // "full" view mode: fall back to default CE display, see LB enabled,
+      // use LB setting + layout from "full" core entity view display.
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-default',
+      'both:full'       => 'ce-full-layout',
+    ]);
+
+    $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
+      'default:default' => 'ce-autoprocessed-default--core-default',
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-autoprocessed-default--core-default',
+      'both:full'       => 'ce-full-layout',
+    ]);
+  }
+
+  /**
+   * Tests generate() with full core display having Layout Builder enabled.
+   *
+   * This is unrealistic (there's always a default core display in practice),
+   * but do just for almost-completeness. (There is no test for ['full-noLB'].)
+   */
+  public function testGenerateCoreFullWithLayout() {
+    $this->prepareTestGenerateCoreDisplays(['full-LB']);
+
+    $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
+      'neither:default' => 'ce-autogen-default--core-autogen',
+      'neither:unknown' => 'ce-autogen-unknown--core-autogen',
+      'neither:full'    => 'ce-autogen-full--core-full',
+
+      // Same as ['default-noLB', 'full-LB']:
+      'default:default' => 'ce-default',
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-default',
+      'both:full'       => 'ce-full-layout',
+    ]);
+
+    $this->dotestGenerate(['useLayoutBuilder' => TRUE, 'forceAutoProcessing' => TRUE], [
+      'default:default' => 'ce-autoprocessed-default--core-autogen',
+      'default:full'    => 'ce-default-layout',
+      'both:default'    => 'ce-autoprocessed-default--core-autogen',
+      'both:full'       => 'ce-full-layout',
     ]);
   }
 
@@ -363,6 +447,7 @@ class CustomElementGeneratorTest extends KernelTestBase {
       $this->defaultCeDisplay->delete();
     }
     else {
+      // See doTestGenerateAssertions() for details of field/display setup.
       FieldStorageConfig::create([
         'entity_type' => 'entity_test',
         'field_name' => 'field_string',
@@ -373,13 +458,27 @@ class CustomElementGeneratorTest extends KernelTestBase {
         'entity_type' => 'entity_test',
         'field_name' => 'field_string',
         'bundle' => 'entity_test',
-        'label' => 'Test string-field',
+        'label' => 'Test string field',
+        'translatable' => FALSE,
+      ])->save();
+      FieldStorageConfig::create([
+        'entity_type' => 'entity_test',
+        'field_name' => 'field_string2',
+        'type' => 'string',
+        'cardinality' => 1,
+      ])->save();
+      FieldConfig::create([
+        'entity_type' => 'entity_test',
+        'field_name' => 'field_string2',
+        'bundle' => 'entity_test',
+        'label' => 'Test string field2',
         'translatable' => FALSE,
       ])->save();
       $this->testEntity = EntityTest::create([
         'type' => 'entity_test',
         'name' => 'Test Entity',
         'field_string' => 'This is a test',
+        'field_string2' => 'Show me in full mode',
       ]);
 
       EntityViewMode::create([
@@ -388,21 +487,34 @@ class CustomElementGeneratorTest extends KernelTestBase {
       ])->save();
 
       foreach ($this->coreViewModes as $viewMode) {
-        $layoutBuilderDisabled = str_ends_with($viewMode, '*');
-        if ($layoutBuilderDisabled) {
-          $viewMode = substr($viewMode, 0, strlen($viewMode) - 1);
-        }
+        // Accept only two kinds of strings; others are considered an incorrect
+        // test definition.
+        $this->assertTrue(str_ends_with($viewMode, '-LB') || str_ends_with($viewMode, '-noLB'));
+        $layoutBuilderEnabled = str_ends_with($viewMode, '-LB');
+        $viewMode = substr($viewMode, 0, strlen($viewMode) - ($layoutBuilderEnabled ? 3 : 5));
         /** @var \Drupal\Core\Entity\EntityDisplayRepositoryInterface $coreDisplayRepository */
         $coreDisplayRepository = $this->container->get('entity_display.repository');
         $display = $coreDisplayRepository->getViewDisplay('entity_test', 'entity_test', $viewMode);
-        if (!$layoutBuilderDisabled) {
+        if ($layoutBuilderEnabled) {
           $display->setThirdPartySetting('layout_builder', 'enabled', TRUE);
         }
+        // Add one of the fields. ('name' in the output cannot be customized.)
+        $display->setComponent($viewMode === 'full' ? 'field_string2' : 'field_string');
+
         $display->save();
       }
     }
-    // Create CE display with field_string enabled; autocreated displays do not
-    // have that.
+
+    if (isset($conditions['neither:default']) || isset($conditions['neither:full']) || isset($conditions['neither:unknown'])) {
+      // Three conditions must always exist together; if they don't, this is
+      // considered an incorrect test definition.
+      $this->assertTrue(isset($conditions['neither:default'], $conditions['neither:full'], $conditions['neither:unknown']));
+      $this->doTestGenerateAssertions('default', $conditions['neither:default']);
+      $this->doTestGenerateAssertions('unknown', $conditions['neither:unknown']);
+      $this->doTestGenerateAssertions('full', $conditions['neither:full']);
+    }
+
+    // Create default CE display with field_string as a different name.
     $this->defaultCeDisplay = EntityCeDisplay::create($ceDisplayAddConfig + [
       'targetEntityType' => 'entity_test',
       'customElementName' => 'ce-test',
@@ -410,11 +522,17 @@ class CustomElementGeneratorTest extends KernelTestBase {
       'mode' => 'default',
     ])
       ->removeComponent('name')
+      ->removeComponent('string')
+      ->removeComponent('string2')
       ->setComponent('text', ['field_name' => 'field_string', 'formatter' => 'auto']);
     $this->defaultCeDisplay->save();
     $this->doTestGenerateAssertions('default', $conditions['default:default']);
+    // Unknown view mode must always have the same result as default (if a CE
+    // display for "default" exists), so do not expect it to be defined but
+    // always test the "unknown" view mode. Note if ":unkonwn" is explicitly
+    // defined, then this is apparently not true anymore; take that instead.
+    $this->doTestGenerateAssertions('unknown', $conditions['default:unknown'] ?? $conditions['default:default']);
     $this->doTestGenerateAssertions('full', $conditions['default:full']);
-    $this->doTestGenerateAssertions('unknown', $conditions['default:unknown']);
 
     $this->fullCeDisplay = EntityCeDisplay::create($ceDisplayAddConfig + [
       'targetEntityType' => 'entity_test',
@@ -422,32 +540,32 @@ class CustomElementGeneratorTest extends KernelTestBase {
       'bundle' => 'entity_test',
       'mode' => 'full',
     ])
-      ->setComponent('text', ['field_name' => 'field_string', 'formatter' => 'auto']);
+      ->removeComponent('name')
+      ->removeComponent('string')
+      ->removeComponent('string2')
+      ->setComponent('text', ['field_name' => 'field_string2', 'formatter' => 'auto']);
     $this->fullCeDisplay->save();
     $this->doTestGenerateAssertions('default', $conditions['both:default']);
+    $this->doTestGenerateAssertions('unknown', $conditions['both:unknown'] ?? $conditions['both:default']);
     $this->doTestGenerateAssertions('full', $conditions['both:full']);
-    $this->doTestGenerateAssertions('unknown', $conditions['both:unknown']);
 
-    if (isset($conditions['full:default']) || isset($conditions['full:full'])) {
+    if (isset($conditions['full:default']) || isset($conditions['full:full']) || isset($conditions['full:unknown'])) {
+      $this->assertTrue(isset($conditions['full:default'], $conditions['full:full'], $conditions['full:unknown']));
       $this->defaultCeDisplay->setStatus(FALSE)->save();
-      if (isset($conditions['full:default'])) {
-        $this->doTestGenerateAssertions('default', $conditions['full:default']);
-        $this->doTestGenerateAssertions('unknown', $conditions['full:unknown']);
-      }
-      if (isset($conditions['full:full'])) {
-        $this->doTestGenerateAssertions('full', $conditions['full:full']);
-      }
+      $this->doTestGenerateAssertions('default', $conditions['full:default']);
+      $this->doTestGenerateAssertions('unknown', $conditions['full:unknown']);
+      $this->doTestGenerateAssertions('full', $conditions['full:full']);
     }
 
-    if (isset($conditions['neither:default']) || isset($conditions['neither:full'])) {
+    // Run "neither:" tests again, to prove that nonexistent and disabled
+    // displays behave the same.
+    if (isset($conditions['neither:default']) || isset($conditions['neither:full']) || isset($conditions['neither:unknown'])) {
+      $this->assertTrue(isset($conditions['neither:default'], $conditions['neither:full'], $conditions['neither:unknown']));
+      $this->defaultCeDisplay->setStatus(FALSE)->save();
       $this->fullCeDisplay->setStatus(FALSE)->save();
-      if (isset($conditions['neither:default'])) {
-        $this->doTestGenerateAssertions('default', $conditions['neither:default']);
-        $this->doTestGenerateAssertions('unknown', $conditions['neither:unknown']);
-      }
-      if (isset($conditions['neither:full'])) {
-        $this->doTestGenerateAssertions('full', $conditions['neither:full']);
-      }
+      $this->doTestGenerateAssertions('default', $conditions['neither:default']);
+      $this->doTestGenerateAssertions('unknown', $conditions['neither:unknown']);
+      $this->doTestGenerateAssertions('full', $conditions['neither:full']);
     }
   }
 
@@ -457,66 +575,147 @@ class CustomElementGeneratorTest extends KernelTestBase {
   protected function doTestGenerateAssertions(string $viewMode, string $expectedDisplayUsage): void {
     $customElement = $this->getCustomElementGenerator()->generate($this->testEntity, $viewMode);
 
-    $expectedTagWithAutoDisplay = '';
-
     // The actual asserts are abstracted away into here, because they are not
-    // very interesting. They work only for the test entity and displays as
-    // exactly created/configured by doTestGenerate().
+    // very interesting. doTestGenerate() must create/configure test entity and
+    // displays exactly as needed here. The fields (disregarding element name)
+    // are set as follows:
+    // - auto-created CE display based on auto-created entity view display:
+    //   name=label. (Auto-created 'full' vs 'default' displays cannot be
+    //   distinguished by fields, only by element name.)
+    // - (auto-created CE display / autoprocessing=on, based on) default Core:
+    //   name=label + string=field_string. (auto-created vs autoprocessing
+    //   cannot be distinguished by fields, only by element name.)
+    // - (auto-created CE display / autoprocessing=on, based on) full Core:
+    //   name=label + string2=field_string2
+    // - default CE display:
+    //   text=field_string.
+    // - full CE display:
+    //   text=field_string2.
+    // - layout (i.e. both CE and core display have "use LB" enabled):
+    //   None. (Tests do not distinguish different layouts yet.)
+    $expectedCoreDisplayUsage = '';
     switch ($expectedDisplayUsage) {
+      case 'ce-autogen-default--core-autogen':
+      case 'ce-autogen-default--core-default':
+      case 'ce-autogen-unknown--core-autogen':
+      case 'ce-autogen-unknown--core-default':
+      case 'ce-autogen-full--core-autogen':
+      case 'ce-autogen-full--core-default':
+      case 'ce-autogen-full--core-full':
+        // Element name: type + bundle + non-default view mode for the CE
+        // display (as retrieved from the above string; assumption: starting at
+        // position 11.)
+        $pos = strpos($expectedDisplayUsage, '--core-');
+        if ($pos === FALSE) {
+          throw new \LogicException('doTestGenerateAssertions() has incorrect $expectedDisplayUsage usage.');
+        }
+
+        $expectedTag = 'entity-test-entity-test';
+        $expectedViewMode = substr($expectedDisplayUsage, 11, $pos - 11);
+        if ($expectedViewMode !== 'default') {
+          $expectedTag .= '-' . $expectedViewMode;
+        }
+        $this->assertSame($expectedTag, $customElement->getTag());
+
+        // Fields as set up in the core display. (Setup varies them by display.)
+        $expectedCoreDisplayUsage = TRUE;
+        break;
+
+      case 'ce-autoprocessed-default--core-autogen':
+      case 'ce-autoprocessed-default--core-default':
+      case 'ce-autoprocessed-default--core-full':
+        // Element name: as set up in the CE display. Fields: as set up in the
+        // core display. (Setup varies them by display.)
+        $this->assertSame($this->defaultCeDisplay->getCustomElementName(), $customElement->getTag());
+        $expectedCoreDisplayUsage = TRUE;
+        break;
+
+      case 'ce-autoprocessed-full--core-autogen':
+      case 'ce-autoprocessed-full--core-default':
+      case 'ce-autoprocessed-full--core-full':
+        $this->assertSame($this->fullCeDisplay->getCustomElementName(), $customElement->getTag());
+        $expectedCoreDisplayUsage = TRUE;
+        break;
+
       case 'ce-default':
         $this->assertSame($this->defaultCeDisplay->getCustomElementName(), $customElement->getTag());
         $this->assertNull($customElement->getAttribute('name'));
         $this->assertSame('This is a test', $customElement->getAttribute('text'));
+        $this->assertNull($customElement->getAttribute('string'));
+        $this->assertNull($customElement->getAttribute('string2'));
         $this->assertEmpty($customElement->getSlots());
         break;
 
       case 'ce-full':
         $this->assertSame($this->fullCeDisplay->getCustomElementName(), $customElement->getTag());
-        $this->assertSame('Test Entity', $customElement->getAttribute('name'));
-        $this->assertSame('This is a test', $customElement->getAttribute('text'));
+        $this->assertNull($customElement->getAttribute('name'));
+        $this->assertSame('Show me in full mode', $customElement->getAttribute('text'));
+        $this->assertNull($customElement->getAttribute('string'));
+        $this->assertNull($customElement->getAttribute('string2'));
         $this->assertEmpty($customElement->getSlots());
         break;
 
-      case 'autoprocessed-ce-default':
-        // Enabled fields are determined from Core display; tag is still set
-        // from CE display.
-        $expectedTagWithAutoDisplay = $this->defaultCeDisplay->getCustomElementName();
-        break;
-
-      case 'autoprocessed-ce-full':
-        $expectedTagWithAutoDisplay = $this->fullCeDisplay->getCustomElementName();
-        break;
-
-      case 'autocreated-ce-default':
-        // CE display is auto-created with fields exactly like Core display;
-        // tag is derived from entity ID.
-        $expectedTagWithAutoDisplay = 'entity-test-entity-test';
-        break;
-
-      case 'autocreated-ce-default-unknown':
-        $expectedTagWithAutoDisplay = 'entity-test-entity-test-unknown';
-        break;
-
-      case 'autocreated-ce-full':
-        $expectedTagWithAutoDisplay = 'entity-test-entity-test-full';
-        break;
-
-      case 'layout':
-        // Tests do not distinguish yet between the default vs full layout.
+      case 'ce-default-layout':
+        // Tests do not distinguish yet between default vs full layouts. They
+        // only distinguish the name that is used frmo the CE display.
+        $this->assertSame($this->defaultCeDisplay->getCustomElementName(), $customElement->getTag());
         $this->assertNull($customElement->getAttribute('name'));
         $this->assertNull($customElement->getAttribute('text'));
+        $this->assertNull($customElement->getAttribute('string'));
+        $this->assertNull($customElement->getAttribute('string2'));
+        $this->assertArrayHasKey('sections', $customElement->getSlots());
+        break;
+
+      case 'ce-full-layout':
+        $this->assertSame($this->fullCeDisplay->getCustomElementName(), $customElement->getTag());
+        $this->assertNull($customElement->getAttribute('name'));
+        $this->assertNull($customElement->getAttribute('text'));
+        $this->assertNull($customElement->getAttribute('string'));
+        $this->assertNull($customElement->getAttribute('string2'));
         $this->assertArrayHasKey('sections', $customElement->getSlots());
         break;
 
       default:
-        throw new \LogicException("doTestGenerateAssertions() must define $expectedDisplayUsage.");
+        throw new \LogicException("doTestGenerateAssertions() must define '$expectedDisplayUsage' as CE display option.");
     }
 
-    if ($expectedTagWithAutoDisplay) {
-      // Check for fields being equal to what the standard Core display has.
-      $this->assertSame($expectedTagWithAutoDisplay, $customElement->getTag());
-      $this->assertSame('Test Entity', $customElement->getAttribute('name'));
-      $this->assertEmpty($customElement->getSlots());
+    if ($expectedCoreDisplayUsage) {
+      if ($expectedCoreDisplayUsage === TRUE) {
+        // Set from the input parameter, just after "--core-".
+        $pos = strpos($expectedDisplayUsage, '--core-');
+        if ($pos === FALSE) {
+          throw new \LogicException('doTestGenerateAssertions() has incorrect $expectedDisplayUsage+$expectedCoreDisplayUsage usage.');
+        }
+        $expectedCoreDisplayUsage = substr($expectedDisplayUsage, $pos + 7);
+      }
+      switch ($expectedCoreDisplayUsage) {
+        case 'default':
+          $this->assertSame('Test Entity', $customElement->getAttribute('name'));
+          $this->assertNull($customElement->getAttribute('text'));
+          $this->assertSame('This is a test', $customElement->getAttribute('string'));
+          $this->assertNull($customElement->getAttribute('string2'));
+          $this->assertEmpty($customElement->getSlots());
+          break;
+
+        case 'full':
+          $this->assertSame('Test Entity', $customElement->getAttribute('name'));
+          $this->assertNull($customElement->getAttribute('text'));
+          $this->assertNull($customElement->getAttribute('string'));
+          $this->assertSame('Show me in full mode', $customElement->getAttribute('string2'));
+          $this->assertEmpty($customElement->getSlots());
+          break;
+
+        case 'autogen':
+          $this->assertSame('Test Entity', $customElement->getAttribute('name'));
+          $this->assertNull($customElement->getAttribute('text'));
+          $this->assertNull($customElement->getAttribute('string'));
+          $this->assertNull($customElement->getAttribute('string2'));
+          $this->assertEmpty($customElement->getSlots());
+          break;
+
+        default:
+          throw new \LogicException("doTestGenerateAssertions() must define '$expectedCoreDisplayUsage' as core display option.");
+      }
     }
   }
 

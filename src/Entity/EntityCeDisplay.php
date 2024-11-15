@@ -275,16 +275,18 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     }
 
     if (!$this->getCustomElementName()) {
-      $custom_element = $this->getCustomElementGenerator()->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->originalMode);
+      $custom_element = $this->getCustomElementGenerator()->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->mode);
       $this->setCustomElementName($custom_element->getPrefixedTag());
     }
 
     $initialized = !empty($this->content) || $this->forceAutoProcessing;
     if (!$initialized) {
-      // Enable components that are enabled in the regular entity_view_display.
-      /** @var \Drupal\Core\Entity\Display\EntityViewDisplayInterface $entity_view_display */
-      $entity_view_display = $this->getEntityDisplayRepository()
-        ->getViewDisplay($this->targetEntityType, $this->bundle, $this->originalMode);
+      // Enable components that are enabled in the corresponding entity view
+      // display, which can be a display for our own view mode or if that isn't
+      // enabled, for the default view mode. This is necessary for proper
+      // building/generating of custom elements. (When copying a new non-default
+      // display from a default one, this is overwritten by createCopy().)
+      $entity_view_display = $this->loadEntityViewDisplay($this->mode, TRUE);
       $field_definitions = $this->getFieldDefinitions();
 
       // @todo Add support for statically set values.
@@ -480,12 +482,16 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    *
    * @param string $mode
    *   (Optional) view mode. Default is the current view mode (note, not the
-   *   requested view mode).
+   *   'requested' view mode during the build/render phase).
+   * @param bool $default_if_not_exists
+   *   (Optional) If the display is not enabled (for either the view mode or
+   *   "default"), return a default display instead of NULL.
    *
    * @return \Drupal\Core\Entity\Entity\EntityViewDisplay|null
-   *   The display, or NULL if none exist in active config / none are enabled.
+   *   The display, or NULL if none exist in active config / none are enabled,
+   *   and $default_if_not_exist is false.
    */
-  protected function loadEntityViewDisplay(string $mode = ''): ?EntityViewDisplay {
+  protected function loadEntityViewDisplay(string $mode = '', bool $default_if_not_exists = FALSE): ?EntityViewDisplay {
     // entityDisplayRepository::>getViewDisplay() cannot check if a display
     // actually exists, so do 'generic' loading.
     // Optimization: possibly load two at once, instead of doing two loads.
@@ -503,6 +509,16 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
     );
     if (count($displays) > 1) {
       unset($displays[$this->targetEntityType . '.' . $this->bundle . '.default']);
+    }
+    if (!$displays && $default_if_not_exists) {
+      // Return a dynamically created default display. (There is no difference
+      // with a '$mode' display, in terms of the fields that are initialized.
+      // Do default, only because it feels a bit strange to be able to create
+      // displays for nonexistent view modes.)
+      $displays = [
+        $this->getEntityDisplayRepository()
+          ->getViewDisplay($this->targetEntityType, $this->bundle, 'default'),
+      ];
     }
 
     return reset($displays) ?: NULL;
