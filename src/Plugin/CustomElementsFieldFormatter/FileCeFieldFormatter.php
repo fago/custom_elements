@@ -32,10 +32,10 @@ class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
   /**
    * {@inheritdoc}
    */
-  public static function defaultSettings() {
+  public function defaultConfiguration() {
     return [
       'image_style' => '',
-    ] + parent::defaultSettings();
+    ] + parent::defaultConfiguration();
   }
 
   /**
@@ -44,7 +44,7 @@ class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     $element = parent::buildConfigurationForm($form, $form_state);
     if ($this->getFieldDefinition()->getType() === 'image') {
-      $element += $this->getImageStyleConfigForm($this->configuration['image_style'] ?? '');
+      $element += $this->getImageStyleConfigForm($this->configuration['image_style']);
     }
     return $element;
   }
@@ -63,7 +63,7 @@ class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
    */
   protected function getFieldItemProperties(FieldItemInterface $field_item, array $ignore_properties = []): array {
     $values = parent::getFieldItemProperties($field_item, ['target_id']);
-    if ($this->getFieldDefinition()->getType() === 'image' && !empty($this->configuration['image_style'])) {
+    if ($this->getFieldDefinition()->getType() === 'image' && $this->configuration['image_style']) {
       $image_style = $this->loadImageStyle($this->configuration['image_style']);
       if ($image_style) {
         $values['url'] = $this->getImageStyleUrl($image_style, $field_item->entity->getFileUri());
@@ -88,7 +88,7 @@ class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
   public function settingsSummary() {
     $summary = parent::settingsSummary();
     if ($this->getFieldDefinition()->getType() === 'image') {
-      $summary += $this->getSettingsSummary($this->configuration['image_style'] ?? '');
+      $summary += $this->getSettingsSummary($this->configuration['image_style']);
     }
     // target_id is the 'main' property, so nothing gets set into a slot.
     $summary[] = $this->t('Is Slot is ignored.');
