@@ -72,6 +72,8 @@ class CustomElementGeneratorTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    // custom_elements_entity_type_alter() needs a layout_builder version.
+    \Drupal::service('update.update_hook_registry')->setInstalledVersion('layout_builder', '12345');
     $this->installEntitySchema('user');
   }
 
