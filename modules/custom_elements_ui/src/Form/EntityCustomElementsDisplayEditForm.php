@@ -2,6 +2,7 @@
 
 namespace Drupal\custom_elements_ui\Form;
 
+use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Plugin\Factory\DefaultFactory;
 use Drupal\Component\Plugin\PluginManagerBase;
 use Drupal\Core\Ajax\AjaxResponse;
@@ -724,6 +725,16 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#title_display' => 'invisible',
       '#default_value' => $display_options['formatter'] ?? 'auto',
     ];
+    if (!isset($field_row['formatter']['#options'][$field_row['formatter']['#default_value']])) {
+      // Display warning, but do not prevent saving the value unmodified.
+      $field_row['formatter']['#options'][$field_row['formatter']['#default_value']] = $this->t('Unknown: @value', ['@value' => $field_row['formatter']['#default_value']]);
+      if (!$form_state->getUserInput()) {
+        $this->messenger()->addWarning($this->t(
+          "@label has unknown formatter %value.",
+          ['@label' => $label, '%value' => $field_row['formatter']['#default_value']]
+        ));
+      }
+    }
     $field_row += [
       '#attributes' => ['class' => ['draggable', 'tabledrag-leaf']],
       '#row_type' => 'field',
@@ -759,12 +770,15 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     // Get the corresponding plugin object.
     // @todo Safely remove the case for !$component_name in #3446485 / second
     //   call parameter, when all rows represent components.
-    $plugin = $component_name ? $this->entity->getRenderer($component_name)
-      : $this->entity->getRenderer($field_name, TRUE);
-
-    if ($plugin) {
-      $field_row = $this->buildFieldRowPluginForm($field_row, $field_name, $plugin, $form, $form_state);
+    try {
+      $plugin = $component_name ? $this->entity->getRenderer($component_name)
+        : $this->entity->getRenderer($field_name, TRUE);
     }
+    catch (PluginNotFoundException) {
+      $plugin = NULL;
+    }
+
+    $field_row = $this->buildFieldRowPluginForm($field_row, $field_name, $plugin, $form, $form_state);
 
     // Use the dropdown ("hidden" value) for rows that will be deleted upon
     // save. (Replacing this by a 'delete' button would involve replacing /
@@ -788,17 +802,18 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    *   The field form row.
    * @param string $field_name
    *   The namae of the field.
-   * @param \Drupal\custom_elements\CustomElementsFieldFormatterInterface $plugin
-   *   The formatter plugin.
+   * @param \Drupal\custom_elements\CustomElementsFieldFormatterInterface|null $plugin
+   *   The formatter plugin. Passing NULL will add enough items to the row, to
+   *   have any further 'cells' in the row be indented correctly.
    * @param array $form
    *   An associative array containing the structure of the form.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The current state of the form.
    *
    * @return array
-   *   The update field form row.
+   *   The updated field form row.
    */
-  private function buildFieldRowPluginForm(array $field_row, string $field_name, CustomElementsFieldFormatterInterface $plugin, array $form, FormStateInterface $form_state) {
+  private function buildFieldRowPluginForm(array $field_row, string $field_name, ?CustomElementsFieldFormatterInterface $plugin, array $form, FormStateInterface $form_state) {
     // Base button element for the various plugin settings actions.
     $base_button = [
       '#submit' => ['::multistepSubmit'],
@@ -811,11 +826,13 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     ];
 
     $field_row['plugin']['settings_edit_form']['form'] = [];
-    $subform_state = SubformState::createForSubform($field_row['plugin']['settings_edit_form']['form'], $form, $form_state);
-    $field_row['plugin']['settings_edit_form']['form'] = $plugin
-      ->buildConfigurationForm($field_row['plugin']['settings_edit_form']['form'], $subform_state);
+    if ($plugin) {
+      $subform_state = SubformState::createForSubform($field_row['plugin']['settings_edit_form']['form'], $form, $form_state);
+      $field_row['plugin']['settings_edit_form']['form'] = $plugin
+        ->buildConfigurationForm($field_row['plugin']['settings_edit_form']['form'], $subform_state);
+    }
 
-    if ($form_state->get('plugin_settings_edit') == $field_name) {
+    if ($plugin && $form_state->get('plugin_settings_edit') == $field_name) {
       // We are currently editing this field's plugin settings. Display the
       // settings form and submit buttons.
       if ($field_row['plugin']['settings_edit_form']['form']) {
@@ -858,9 +875,9 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
 
       // Display a summary of the current plugin settings, and (if the
       // summary is not empty) a button to edit them.
-      $summary = $plugin->settingsSummary();
+      $summary = $plugin?->settingsSummary();
 
-      if (!empty($summary)) {
+      if ($summary) {
         $field_row['settings_summary'] = [
           '#type' => 'inline_template',
           '#template' => '<div class="field-plugin-summary">{{ summary|safe_join("<br />") }}</div>',
