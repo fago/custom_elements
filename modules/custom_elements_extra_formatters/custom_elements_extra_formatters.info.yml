@@ -1,0 +1,5 @@
+name: Custom Elements Extra Formatters
+description: Extra field formatters for 3rd party field types and integrations.
+package: Custom Elements
+type: module
+core_version_requirement: ^10 || ^11

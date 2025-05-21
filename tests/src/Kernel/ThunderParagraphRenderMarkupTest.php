@@ -3,11 +3,11 @@
 namespace Drupal\Tests\custom_elements\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
+use Drupal\Tests\custom_elements\TestHelperTrait;
 use Symfony\Component\Yaml\Parser;
 
 /**
@@ -21,6 +21,7 @@ use Symfony\Component\Yaml\Parser;
 class ThunderParagraphRenderMarkupTest extends KernelTestBase {
 
   use CustomElementGeneratorTrait;
+  use TestHelperTrait;
 
   /**
    * {@inheritdoc}
@@ -127,52 +128,6 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
       }
       closedir($handle);
     }
-  }
-
-  /**
-   * Compares markup strings.
-   *
-   * @param string $expected_markup
-   *   Expected string.
-   * @param string $tested_markup
-   *   String to be tested.
-   */
-  protected function assertMarkupEquals($expected_markup, $tested_markup) {
-    // @see https://www.drupal.org/node/3334057
-    $this->assertSame($this->trim($expected_markup), $this->trim($tested_markup));
-  }
-
-  /**
-   * Helper to render a custom element into markup.
-   *
-   * @param \Drupal\custom_elements\CustomElement $element
-   *   The element.
-   *
-   * @return string
-   *   The rendered markup.
-   */
-  protected function renderCustomElement(CustomElement $element) {
-    $render = [
-      '#theme' => 'custom_element',
-      '#custom_element' => $element,
-    ];
-    return (string) $this->container->get('renderer')->renderPlain($render);
-  }
-
-  /**
-   * Helper to trim strings. Removes line-endings.
-   *
-   * @param string $string
-   *   String to trim.
-   *
-   * @return string
-   *   Trimmed sting.
-   */
-  protected function trim($string) {
-    // Editors strip trailing spaces, so do so for the generated markup.
-    // Besides that drop new lines.
-    $string = preg_replace("/ *\n */m", "", $string);
-    return preg_replace("/> +</", "><", $string);
   }
 
   /**
