@@ -393,23 +393,21 @@ class CustomElementGenerator {
       ->load("$entityTypeId.$bundle.$viewMode");
 
     if (!$entity_ce_display || !$entity_ce_display->status()) {
-      // Fall back to default view mode. If it's not in use, return NULL.
+      // Fall back to default view mode. If it's not in use, auto-create one.
       $entity_ce_display = $this->entityTypeManager
         ->getStorage('entity_ce_display')
         ->load("$entityTypeId.$bundle.default");
+
       if (!$entity_ce_display || !$entity_ce_display->status()) {
-        // Auto-create a display with
-        // - the proper element name (corresponding to the requested view mode);
-        // - all fields from the corresponding Core entity view display enabled.
-        // This is only possible by creating a CE display for the requested
-        // view mode, which itself needs to initialize from the default entity
-        // view display if no non-default display exists. Note $viewMode does
-        // not necessarily need to exist as a view mode in configuration.
+        // Always auto-create using the default view mode, so that the
+        // behaviour is not changed after creating the default-view-mode
+        // config in the UI. This will add all fields from the corresponding
+        // Core entity view display enabled by default.
         $entity_ce_display = $this->entityTypeManager->getStorage('entity_ce_display')->create([
           'id' => "$entityTypeId.$bundle.$viewMode",
           'targetEntityType' => $entityTypeId,
           'bundle' => $bundle,
-          'mode' => $viewMode,
+          'mode' => 'default',
           'status' => TRUE,
         ]);
       }

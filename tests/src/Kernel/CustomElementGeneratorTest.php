@@ -109,11 +109,13 @@ class CustomElementGeneratorTest extends KernelTestBase {
     $loadedDisplay = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
     $this->assertSame($ceDisplayDefault->getCustomElementName(), $loadedDisplay->getCustomElementName());
 
-    // When no CE displays are active, one is created on the fly; the default
-    // name is derived from the entity type/bundle.
+    // When no CE displays are active, one is created on the fly for the
+    // 'default' view mode, regardless of the requested mode.
     $ceDisplayDefault->setStatus(FALSE)->save();
     $loadedDisplay = $this->getCustomElementGenerator()->getEntityCeDisplay('entity_test', 'entity_test', 'full');
-    $this->assertSame('entity-test-entity-test-full', $loadedDisplay->getCustomElementName());
+    $this->assertSame('entity-test-entity-test', $loadedDisplay->getCustomElementName());
+    $this->assertSame('default', $loadedDisplay->getMode());
+    $this->assertSame('entity_test.entity_test.default', $loadedDisplay->id());
   }
 
   /**
@@ -238,8 +240,7 @@ class CustomElementGeneratorTest extends KernelTestBase {
     $this->dotestGenerate([], [
       'neither:default' => 'ce-autogen-default--core-default',
       'neither:unknown' => 'ce-autogen-unknown--core-default',
-      'neither:full'    => 'ce-autogen-full--core-full',
-
+      'neither:full'    => 'ce-autogen-full--core-default',
       'default:default' => 'ce-default',
       'default:full'    => 'ce-default',
       'both:default'    => 'ce-default',
@@ -265,7 +266,7 @@ class CustomElementGeneratorTest extends KernelTestBase {
     $this->dotestGenerate([], [
       'neither:default' => 'ce-autogen-default--core-default',
       'neither:unknown' => 'ce-autogen-unknown--core-default',
-      'neither:full'    => 'ce-autogen-full--core-full',
+      'neither:full'    => 'ce-autogen-full--core-default',
 
       'default:default' => 'ce-default',
       'default:full'    => 'ce-default',
@@ -392,7 +393,7 @@ class CustomElementGeneratorTest extends KernelTestBase {
     $this->dotestGenerate(['useLayoutBuilder' => TRUE], [
       'neither:default' => 'ce-autogen-default--core-autogen',
       'neither:unknown' => 'ce-autogen-unknown--core-autogen',
-      'neither:full'    => 'ce-autogen-full--core-full',
+      'neither:full'    => 'ce-autogen-full--core-autogen',
 
       // Same as ['default-noLB', 'full-LB']:
       'default:default' => 'ce-default',
@@ -613,10 +614,6 @@ class CustomElementGeneratorTest extends KernelTestBase {
         }
 
         $expectedTag = 'entity-test-entity-test';
-        $expectedViewMode = substr($expectedDisplayUsage, 11, $pos - 11);
-        if ($expectedViewMode !== 'default') {
-          $expectedTag .= '-' . $expectedViewMode;
-        }
         $this->assertSame($expectedTag, $customElement->getTag());
 
         // Fields as set up in the core display. (Setup varies them by display.)
