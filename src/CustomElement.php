@@ -3,6 +3,7 @@
 namespace Drupal\custom_elements;
 
 use Drupal\Component\Render\MarkupInterface;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\RefinableCacheableDependencyTrait;
 use Drupal\Core\Render\BubbleableMetadata;
@@ -254,8 +255,15 @@ class CustomElement implements CacheableDependencyInterface {
    * @return $this
    */
   public function setSlotFromRenderArray($key, array $build, string $tag = 'div', array $attributes = [], ?int $index = NULL, int $weight = 0) {
+    /** @var \Drupal\Core\Render\RendererInterface $renderer */
     // @phpstan-ignore-next-line
-    $markup = \Drupal::service('renderer')->renderPlain($build);
+    $renderer = \Drupal::service('renderer');
+    $markup = DeprecationHelper::backwardsCompatibleCall(
+      currentVersion: \Drupal::VERSION,
+      deprecatedVersion: '10.3',
+      currentCallable: fn() => $renderer->renderInIsolation($build),
+      deprecatedCallable: fn() => $renderer->renderPlain($build),
+    );
     // Add cache metadata as needed from the cache metadata attached to the
     // render array.
     $this->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build));

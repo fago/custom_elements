@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\custom_elements;
 
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\custom_elements\CustomElement;
 
 /**
@@ -36,7 +37,14 @@ trait TestHelperTrait {
       '#theme' => 'custom_element',
       '#custom_element' => $element,
     ];
-    return (string) $this->container->get('renderer')->renderPlain($render);
+    /** @var \Drupal\Core\Render\RendererInterface $renderer */
+    $renderer = $this->container->get('renderer');
+    return (string) DeprecationHelper::backwardsCompatibleCall(
+      currentVersion: \Drupal::VERSION,
+      deprecatedVersion: '10.3',
+      currentCallable: fn() => $renderer->renderInIsolation($render),
+      deprecatedCallable: fn() => $renderer->renderPlain($render),
+    );
   }
 
   /**
