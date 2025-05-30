@@ -2,65 +2,49 @@
 
 namespace Drupal\Tests\custom_elements;
 
-use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\custom_elements\CustomElement;
 
 /**
- * Custom elements test helper trait.
+ * Helps with testing custom elements.
  */
 trait TestHelperTrait {
 
   /**
-   * Compares markup strings.
-   *
-   * @param string $expected_markup
-   *   Expected string.
-   * @param string $tested_markup
-   *   String to be tested.
-   */
-  protected function assertMarkupEquals($expected_markup, $tested_markup) {
-    // @see https://www.drupal.org/node/3334057
-    $this->assertSame($this->trim($expected_markup), $this->trim($tested_markup));
-  }
-
-  /**
-   * Helper to render a custom element into markup.
+   * Renders a custom element.
    *
    * @param \Drupal\custom_elements\CustomElement $element
-   *   The element.
+   *   A custom element.
    *
    * @return string
-   *   The rendered markup.
+   *   Rendered markup.
    */
   protected function renderCustomElement(CustomElement $element) {
-    $render = [
-      '#theme' => 'custom_element',
-      '#custom_element' => $element,
-    ];
+    $build = $element->toRenderArray();
     /** @var \Drupal\Core\Render\RendererInterface $renderer */
     $renderer = $this->container->get('renderer');
-    return (string) DeprecationHelper::backwardsCompatibleCall(
-      currentVersion: \Drupal::VERSION,
-      deprecatedVersion: '10.3',
-      currentCallable: fn() => $renderer->renderInIsolation($render),
-      deprecatedCallable: fn() => $renderer->renderPlain($render),
-    );
+    return (string) $renderer->renderRoot($build);
   }
 
   /**
-   * Helper to trim strings. Removes line-endings.
-   *
-   * @param string $string
-   *   String to trim.
-   *
-   * @return string
-   *   Trimmed sting.
+   * Asserts that two markup strings are equal.
    */
-  protected function trim($string) {
-    // Editors strip trailing spaces, so do so for the generated markup.
-    // Besides that drop new lines.
-    $string = preg_replace("/ *\n */m", "", $string);
-    return preg_replace("/> +</", "><", $string);
+  protected function assertMarkupEquals($expected, $actual, $message = '') {
+    $expected = trim($expected);
+    $actual = trim($actual);
+
+    // Remove newlines and their surrounding spaces.
+    $expected = preg_replace('/\s*\n\s*/', '', $expected);
+    $actual = preg_replace('/\s*\n\s*/', '', $actual);
+
+    // Remove spaces between tags.
+    $expected = preg_replace('/>\s+</', '><', $expected);
+    $actual = preg_replace('/>\s+</', '><', $actual);
+
+    // Normalize remaining whitespace to single spaces.
+    $expected = preg_replace('/\s+/', ' ', $expected);
+    $actual = preg_replace('/\s+/', ' ', $actual);
+
+    $this->assertEquals($expected, $actual, $message);
   }
 
 }

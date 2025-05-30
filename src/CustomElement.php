@@ -226,6 +226,7 @@ class CustomElement implements CacheableDependencyInterface {
    *     object.
    */
   public function getSlot($key, $index = 0) {
+    $key = $this->fixSlotKey($key);
     return $this->slots[$key][$index] ?? NULL;
   }
 
