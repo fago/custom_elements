@@ -645,6 +645,19 @@ class CustomElementGeneratorTest extends KernelTestBase {
         $this->assertEmpty($customElement->getSlots());
         break;
 
+      case 'ce-default-layout':
+        // Tests do not distinguish yet between default vs full layouts. They
+        // only distinguish the name that is used from the CE display.
+        $this->assertSame($this->defaultCeDisplay->getCustomElementName(), $customElement->getTag());
+        // When layout builder is enabled, the sections slot must be there,
+        // else the output must be as without layout builder.
+        $this->assertArrayHasKey('sections', $customElement->getSlots());
+        $this->assertNull($customElement->getAttribute('name'));
+        $this->assertSame('This is a test', $customElement->getAttribute('text'));
+        $this->assertNull($customElement->getAttribute('string'));
+        $this->assertNull($customElement->getAttribute('string2'));
+        break;
+
       case 'ce-full':
         $this->assertSame($this->fullCeDisplay->getCustomElementName(), $customElement->getTag());
         $this->assertNull($customElement->getAttribute('name'));
@@ -654,24 +667,15 @@ class CustomElementGeneratorTest extends KernelTestBase {
         $this->assertEmpty($customElement->getSlots());
         break;
 
-      case 'ce-default-layout':
-        // Tests do not distinguish yet between default vs full layouts. They
-        // only distinguish the name that is used frmo the CE display.
-        $this->assertSame($this->defaultCeDisplay->getCustomElementName(), $customElement->getTag());
-        $this->assertNull($customElement->getAttribute('name'));
-        $this->assertNull($customElement->getAttribute('text'));
-        $this->assertNull($customElement->getAttribute('string'));
-        $this->assertNull($customElement->getAttribute('string2'));
-        $this->assertArrayHasKey('sections', $customElement->getSlots());
-        break;
-
       case 'ce-full-layout':
         $this->assertSame($this->fullCeDisplay->getCustomElementName(), $customElement->getTag());
+        // When layout builder is enabled, the sections slot must be there,
+        // else the output must be as without layout builder.
+        $this->assertArrayHasKey('sections', $customElement->getSlots());
         $this->assertNull($customElement->getAttribute('name'));
-        $this->assertNull($customElement->getAttribute('text'));
+        $this->assertSame('Show me in full mode', $customElement->getAttribute('text'));
         $this->assertNull($customElement->getAttribute('string'));
         $this->assertNull($customElement->getAttribute('string2'));
-        $this->assertArrayHasKey('sections', $customElement->getSlots());
         break;
 
       default:

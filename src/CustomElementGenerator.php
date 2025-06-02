@@ -227,7 +227,6 @@ class CustomElementGenerator {
     $custom_elements = [];
     foreach ($entities as $key => $entity) {
       $entities_by_type_bundle_key[$entity->getEntityTypeId()][$entity->bundle()][$key] = $entity;
-
       $custom_elements[$key] = $this->getEntityDefaults($entity, $viewMode);
     }
 
@@ -236,52 +235,31 @@ class CustomElementGenerator {
         $ce_display = $this->getEntityCeDisplay($entity_type_id, $bundle, $viewMode);
         $ce_display->set('originalMode', $viewMode);
 
+        // Set the custom element name and add cacheable dependencies.
         $ce_name = $ce_display->getCustomElementName();
+        foreach ($entities as $key => $entity) {
+          $custom_elements[$key]->addCacheableDependency($ce_display);
+          $custom_elements[$key]->setTag($ce_name);
+        }
+
         if ($entity_view_display = $this->checkLayoutBuilderDisplay($ce_display, current($entities))) {
-          // Skip processing of display components and let layout builder
-          // render everything.
+          // Build the layout builder content for the entities.
           foreach ($entities as $key => $entity) {
-            $custom_elements[$key]->addCacheableDependency($ce_display);
-            $custom_elements[$key]->setTag($ce_name);
             $this->buildLayoutBuilderContent($entity, $custom_elements[$key], $entity_view_display);
           }
+          // Additionally process fields according to CE display
+          $this->buildEntityComponentFields($entities, $custom_elements, $ce_display, $account);
         }
         elseif ($ce_display->getForceAutoProcessing()) {
           // Only do auto-processing on entity-level; skip processing of
           // display components. This was default behaviour in 2.x.
           foreach ($entities as $key => $entity) {
-            $custom_elements[$key]->addCacheableDependency($ce_display);
-            $custom_elements[$key]->setTag($ce_name);
             $this->process($entity, $custom_elements[$key], $viewMode);
           }
         }
         else {
           // Build entity components, one by one, for this bundle's entities.
-          foreach ($entities as $key => $entity) {
-            $custom_elements[$key]->addCacheableDependency($ce_display);
-            $custom_elements[$key]->setTag($ce_name);
-          }
-
-          foreach ($ce_display->getComponents() as $component_name => $display_component) {
-            if ($formatter = $ce_display->getRenderer($component_name)) {
-              $grouped_items = [];
-              $field_name = $display_component['field_name'];
-              foreach ($entities as $key => $entity) {
-                if ($this->fieldIsAccessible($entity, $field_name, $custom_elements[$key], $account)) {
-                  $items = $entity->get($field_name);
-                  $items->filterEmptyItems();
-                  $grouped_items[$key] = $items;
-                }
-              }
-              if ($grouped_items) {
-                $formatter->prepareBuild($grouped_items);
-
-                foreach ($grouped_items as $key => $items) {
-                  $formatter->build($items, $custom_elements[$key]);
-                }
-              }
-            }
-          }
+          $this->buildEntityComponentFields($entities, $custom_elements, $ce_display, $account);
         }
 
         foreach ($entities as $key => $entity) {
@@ -291,6 +269,41 @@ class CustomElementGenerator {
     }
 
     return $custom_elements;
+  }
+
+  /**
+   * Builds entity component fields for the given entities.
+   *
+   * @param array $entities
+   *   The entities to process.
+   * @param array $custom_elements
+   *   The custom elements to update. Keys must match the keys in $entities.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display
+   *   The CE display to use.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   (optional) The user for which to check access.
+   */
+  protected function buildEntityComponentFields(array $entities, array $custom_elements, EntityCeDisplayInterface $ce_display, ?AccountInterface $account = NULL) {
+    foreach ($ce_display->getComponents() as $component_name => $display_component) {
+      if ($formatter = $ce_display->getRenderer($component_name)) {
+        $grouped_items = [];
+        $field_name = $display_component['field_name'];
+        foreach ($entities as $key => $entity) {
+          if ($this->fieldIsAccessible($entity, $field_name, $custom_elements[$key], $account)) {
+            $items = $entity->get($field_name);
+            $items->filterEmptyItems();
+            $grouped_items[$key] = $items;
+          }
+        }
+        if ($grouped_items) {
+          $formatter->prepareBuild($grouped_items);
+
+          foreach ($grouped_items as $key => $items) {
+            $formatter->build($items, $custom_elements[$key]);
+          }
+        }
+      }
+    }
   }
 
   /**

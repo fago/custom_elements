@@ -18,6 +18,7 @@ use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Field\PluginSettingsInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
+use Drupal\Core\Routing\RedirectDestinationTrait;
 use Drupal\Core\Url;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
@@ -53,6 +54,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
 
   use CustomElementGeneratorTrait;
+  use RedirectDestinationTrait;
 
   /**
    * {@inheritdoc}
@@ -228,7 +230,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         '#type' => 'link',
         '#title' => $this->t('Manage layout'),
         '#attributes' => ['class' => ['button']],
-        '#url' => Url::fromRoute("layout_builder.defaults." . $entity->getTargetEntityTypeId() . '.view', $route_parameters),
+        '#url' => Url::fromRoute("layout_builder.defaults." . $entity->getTargetEntityTypeId() . '.view', $route_parameters, ['query' => $this->getDestinationArray()]),
       ];
       // If "Use layout" is originally off, remind the user that it will
       // still be off if they click "Manage layout" now.
