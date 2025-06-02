@@ -131,7 +131,7 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
   }
 
   /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTextProcessor
+   * Tests rendering of a text paragraph using custom elements configuration.
    */
   public function testTextParagraph() {
     $paragraph = Paragraph::create([
@@ -161,7 +161,7 @@ EOF;
   }
 
   /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphQuoteProcessor
+   * Tests rendering of a quote paragraph using custom elements configuration.
    */
   public function testQuoteParagraph() {
     $paragraph = Paragraph::create([
@@ -183,7 +183,7 @@ EOF;
   }
 
   /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphLinkProcessor
+   * Tests rendering of a link paragraph using custom elements configuration.
    */
   public function testLinkParagraph($vue3_style = FALSE) {
     $paragraph = Paragraph::create([
@@ -205,7 +205,7 @@ EOF;
   // phpcs:disable
   // @todo reinstate when there's a D11 compatible release; see $modules.
   /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphTwitterProcessor
+   * Tests rendering of a Twitter paragraph using custom elements configuration.
    * /
   public function testTwitterParagraph($vue3_style = FALSE) {
     // Of note:
@@ -235,7 +235,7 @@ EOF;
   // phpcs:enable
 
   /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphImageProcessor
+   * Tests rendering of an image paragraph using custom elements configuration.
    */
   public function testImageParagraph() {
     \Drupal::service('file_system')->copy($this->root . '/core/misc/druplicon.png', 'public://example.jpg');
@@ -274,7 +274,7 @@ EOF;
   // phpcs:disable
   // @todo reinstate when there's a D11 compatible release; see $modules.
   /**
-   * @covers \Drupal\custom_elements_thunder\Processor\ParagraphGalleryProcessor
+   * Tests rendering of a gallery paragraph using custom elements configuration.
    * /
   public function testGalleryParagraph($vue3_style = FALSE) {
     \Drupal::service('file_system')->copy($this->root . '/core/misc/druplicon.png', 'public://example.jpg');
