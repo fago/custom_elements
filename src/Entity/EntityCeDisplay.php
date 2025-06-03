@@ -279,7 +279,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
       $this->setCustomElementName($custom_element->getPrefixedTag());
     }
 
-    $initialized = !empty($this->content) || $this->forceAutoProcessing;
+    $initialized = !empty($this->content) || $this->forceAutoProcessing || $this->getUseLayoutBuilder();
     if (!$initialized) {
       // Enable components that are enabled in the corresponding entity view
       // display, which can be a display for our own view mode or if that isn't

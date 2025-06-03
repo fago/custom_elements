@@ -247,7 +247,7 @@ class CustomElementGenerator {
           foreach ($entities as $key => $entity) {
             $this->buildLayoutBuilderContent($entity, $custom_elements[$key], $entity_view_display);
           }
-          // Additionally process fields according to CE display
+          // Additionally process fields according to CE display.
           $this->buildEntityComponentFields($entities, $custom_elements, $ce_display, $account);
         }
         elseif ($ce_display->getForceAutoProcessing()) {

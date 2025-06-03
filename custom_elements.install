@@ -96,3 +96,42 @@ function custom_elements_update_8304() {
     }
   }
 }
+
+/**
+ * Removes components from custom_elements displays with layout builder enabled.
+ *
+ * This resolves backwards compatibility issues for change notice
+ * https://www.drupal.org/node/3527493.
+ */
+function custom_elements_update_8310() {
+  $storage = \Drupal::entityTypeManager()->getStorage('entity_ce_display');
+
+  // Query only those CE displays with layout builder enabled.
+  $ids = \Drupal::entityQuery('entity_ce_display')
+    ->accessCheck(FALSE)
+    ->condition('useLayoutBuilder', 1)
+    ->execute();
+
+  if (!$ids) {
+    return t('No custom_elements displays with layout builder enabled found.');
+  }
+
+  /** @var \Drupal\custom_elements\Entity\EntityCeDisplay[] $entities */
+  $entities = $storage->loadMultiple($ids);
+  $count = 0;
+
+  foreach ($entities as $entity) {
+    // Remove all components/content if layout builder is enabled.
+    $components = $entity->getComponents();
+    if (!empty($components)) {
+      $entity->set('content', []);
+      $entity->save();
+      $count++;
+    }
+  }
+
+  // Clear config entity cache to ensure changes are picked up.
+  \Drupal::entityTypeManager()->getStorage('entity_ce_display')->resetCache();
+
+  return t('Removed components from @count custom_elements displays with layout builder enabled.', ['@count' => $count]);
+}
