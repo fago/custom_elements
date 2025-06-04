@@ -17,7 +17,7 @@ use Drupal\custom_elements\CustomElementsFieldFormatterUtilsTrait;
  *
  * @CustomElementsFieldFormatter(
  *   id = "flattened",
- *   label = @Translation("Flattened")
+ *   label = @Translation("Flattened properties"),
  * )
  */
 class FlattenedCeFieldFormatter extends CustomElementsFieldFormatterBase {

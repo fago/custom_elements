@@ -104,6 +104,9 @@ trait CustomElementsImageStyleConfigTrait {
         '#empty_option' => $this->t('None (original image)'),
         '#options' => $image_styles,
         '#description' => $description_link->toRenderable() + [
+          '#attributes' => [
+            'target' => ['_blank'],
+          ],
           '#access' => $this->getCurrentUser()->hasPermission('administer image styles'),
         ],
       ],

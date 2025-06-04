@@ -2,19 +2,19 @@
 
 namespace Drupal\custom_elements\Plugin\CustomElementsFieldFormatter;
 
-use Drupal\Core\Field\FieldItemInterface;
+use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\custom_elements\CustomElement;
+use Drupal\custom_elements\CustomElementsFieldFormatterBase;
+use Drupal\custom_elements\CustomElementsFieldFormatterUtilsTrait;
 use Drupal\custom_elements\CustomElementsImageStyleConfigTrait;
 
 /**
  * Implementation of the 'file' custom element formatter plugin.
  *
  * File/image fields are a combination of a reference to a file/image entity,
- * and several extra properties. To set those properties into attributes, this
- * class extends FlattenedCeFieldFormatter. The referenced file is not
- * fieldable / does not have its own CE display, so its properties are added
- * using custom logic by this class. Extra file properties may be added as the
- * need arises.
+ * and several extra properties. For images fields, this is exposed as a
+ * separate plugin via the ImageCeFieldFormatter.
  *
  * @CustomElementsFieldFormatter(
  *   id = "file",
@@ -25,9 +25,71 @@ use Drupal\custom_elements\CustomElementsImageStyleConfigTrait;
  *   }
  * )
  */
-class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
+class FileCeFieldFormatter extends CustomElementsFieldFormatterBase {
 
   use CustomElementsImageStyleConfigTrait;
+  use CustomElementsFieldFormatterUtilsTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function build(FieldItemListInterface $field_items, CustomElement $custom_element, $langcode = NULL) {
+    $output = [];
+    foreach ($field_items as $field_item) {
+      $values = $this->getFieldItemProperties($field_item, ['target_id']);
+      // Add the URL to the file or image style.
+      if ($this->getFieldDefinition()->getType() === 'image' && $this->configuration['image_style']) {
+        $image_style = $this->loadImageStyle($this->configuration['image_style']);
+        $values['url'] = $image_style ? $this->getImageStyleUrl($image_style, $field_item->entity->getFileUri()) : '';
+        // If the title field is not used, remove the empty title property.
+        if (empty($this->getFieldDefinition()->getSetting('title_field'))) {
+          unset($values['title']);
+        }
+        // Correct width/height to be the styled image's dimensions.
+        if ($image_style && !empty($values['width']) && !empty($values['height'])) {
+          $this->applyImageStyleDimensions($image_style, $field_item->entity->getFileUri(), $values);
+        }
+      }
+      else {
+        // Add url property of the referenced file to the values.
+        $values['url'] = $field_item->entity->uri->url;
+      }
+      $output[] = $values;
+    }
+
+    if ($this->configuration['flatten']) {
+      // Only output the first field item when flattening is enabled.
+      $output = reset($output);
+
+      foreach ($output as $name => $value) {
+        $name = !empty($this->configuration['flatten_skip_prefix']) ? $name : "{$this->getName()}-$name";
+        $this->setValue($custom_element, $name, $value);
+      }
+    }
+    else {
+      $this->setMultipleValue($custom_element, $this->getName(), $output);
+    }
+  }
+
+  /**
+   * Updates width and height in $values to match the image style's output.
+   *
+   * @param \Drupal\image\ImageStyleInterface $image_style
+   *   The image style.
+   * @param string $uri
+   *   The image file URI.
+   * @param array &$values
+   *   The values array, must contain 'width' and 'height'.
+   */
+  private function applyImageStyleDimensions($image_style, $uri, array &$values) {
+    $dimensions = [
+      'width' => $values['width'],
+      'height' => $values['height'],
+    ];
+    $image_style->transformDimensions($dimensions, $uri);
+    $values['width'] = $dimensions['width'];
+    $values['height'] = $dimensions['height'];
+  }
 
   /**
    * {@inheritdoc}
@@ -35,24 +97,44 @@ class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
   public function defaultConfiguration() {
     return [
       'image_style' => '',
-    ] + parent::defaultConfiguration();
+      'flatten' => $this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1 ? TRUE : FALSE,
+    ];
   }
 
   /**
    * {@inheritdoc}
    */
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    $element = parent::buildConfigurationForm($form, $form_state);
+    $form['flatten'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Flatten output'),
+      '#default_value' => $this->configuration['flatten'],
+      '#description' => $this->t('Flattens the output data structure to multiple, flat entries.'),
+    ];
+    $form['flatten_skip_prefix'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Skip name prefix for flattened entries'),
+      '#default_value' => !empty($this->configuration['flatten_skip_prefix']),
+      '#states' => [
+        'visible' => [
+          ':input[name="fields[field_image][settings_edit_form][form][flatten]"]' => ['checked' => TRUE],
+        ],
+      ],
+    ];
     if ($this->getFieldDefinition()->getType() === 'image') {
-      $element += $this->getImageStyleConfigForm($this->configuration['image_style']);
+      $form += $this->getImageStyleConfigForm($this->configuration['image_style']);
     }
-    return $element;
+    return $form;
   }
 
   /**
    * {@inheritdoc}
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
+    $this->configuration['flatten'] = $form_state->getValue('flatten');
+    if ($this->configuration['flatten']) {
+      $this->configuration['flatten_skip_prefix'] = $form_state->getValue('flatten_skip_prefix');
+    }
     if ($this->getFieldDefinition()->getType() === 'image') {
       $this->configuration['image_style'] = $form_state->getValue('image_style');
     }
@@ -61,37 +143,17 @@ class FileCeFieldFormatter extends FlattenedCeFieldFormatter {
   /**
    * {@inheritdoc}
    */
-  protected function getFieldItemProperties(FieldItemInterface $field_item, array $ignore_properties = []): array {
-    $values = parent::getFieldItemProperties($field_item, ['target_id']);
-    if ($this->getFieldDefinition()->getType() === 'image' && $this->configuration['image_style']) {
-      $image_style = $this->loadImageStyle($this->configuration['image_style']);
-      if ($image_style) {
-        $values['url'] = $this->getImageStyleUrl($image_style, $field_item->entity->getFileUri());
-      }
-      else {
-        // Wrong/incomplete backend configuration must be fixed, rather than
-        // silently output an unintended response.
-        throw new \UnexpectedValueException("Image style '{$this->configuration['image_style']}' cannot be loaded.");
-      }
-    }
-    else {
-      // Add url property of the referenced file to the values.
-      $values['url'] = $field_item->entity->uri->url;
-    }
-
-    return $values;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function settingsSummary() {
-    $summary = parent::settingsSummary();
+    $summary = [];
     if ($this->getFieldDefinition()->getType() === 'image') {
       $summary += $this->getSettingsSummary($this->configuration['image_style']);
     }
-    // target_id is the 'main' property, so nothing gets set into a slot.
-    $summary[] = $this->t('Is Slot is ignored.');
+    if (!empty($this->configuration['flatten'])) {
+      $summary[] = !empty($this->configuration['flatten_skip_prefix']) ? $this->t('Flattened (no prefix)') : $this->t('Flattened');
+      if ($this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() != 1) {
+        $summary[] = $this->t('Only the first field value is output.');
+      }
+    }
     return $summary;
   }
 

@@ -378,6 +378,8 @@ class CustomElement implements CacheableDependencyInterface {
    *   Return index for new slot entry.
    */
   private function getIndexForNewSlotEntry($key) {
+    // Fix the slot key before using it for indexing.
+    $key = $this->fixSlotKey($key);
     // Determine last index.
     if (isset($this->slots[$key])) {
       // Determine array index by appending a new one. ::setSlot() will
