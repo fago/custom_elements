@@ -210,16 +210,15 @@ class CustomElement implements CacheableDependencyInterface {
   }
 
   /**
-   * Gets a slot entry from a the given slot key and index.
+   * Gets a slot entry from the given slot key and index.
    *
    * @param string $key
    *   Name of the slot to get.
    * @param int $index
-   *   (optional) The index of the slot entry to retrieve.
+   *   (optional) The index of the slot entry to retrieve. Defaults to 0.
    *
-   * @return array[][]
-   *   Array of slots, keyed slot name and entry index. Each entry is an array
-   *   with the following keys:
+   * @return array|null
+   *   A single slot entry array with the following keys, or NULL if not found:
    *   - key: Slot name
    *   - weight: Slot weight
    *   - content: Slot markup (MarkupInterface) or element (CustomElement)
