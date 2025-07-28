@@ -9,7 +9,7 @@ use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
-use Drupal\Tests\custom_elements\TestHelperTrait;
+use Drupal\Tests\custom_elements\Traits\TestHelperTrait;
 use Drupal\user\Entity\User;
 
 /**

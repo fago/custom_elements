@@ -4,7 +4,7 @@ namespace Drupal\Tests\custom_elements_extra_formatters\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\NodeInterface;
-use Drupal\Tests\custom_elements\TestHelperTrait;
+use Drupal\Tests\custom_elements\Traits\TestHelperTrait;
 use Drupal\Tests\node\Traits\NodeCreationTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\custom_elements\CustomElementGeneratorTrait;

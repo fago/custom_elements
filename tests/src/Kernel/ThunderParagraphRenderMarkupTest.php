@@ -7,7 +7,7 @@ use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\paragraphs\Entity\Paragraph;
-use Drupal\Tests\custom_elements\TestHelperTrait;
+use Drupal\Tests\custom_elements\Traits\TestHelperTrait;
 use Symfony\Component\Yaml\Parser;
 
 /**

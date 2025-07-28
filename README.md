@@ -184,6 +184,23 @@ simplifications have been applied. Please take a list of change records for deta
 https://www.drupal.org/list-changes/custom_elements
 
 
+## Compatibility
+
+| Custom Elements | Drupal Core | PHP   | Experience Builder (optional)        |
+|-----------------|-------------|-------|--------------------------------------|
+| 3.x             | 10.x, 11.x  | 8.1+  | 1.x (requires D11.2+ & PHP 8.3+)    |
+
+### Experience Builder Integration
+
+The module includes optional integration with Drupal's Experience Builder module.
+This integration requires:
+- Drupal 11.2 or higher
+- PHP 8.3 or higher
+- Experience Builder 1.x
+
+The Experience Builder integration is optional and only used for development and
+testing. The module will work without it.
+
 ## Credits
 
   - [drunomics GmbH](https://www.drupal.org/drunomics): Concept, Development, Maintenance

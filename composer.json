@@ -27,6 +27,7 @@
   "require-dev": {
     "drupal/crop": "^2.4",
     "drupal/entity_reference_revisions": "^1.12",
+    "drupal/experience_builder": "1.x-dev || 0.x-dev",
     "drupal/paragraphs": "^1.18",
     "drupal/tablefield": "^3.0"
   }

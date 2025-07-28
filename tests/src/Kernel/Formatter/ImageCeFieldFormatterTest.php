@@ -10,7 +10,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\Tests\content_translation\Traits\ContentTranslationTestTrait;
-use Drupal\Tests\custom_elements\TestHelperTrait;
+use Drupal\Tests\custom_elements\Traits\TestHelperTrait;
 
 /**
  * Tests rendering of image fields with custom elements.

@@ -4,7 +4,7 @@ namespace Drupal\custom_elements;
 
 use Drupal\Component\Render\MarkupInterface;
 use Drupal\Component\Utility\DeprecationHelper;
-use Drupal\Core\Cache\CacheableDependencyInterface;
+use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Cache\RefinableCacheableDependencyTrait;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\Markup;
@@ -12,7 +12,7 @@ use Drupal\Core\Render\Markup;
 /**
  * Custom element data model.
  */
-class CustomElement implements CacheableDependencyInterface {
+class CustomElement implements RefinableCacheableDependencyInterface {
 
   use RefinableCacheableDependencyTrait;
 

@@ -8,7 +8,7 @@ use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_translation\Traits\ContentTranslationTestTrait;
-use Drupal\Tests\custom_elements\TestHelperTrait;
+use Drupal\Tests\custom_elements\Traits\TestHelperTrait;
 
 /**
  * Tests rendering of path fields with custom elements.

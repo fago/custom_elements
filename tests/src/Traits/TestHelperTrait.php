@@ -1,6 +1,8 @@
 <?php
 
-namespace Drupal\Tests\custom_elements;
+declare(strict_types=1);
+
+namespace Drupal\Tests\custom_elements\Traits;
 
 use Drupal\custom_elements\CustomElement;
 

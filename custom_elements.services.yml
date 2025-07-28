@@ -10,6 +10,8 @@ services:
 
   custom_elements.normalizer:
     class: Drupal\custom_elements\CustomElementNormalizer
+  custom_elements.experience_builder_render_converter:
+    class: Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter
   custom_elements.processor.default_content_entity:
     class: Drupal\custom_elements\Processor\DefaultContentEntityProcessor
     arguments: ['@custom_elements.generator']

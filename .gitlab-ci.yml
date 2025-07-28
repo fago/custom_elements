@@ -45,3 +45,32 @@ variables:
   OPT_IN_TEST_NEXT_MINOR: 1
   OPT_IN_TEST_NEXT_MAJOR: 1
   OPT_IN_TEST_MAX_PHP: 1
+
+################
+# Custom overrides for Experience Builder compatibility
+#
+# Experience Builder requires Drupal 11.2+ and PHP 8.3+, so we need to
+# remove it from composer require-dev for previous versions.
+################
+
+# Remove Experience Builder before composer install for incompatible versions
+composer (previous minor):
+  before_script:
+    # XB requires Drupal 11.2+, remove it for 11.1 testing
+    - composer remove drupal/experience_builder --dev --no-update || true
+
+composer (previous major):
+  before_script:
+    # XB requires PHP 8.3+ and Drupal 11.2+, remove it for D10 testing
+    - composer remove drupal/experience_builder --dev --no-update || true
+
+# Skip XB-specific tests in PHPUnit for these variants
+phpunit (previous minor):
+  before_script:
+    # Remove XB integration test file to avoid PHP fatal errors from missing traits.
+    - rm -f web/modules/custom/custom_elements/tests/src/Kernel/ExperienceBuilderIntegrationTest.php
+
+phpunit (previous major):
+  before_script:
+    # Remove XB integration test file to avoid PHP fatal errors from missing traits.
+    - rm -f web/modules/custom/custom_elements/tests/src/Kernel/ExperienceBuilderIntegrationTest.php
