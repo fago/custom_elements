@@ -51,17 +51,30 @@ class CustomElementNormalizer implements NormalizerInterface {
     $result = ['element' => $element->getPrefixedTag()];
     $result = array_merge($result, $this->normalizeAttributes($element->getAttributes(), $cache_metadata));
 
-    // Remove dumb default html wrapping elements.
-    if ($result['element'] == 'div' || $result['element'] == 'span') {
-      unset($result['element']);
-    }
-
     // Collect cache metadata. Since the cache metadata object is passed down
     // to slots, custom elements of slots will add their metadata as well.
     $cache_metadata->addCacheableDependency($element);
 
     $normalized_slots = $this->normalizeSlots($element, $cache_metadata);
-    $result = array_merge($result, $normalized_slots);
+
+    // Special handling for "renderless-container" elements. Only slots are
+    // output, the element itself is not rendered.
+    if ($element->getTag() == 'renderless-container') {
+      // Merge all slots into a single array.
+      return call_user_func_array('array_merge', array_values($normalized_slots));
+    }
+    else {
+      $result = array_merge($result, $normalized_slots);
+    }
+
+    // Special handling for "div" and "span" elements in JSON output.
+    // Those elements are used to wrap slot-content and should not be output as
+    // separate elements in the JSON structure.
+    // @todo Consider using renderless-container instead of div/span in
+    // in slot-helper-methods of CustomElement class.
+    if ($result['element'] == 'div' || $result['element'] == 'span') {
+      unset($result['element']);
+    }
     return $result;
   }
 

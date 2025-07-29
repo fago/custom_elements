@@ -184,17 +184,21 @@ class ExperienceBuilderRenderConverter {
       }
     }
 
-    // For multiple children create a parent wrapper and attach children as
-    // slots.
-    $parent_element = CustomElement::create('div');
+    $elements = [];
     foreach ($children as $child_key) {
       if (isset($render_array[$child_key]) && is_array($render_array[$child_key])) {
-        $child_element = $this->convertRenderArray($render_array[$child_key], $parent_element);
+        $child_element = $this->convertRenderArray($render_array[$child_key], $cache_metadata);
         if ($child_element) {
-          // Use the child key as the slot name if it's not numeric.
-          $parent_element->addSlot(is_numeric($child_key) ? 'default' : $child_key, $child_element);
+          $elements[$child_key] = $child_element;
         }
       }
+    }
+    // For multiple children create a renderless-container that cleanly wraps
+    // children in a single element without creating any wrapping JSON
+    // structure.
+    if ($elements) {
+      $parent_element = CustomElement::create('renderless-container');
+      $parent_element->setSlotFromNestedElements('default', $elements);
     }
     return $parent_element;
   }

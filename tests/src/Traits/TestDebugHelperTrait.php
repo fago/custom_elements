@@ -30,38 +30,27 @@ trait TestDebugHelperTrait {
       return;
     }
 
-    // Handle CustomElement objects specially.
-    if ($data instanceof CustomElement) {
-      $data = $this->customElementToArray($data);
-    }
-    elseif (is_array($data)) {
-      // Recursively convert any CustomElement objects in arrays.
-      array_walk_recursive($data, function (&$value) {
-        if ($value instanceof CustomElement) {
-          $value = $this->customElementToArray($value);
+    // Use custom elements normalizer directly to map it to a JSON structure.
+    $normalizer = $this->container->get('custom_elements.normalizer');
+    $serialize = function ($data) use ($normalizer) {
+      if ($data instanceof CustomElement) {
+        return $normalizer->normalize($data);
+      }
+      elseif (is_array($data) || is_object($data)) {
+        // Recursively process arrays and objects.
+        $result = [];
+        foreach ((array) $data as $key => $value) {
+          if ($value instanceof CustomElement) {
+            $result[$key] = $normalizer->normalize($value);
+          }
+          else {
+            $result[$key] = $value;
+          }
         }
-      });
-    }
-
-    // If we have the custom element normalizer service, use it.
-    if ($this->container->has('custom_elements.normalizer')) {
-      $serializer = $this->container->get('serializer');
-      $serialize = function ($data) use ($serializer) {
-        try {
-          return json_decode($serializer->serialize($data, 'json'), TRUE);
-        }
-        catch (\Exception) {
-          // Fallback to basic conversion if serialization fails.
-          return $this->convertToSerializable($data);
-        }
-      };
-    }
-    else {
-      // Fallback for when the service isn't available.
-      $serialize = function ($data) {
-        return $this->convertToSerializable($data);
-      };
-    }
+        return $result;
+      }
+      return $data;
+    };
 
     $debug_data = [
       'test' => $test_name ?: debug_backtrace()[1]['function'] ?? 'unknown',

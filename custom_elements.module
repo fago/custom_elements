@@ -25,7 +25,25 @@ function custom_elements_theme() {
     'custom_element' => [
       'variables' => ['custom_element' => NULL],
     ],
+    'custom_element__renderless_container' => [
+      'base hook' => 'custom_element',
+    ],
   ];
+}
+
+/**
+ * Implements hook_theme_suggestions_HOOK().
+ */
+function custom_elements_theme_suggestions_custom_element(array $variables) {
+  $suggestions = [];
+  /** @var \Drupal\custom_elements\CustomElement $custom_element */
+  $custom_element = $variables['custom_element'];
+
+  // Add suggestion based on tag name.
+  $tag = str_replace('-', '_', $custom_element->getTag());
+  $suggestions[] = 'custom_element__' . $tag;
+
+  return $suggestions;
 }
 
 /**
@@ -40,6 +58,7 @@ function template_preprocess_custom_element(&$variables) {
   // Generate variables for easier usage in the template.
   /** @var \Drupal\custom_elements\CustomElement $custom_element */
   $custom_element = $variables['custom_element'];
+
   $markup_style = \Drupal::config('custom_elements.settings')->get('markup_style');
   $variables['attributes'] = new Attribute();
   foreach ($custom_element->getAttributes() as $key => $value) {

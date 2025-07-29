@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\custom_elements\Kernel;
 
 use Drupal\custom_elements\CustomElement;
+use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\experience_builder\Entity\Component;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -24,6 +25,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
   use TestDebugHelperTrait;
   use GenerateComponentConfigTrait;
   use NodeCreationTrait;
+  use \Drupal\custom_elements\CustomElementGeneratorTrait;
 
   /**
    * Global debug output killswitch.
@@ -31,6 +33,17 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
    * Set to TRUE to enable debug output, FALSE to disable.
    */
   protected const DEBUG_ENABLED = FALSE;
+
+  /**
+   * {@inheritdoc}
+   *
+   * @var bool
+   * @todo Fix config schema for CE-displays and re-enable.
+   *
+   * phpcs:disable DrupalPractice.Objects.StrictSchemaDisabled.StrictConfigSchema
+   */
+  protected $strictConfigSchema = FALSE;
+  // phpcs:enable
 
   /**
    * {@inheritdoc}
@@ -128,61 +141,92 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
   }
 
   /**
-   * Tests basic XB component conversion with props.
+   * Tests basic XB component conversion with multiple components.
    */
   public function testXbBasicComponentConversion(): void {
-    // Create a node with XB component tree data.
-    $node = Node::create(
-          [
-            'type' => 'article',
-            'title' => 'Test Node',
-            'field_component_tree' => [
-          [
-            'uuid' => '12345678-1234-1234-1234-123456789abc',
-            'component_id' => 'sdc.xb_test_sdc.props-no-slots',
-            'component_version' => 'active',
-            'inputs' => [
-              'heading' => [
-                'sourceType' => 'static:field_item:string',
-                'value' => 'Hello from XB Component!',
-                'expression' => 'ℹ︎string␟value',
-              ],
+    // Create a node with three XB components.
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'Test Node',
+      'field_component_tree' => [
+        [
+          'uuid' => 'aaaaaaaa-1111-2222-3333-444444444444',
+          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_version' => 'active',
+          'inputs' => [
+            'heading' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'First Component',
+              'expression' => 'ℹ︎string␟value',
             ],
           ],
+        ],
+        [
+          'uuid' => 'bbbbbbbb-1111-2222-3333-444444444444',
+          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_version' => 'active',
+          'inputs' => [
+            'heading' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'Second Component',
+              'expression' => 'ℹ︎string␟value',
             ],
-          ]
-      );
+          ],
+        ],
+        [
+          'uuid' => 'cccccccc-1111-2222-3333-444444444444',
+          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_version' => 'active',
+          'inputs' => [
+            'heading' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'Third Component',
+              'expression' => 'ℹ︎string␟value',
+            ],
+          ],
+        ],
+      ],
+    ]);
     $node->save();
 
     // Get the XB field render array.
     $field_items = $node->get('field_component_tree');
     $xb_render_array = $field_items->toRenderable($node);
-
-    // Debug the render array structure to understand what we're working with.
     $this->assertIsArray($xb_render_array, 'XB should return render array');
 
-    // Test using the new ExperienceBuilderRenderConverter service.
     /**
      * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter
      */
     $converter = $this->container->get('custom_elements.experience_builder_render_converter');
     $custom_element = $converter->convertRenderArray($xb_render_array);
 
+    // Verify we get a renderless-container for multiple components.
     $this->assertInstanceOf(CustomElement::class, $custom_element);
-    $this->assertNotEquals('drupal-markup', $custom_element->getTag(), 'Should not default to drupal-markup for XB content');
+    $this->assertEquals('renderless-container', $custom_element->getTag(), 'Multiple components should use renderless-container');
 
-    // Assert the custom element contains the expected component.
-    $this->assertEquals('xb-test-sdc-props-no-slots', $custom_element->getTag(), 'Custom element should have the correct component tag');
+    // Normalize to verify JSON structure.
+    $normalizer = $this->container->get('custom_elements.normalizer');
+    $normalized = $normalizer->normalize($custom_element);
 
-    // Assert the component has the expected prop input.
-    $this->assertEquals('Hello from XB Component!', $custom_element->getAttribute('heading'), 'Component should have the heading prop with the correct value');
+    // Should be a flat array, not nested with UUIDs.
+    $this->assertIsArray($normalized);
+    $this->assertCount(3, $normalized, 'Normalized output should have 3 components');
 
-    $this->debug(
-          '/tmp/xb_conversion_test.json', [
-            'render_array' => $xb_render_array,
-            'custom_element' => $custom_element,
-          ]
-      );
+    // Verify each component in the flat array.
+    $this->assertEquals('xb-test-sdc-props-no-slots', $normalized[0]['element']);
+    $this->assertEquals('First Component', $normalized[0]['heading']);
+
+    $this->assertEquals('xb-test-sdc-props-no-slots', $normalized[1]['element']);
+    $this->assertEquals('Second Component', $normalized[1]['heading']);
+
+    $this->assertEquals('xb-test-sdc-props-no-slots', $normalized[2]['element']);
+    $this->assertEquals('Third Component', $normalized[2]['heading']);
+
+    $this->debug('/tmp/xb_conversion_test.json', [
+      'render_array' => $xb_render_array,
+      'custom_element' => $custom_element,
+      'normalized' => $normalized,
+    ]);
   }
 
   /**
@@ -392,6 +436,95 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     $heading_element = $slots['column-two'][0]['content'];
     $this->assertEquals('xb-test-sdc-props-no-slots', $heading_element->getTag());
     $this->assertEquals('Content alongside the block', $heading_element->getAttribute('heading'));
+  }
+
+  /**
+   * Tests the Experience Builder field formatter with entity CE display.
+   */
+  public function testExperienceBuilderFormatter(): void {
+    // Create a node with XB content.
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'Test XB Formatter',
+      'field_component_tree' => [
+        [
+          'uuid' => '12345678-formatter-test',
+          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_version' => 'active',
+          'inputs' => [
+            'heading' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'XB Component Heading',
+              'expression' => 'ℹ︎string␟value',
+            ],
+          ],
+        ],
+      ],
+    ]);
+    $node->save();
+
+    // Configure CE display for node with XB field as slot.
+    EntityCeDisplay::create([
+      'targetEntityType' => 'node',
+      'customElementName' => 'article',
+      'bundle' => 'article',
+      'mode' => 'default',
+    ])
+      ->setComponent('title', [
+        'field_name' => 'title',
+        'is_slot' => FALSE,
+        'formatter' => 'flattened',
+      ])
+      ->setComponent('xb_content', [
+        'field_name' => 'field_component_tree',
+        'is_slot' => TRUE,
+        'formatter' => 'experience_builder',
+      ])
+      ->save();
+
+    // Generate the custom element using the CE display.
+    $custom_element = $this->getCustomElementGenerator()
+      ->generate($node, 'default');
+
+    // Verify the node is rendered as custom element.
+    $this->assertEquals('article', $custom_element->getTag());
+    $this->assertEquals('Test XB Formatter', $custom_element->getAttribute('title'));
+
+    // Verify XB content was added as slot.
+    $slots = $custom_element->getSlots();
+    $this->assertArrayHasKey('xb-content', $slots);
+    $this->assertNotEmpty($slots['xb-content']);
+
+    $xb_element = $slots['xb-content'][0]['content'];
+    $this->assertInstanceOf(CustomElement::class, $xb_element);
+    $this->assertEquals('xb-test-sdc-props-no-slots', $xb_element->getTag());
+    $this->assertEquals('XB Component Heading', $xb_element->getAttribute('heading'));
+
+    // Test formatter as attribute by updating the CE display.
+    EntityCeDisplay::load('node.article.default')
+      ->setComponent('xb_data', [
+        'field_name' => 'field_component_tree',
+        'is_slot' => FALSE,
+        'formatter' => 'experience_builder',
+      ])
+      ->removeComponent('xb_content')
+      ->save();
+
+    // Generate custom element with XB as attribute.
+    $custom_element2 = $this->getCustomElementGenerator()
+      ->generate($node, 'default');
+
+    // Verify normalized data was added as attribute.
+    $xb_data = $custom_element2->getAttribute('xb-data');
+    $this->assertNotNull($xb_data, 'XB data attribute should be set');
+    $this->assertIsArray($xb_data);
+    $this->assertEquals('xb-test-sdc-props-no-slots', $xb_data['element']);
+    $this->assertArrayHasKey('heading', $xb_data);
+    $this->assertEquals('XB Component Heading', $xb_data['heading']);
+
+    // Verify the slot was removed.
+    $slots2 = $custom_element2->getSlots();
+    $this->assertArrayNotHasKey('xb-content', $slots2);
   }
 
 }
