@@ -2,7 +2,6 @@
 
 namespace Drupal\custom_elements;
 
-use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\Element;
 
@@ -16,22 +15,17 @@ trait CustomElementsBlockRenderHelperTrait {
    *
    * @param array $block_build
    *   The block render array.
-   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cache_metadata
-   *   Optional object to attach cache metadata to when the block is
-   *   empty (cache-only). Pass this to ensure cache metadata from empty
-   *   blocks is not lost.
    *
-   * @return \Drupal\custom_elements\CustomElement|null
-   *   The custom element, or NULL if the block is empty and cache metadata
-   *   was attached to the provided cache metadata object.
+   * @return \Drupal\custom_elements\CustomElement
+   *   The custom element. Returns empty renderless-container for empty blocks,
+   *   which preserves cache metadata.
    */
-  public function convertBlockRenderArray(array $block_build, ?RefinableCacheableDependencyInterface $cache_metadata = NULL): ?CustomElement {
+  public function convertBlockRenderArray(array $block_build): CustomElement {
     // Handle empty cache-only entries.
     if (isset($block_build['#cache']) && count($block_build) == 1) {
-      if ($cache_metadata) {
-        $cache_metadata->addCacheableDependency(BubbleableMetadata::createFromRenderArray($block_build));
-      }
-      return NULL;
+      $empty = CustomElement::create('renderless-container');
+      $empty->addCacheableDependency(BubbleableMetadata::createFromRenderArray($block_build));
+      return $empty;
     }
 
     // Check if content has a custom element.
@@ -67,10 +61,8 @@ trait CustomElementsBlockRenderHelperTrait {
     $elements = [];
 
     foreach (Element::children($build, TRUE) as $key) {
-      $block_element = $this->convertBlockRenderArray($build[$key], $parent_element);
-      if ($block_element) {
-        $elements[] = $block_element;
-      }
+      $block_element = $this->convertBlockRenderArray($build[$key]);
+      $elements[] = $block_element;
     }
     return $elements;
   }

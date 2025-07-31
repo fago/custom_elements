@@ -68,6 +68,34 @@ class RenderlessContainerTest extends KernelTestBase {
   }
 
   /**
+   * Tests empty renderless-container in JSON mode.
+   */
+  public function testEmptyRenderlessContainerJson(): void {
+    $container = CustomElement::create('renderless-container');
+
+    // Normalize the container.
+    $normalizer = $this->container->get('custom_elements.normalizer');
+    $normalized = $normalizer->normalize($container);
+
+    // Empty renderless-container should normalize to empty array.
+    $this->assertIsArray($normalized);
+    $this->assertEmpty($normalized);
+  }
+
+  /**
+   * Tests empty renderless-container in markup mode.
+   */
+  public function testEmptyRenderlessContainerMarkup(): void {
+    $container = CustomElement::create('renderless-container');
+
+    // Render the custom element.
+    $markup = $this->renderCustomElement($container);
+
+    // Empty renderless-container should render as empty string.
+    $this->assertEmpty(trim($markup));
+  }
+
+  /**
    * Tests renderless-container in JSON mode (normalization).
    *
    * Note: renderless-container is omitted in JSON mode, only slots are output.

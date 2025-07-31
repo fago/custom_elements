@@ -3,7 +3,6 @@
 namespace Drupal\custom_elements\RenderConverter;
 
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\Element;
 use Drupal\custom_elements\CustomElement;
@@ -21,39 +20,38 @@ class ExperienceBuilderRenderConverter {
    *
    * @param array $render_array
    *   The render array from an XB field.
-   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cache_metadata
-   *   Optional object to collect cache metadata. Pass this to ensure cache
-   *   metadata from empty blocks is not lost.
    *
-   * @return \Drupal\custom_elements\CustomElement|null
-   *   The generated custom element or NULL if nothing to render.
+   * @return \Drupal\custom_elements\CustomElement
+   *   The generated custom element. Returns an empty renderless-container
+   *   if nothing to render, which can carry cache metadata.
    */
-  public function convertRenderArray(array $render_array, ?RefinableCacheableDependencyInterface $cache_metadata = NULL): ?CustomElement {
+  public function convertRenderArray(array $render_array): CustomElement {
+    // Create empty renderless-container to hold cache metadata if needed.
+    $empty_container = CustomElement::create('renderless-container');
+
     // Check access first if present.
     if (isset($render_array['#access']) && $render_array['#access'] instanceof AccessResultInterface) {
-      if ($cache_metadata) {
-        $cache_metadata->addCacheableDependency($render_array['#access']);
-      }
+      $empty_container->addCacheableDependency($render_array['#access']);
       if (!$render_array['#access']->isAllowed()) {
-        return NULL;
+        return $empty_container;
       }
     }
 
     // Process the render array based on its type.
     switch ($render_array['#type'] ?? '') {
       case 'component':
-        return $this->convertComponent($render_array, $cache_metadata);
+        return $this->convertComponent($render_array);
 
       case 'component_container':
-        return $this->convertComponentContainer($render_array, $cache_metadata);
+        return $this->convertComponentContainer($render_array);
 
       default:
         if ($this->isBlockRenderArray($render_array)) {
-          return $this->convertBlockRenderArray($render_array, $cache_metadata);
+          return $this->convertBlockRenderArray($render_array);
         }
 
         // Process render arrays with children (drilling down).
-        return $this->processGeneralRenderArray($render_array, $cache_metadata);
+        return $this->processGeneralRenderArray($render_array);
     }
   }
 
@@ -62,13 +60,11 @@ class ExperienceBuilderRenderConverter {
    *
    * @param array $render_array
    *   The component render array.
-   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cache_metadata
-   *   Optional object to collect cache metadata.
    *
    * @return \Drupal\custom_elements\CustomElement
    *   The custom element.
    */
-  protected function convertComponent(array $render_array, ?RefinableCacheableDependencyInterface $cache_metadata = NULL): CustomElement {
+  protected function convertComponent(array $render_array): CustomElement {
     // Get the custom element tag for this component.
     $tag = $this->getCustomElementTag($render_array);
     $element = CustomElement::create($tag);
@@ -89,7 +85,7 @@ class ExperienceBuilderRenderConverter {
     if (isset($render_array['#slots']) && is_array($render_array['#slots'])) {
       foreach ($render_array['#slots'] as $slot_name => $slot_content) {
         if (is_array($slot_content)) {
-          $slot_element = $this->convertRenderArray($slot_content, $element);
+          $slot_element = $this->convertRenderArray($slot_content);
           $element->setSlotFromCustomElement($slot_name, $slot_element);
         }
       }
@@ -102,22 +98,25 @@ class ExperienceBuilderRenderConverter {
    *
    * @param array $render_array
    *   The component container render array.
-   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cache_metadata
-   *   Optional object to collect cache metadata.
    *
-   * @return \Drupal\custom_elements\CustomElement|null
-   *   The custom element or NULL.
+   * @return \Drupal\custom_elements\CustomElement
+   *   The custom element. Returns empty renderless-container if no component.
    */
-  protected function convertComponentContainer(array $render_array, ?RefinableCacheableDependencyInterface $cache_metadata = NULL): ?CustomElement {
+  protected function convertComponentContainer(array $render_array): CustomElement {
     // If there's a #component key, this is actually a component wrapped in a
     // container.
     if (isset($render_array['#component']) && is_array($render_array['#component'])) {
       // Delegate to the main conversion method which handles all types.
-      return $this->convertRenderArray($render_array['#component'], $cache_metadata);
+      return $this->convertRenderArray($render_array['#component']);
     }
 
-    // If there's no #component key, return NULL.
-    return NULL;
+    // If there's no #component key, return empty renderless-container.
+    $empty = CustomElement::create('renderless-container');
+    // Preserve cache metadata if present.
+    if (isset($render_array['#cache'])) {
+      $empty->addCacheableDependency(BubbleableMetadata::createFromRenderArray($render_array));
+    }
+    return $empty;
   }
 
   /**
@@ -155,13 +154,11 @@ class ExperienceBuilderRenderConverter {
    *
    * @param array $render_array
    *   The render array to process.
-   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cache_metadata
-   *   Optional object to collect cache metadata.
    *
    * @return \Drupal\custom_elements\CustomElement
    *   The converted custom element.
    */
-  protected function processGeneralRenderArray(array $render_array, ?RefinableCacheableDependencyInterface $cache_metadata = NULL): CustomElement {
+  protected function processGeneralRenderArray(array $render_array): CustomElement {
     $children = Element::children($render_array);
 
     // When there is a special type for which we have no mapping, fallback to
@@ -170,36 +167,41 @@ class ExperienceBuilderRenderConverter {
       return CustomElement::createFromRenderArray($render_array);
     }
 
-    // Add cache metadata if present.
-    if (isset($render_array['#cache']) && $cache_metadata) {
-      $cache_metadata->addCacheableDependency(BubbleableMetadata::createFromRenderArray($render_array));
-    }
-
     // Single child with no other properties - simply drill down.
     if (count($children) === 1) {
       $first_child = reset($children);
 
       if (isset($render_array[$first_child]) && is_array($render_array[$first_child])) {
-        return $this->convertRenderArray($render_array[$first_child], $cache_metadata);
+        $child_element = $this->convertRenderArray($render_array[$first_child]);
+        // Add cache metadata if present.
+        if (isset($render_array['#cache'])) {
+          $child_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($render_array));
+        }
+        return $child_element;
       }
+    }
+
+    // For multiple children use renderless-container.
+    $parent_element = CustomElement::create('renderless-container');
+
+    // Add cache metadata if present.
+    if (isset($render_array['#cache'])) {
+      $parent_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($render_array));
     }
 
     $elements = [];
     foreach ($children as $child_key) {
       if (isset($render_array[$child_key]) && is_array($render_array[$child_key])) {
-        $child_element = $this->convertRenderArray($render_array[$child_key], $cache_metadata);
-        if ($child_element) {
-          $elements[$child_key] = $child_element;
-        }
+        $child_element = $this->convertRenderArray($render_array[$child_key]);
+        $elements[] = $child_element;
       }
     }
-    // For multiple children create a renderless-container that cleanly wraps
-    // children in a single element without creating any wrapping JSON
-    // structure.
+
+    // If we have elements, add them to the renderless-container.
     if ($elements) {
-      $parent_element = CustomElement::create('renderless-container');
       $parent_element->setSlotFromNestedElements('default', $elements);
     }
+
     return $parent_element;
   }
 
