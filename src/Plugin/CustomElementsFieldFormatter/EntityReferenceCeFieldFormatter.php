@@ -19,7 +19,8 @@ use Drupal\custom_elements\CustomElementsFieldFormatterBase;
  *   id = "entity_ce_render",
  *   label = @Translation("Custom element: Rendered entity"),
  *   field_types = {
- *     "entity_reference"
+ *     "entity_reference",
+ *     "entity_reference_revisions"
  *   },
  *   weight = -5
  * )

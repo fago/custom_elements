@@ -11,6 +11,8 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\Tests\custom_elements\Traits\TestHelperTrait;
 use Drupal\user\Entity\User;
+use Drupal\paragraphs\Entity\ParagraphsType;
+use Drupal\paragraphs\Entity\Paragraph;
 
 /**
  * Tests rendering of entityreference fields.
@@ -40,6 +42,10 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
     'custom_elements',
     'user',
     'field',
+    'file',
+    'paragraphs',
+    'entity_reference_revisions',
+    'system',
   ];
 
   /**
@@ -48,6 +54,7 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('user');
+    $this->installEntitySchema('paragraph');
   }
 
   /**
@@ -134,6 +141,92 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
         'configuration' => $config + ['mode' => 'full'],
       ])
       ->save();
+  }
+
+  /**
+   * Creates paragraph type, entity_reference_revisions field, CE display.
+   */
+  protected function setupParagraph(): User {
+    // Create paragraph type.
+    ParagraphsType::create([
+      'id' => 'test_paragraph',
+      'label' => 'Test Paragraph',
+    ])->save();
+
+    // Create entity_reference_revisions field storage.
+    $field_storage = FieldStorageConfig::create([
+      'field_name' => 'ref_paragraph',
+      'type' => 'entity_reference_revisions',
+      'cardinality' => 1,
+      'entity_type' => 'user',
+      'settings' => [
+        'target_type' => 'paragraph',
+      ],
+    ]);
+    $field_storage->save();
+
+    // Create field instance.
+    $field = FieldConfig::create([
+      'field_name' => 'ref_paragraph',
+      'entity_type' => 'user',
+      'bundle' => 'user',
+      'label' => 'Referenced paragraph',
+      'settings' => [
+        'handler' => 'default:paragraph',
+        'handler_settings' => [
+          'target_bundles' => [
+            'test_paragraph' => 'test_paragraph',
+          ],
+        ],
+      ],
+    ]);
+    $field->save();
+
+    // Create CE display for paragraph.
+    EntityCeDisplay::create([
+      'targetEntityType' => 'paragraph',
+      'customElementName' => 'test-paragraph',
+      'bundle' => 'test_paragraph',
+      'mode' => 'default',
+    ])
+      ->setComponent('id', [
+        'field_name' => 'id',
+        'is_slot' => FALSE,
+        'formatter' => 'auto',
+      ])
+      ->save();
+
+    // Create CE config for user with paragraph reference field.
+    EntityCeDisplay::create([
+      'targetEntityType' => 'user',
+      'customElementName' => 'user',
+      'bundle' => 'user',
+      'mode' => 'default',
+    ])
+      ->setComponent('name', [
+        'field_name' => 'name',
+        'is_slot' => FALSE,
+        'formatter' => 'flattened',
+      ])
+      ->setComponent('ref-paragraph', [
+        'field_name' => 'ref_paragraph',
+        'is_slot' => TRUE,
+        'formatter' => 'entity_ce_render',
+        'configuration' => [
+          'mode' => 'full',
+        ],
+      ])
+      ->save();
+
+    // Create paragraph.
+    $paragraph = Paragraph::create([
+      'type' => 'test_paragraph',
+    ]);
+    $paragraph->save();
+
+    // Create user with paragraph reference.
+    $user = $this->createUser([], 'paragraph_user', FALSE, ['ref_paragraph' => $paragraph]);
+    return $user;
   }
 
   /**
@@ -284,6 +377,26 @@ EOF;
 <user name="referrer" ref-user-name="target"></user>
 EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $tested_markup = $this->renderCustomElement($custom_element);
+    $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * Tests output for an entity_reference_revisions field with paragraph.
+   */
+  public function testParagraphReferenceRevisions() {
+    $user = $this->setupParagraph();
+
+    // Get the paragraph ID for assertions.
+    $paragraph_id = $user->get('ref_paragraph')->entity->id();
+
+    // Test slot rendering - paragraph should render as child element with slot.
+    $expected_markup = <<<EOF
+<user name="paragraph_user">
+  <test-paragraph id="$paragraph_id" slot="ref-paragraph"></test-paragraph>
+</user>
+EOF;
+    $custom_element = $this->getCustomElementGenerator()->generate($user, 'default');
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
   }
