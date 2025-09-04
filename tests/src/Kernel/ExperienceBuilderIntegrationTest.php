@@ -198,6 +198,10 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
      * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter
      */
     $converter = $this->container->get('custom_elements.experience_builder_render_converter');
+
+    // Configure this SDC to be rendered as custom element (not twig).
+    $converter->setSdcCustomElementComponents(['sdc.xb_test_sdc.props-no-slots']);
+
     $custom_element = $converter->convertRenderArray($xb_render_array);
 
     // Verify we get a renderless-container for multiple components.
@@ -227,6 +231,50 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
       'custom_element' => $custom_element,
       'normalized' => $normalized,
     ]);
+
+    // TEST SDC TWIG RENDERING: Reuse existing node to test twig rendering.
+    // Switch all components to twig rendering.
+    $converter->setSdcCustomElementComponents(['sdc.xb_test_sdc.props-no-slots'], FALSE);
+
+    // Convert the same render array with twig rendering.
+    $twig_elements = $converter->convertRenderArray($xb_render_array);
+
+    // Should still be a renderless-container with three components.
+    $this->assertEquals('renderless-container', $twig_elements->getTag());
+
+    // Get the slots directly from the container to check structure.
+    $container_slots = $twig_elements->getSlots();
+    $this->assertArrayHasKey('default', $container_slots, 'Container should have default slot');
+    $this->assertCount(3, $container_slots['default'], 'Container should have 3 elements');
+
+    // Verify each component in the container.
+    foreach ([0 => 'First', 1 => 'Second', 2 => 'Third'] as $index => $prefix) {
+      $component_element = $container_slots['default'][$index]['content'];
+      $this->assertInstanceOf(CustomElement::class, $component_element);
+      $this->assertEquals('drupal-markup', $component_element->getTag(),
+        "Component $index should be drupal-markup for twig rendering");
+
+      // Get the rendered content from the drupal-markup element.
+      $slot = $component_element->getSlot('default');
+      $this->assertNotEmpty($slot, "Component $index should have default slot");
+
+      $html = (string) $slot['content'];
+
+      // Verify the heading prop is rendered correctly in the twig template.
+      $this->assertStringContainsString("{$prefix} Component", $html,
+        "Twig-rendered HTML should contain heading prop value: {$prefix} Component");
+
+      // Verify the component ID attribute is present.
+      $this->assertStringContainsString('data-component-id="xb_test_sdc:props-no-slots"', $html,
+        'Twig-rendered HTML should have component ID attribute');
+
+      // Verify the heading is rendered in an h1 tag (from the SDC template).
+      $this->assertMatchesRegularExpression(
+        '/<h1[^>]*>' . preg_quote("{$prefix} Component", '/') . '<\/h1>/',
+        $html,
+        "The heading prop should be rendered inside an h1 tag"
+      );
+    }
   }
 
   /**
@@ -299,6 +347,13 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
      * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter
      */
     $converter = $this->container->get('custom_elements.experience_builder_render_converter');
+
+    // FIRST TEST: Configure SDCs to be rendered as custom elements (not twig).
+    $converter->setSdcCustomElementComponents([
+      'sdc.xb_test_sdc.two_column',
+      'sdc.xb_test_sdc.props-no-slots',
+    ]);
+
     $custom_element = $converter->convertRenderArray($xb_render_array);
 
     $this->debug(
@@ -333,6 +388,58 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     $this->assertInstanceOf(CustomElement::class, $column_two_content);
     $this->assertEquals('xb-test-sdc-props-no-slots', $column_two_content->getTag());
     $this->assertEquals('Second Column Heading', $column_two_content->getAttribute('heading'));
+
+    // SECOND TEST: Now test with all components rendered via twig.
+    // Clear the custom element configuration to render all SDCs via twig.
+    $converter->setSdcCustomElementComponents([
+      'sdc.xb_test_sdc.two_column',
+      'sdc.xb_test_sdc.props-no-slots',
+    ], FALSE);
+
+    // Convert the same render array with twig rendering for all components.
+    $twig_rendered_element = $converter->convertRenderArray($xb_render_array);
+
+    $this->debug(
+          '/tmp/xb_twig_conversion_debug.json', [
+            'render_array' => $xb_render_array,
+            'twig_rendered_element' => $twig_rendered_element,
+          ]
+      );
+
+    // The root element should be drupal-markup containing the rendered twig.
+    $this->assertInstanceOf(CustomElement::class, $twig_rendered_element);
+    $this->assertEquals('drupal-markup', $twig_rendered_element->getTag(),
+      'Root element should be drupal-markup when rendering via twig');
+
+    // Get the rendered HTML content.
+    $slot = $twig_rendered_element->getSlot('default');
+    $this->assertNotEmpty($slot, 'drupal-markup should have default slot');
+
+    $html = (string) $slot['content'];
+
+    // Verify the two-column structure is present in the HTML.
+    $this->assertStringContainsString('class="column-one width-50"', $html,
+      'Twig-rendered HTML should contain column-one with correct width');
+    $this->assertStringContainsString('class="column-two width-50"', $html,
+      'Twig-rendered HTML should contain column-two with correct width');
+
+    // Verify the headings from the nested components are rendered.
+    $this->assertStringContainsString('First Column Heading', $html,
+      'First column heading should be present in twig-rendered HTML');
+    $this->assertStringContainsString('Second Column Heading', $html,
+      'Second column heading should be present in twig-rendered HTML');
+
+    // Verify the nested components are rendered with their h1 tags.
+    $this->assertMatchesRegularExpression(
+      '/<h1[^>]*>First Column Heading<\/h1>/',
+      $html,
+      'First column heading should be in an h1 tag'
+    );
+    $this->assertMatchesRegularExpression(
+      '/<h1[^>]*>Second Column Heading<\/h1>/',
+      $html,
+      'Second column heading should be in an h1 tag'
+    );
   }
 
   /**
@@ -404,6 +511,15 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
      * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter
      */
     $converter = $this->container->get('custom_elements.experience_builder_render_converter');
+
+    // Configure SDCs to be rendered as custom elements (not twig).
+    // Note: block.system_powered_by_block is not an SDC, so it doesn't
+    // need configuration.
+    $converter->setSdcCustomElementComponents([
+      'sdc.xb_test_sdc.two_column',
+      'sdc.xb_test_sdc.props-no-slots',
+    ]);
+
     $custom_element = $converter->convertRenderArray($xb_render_array);
 
     $this->debug(
@@ -481,6 +597,11 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
         'formatter' => 'experience_builder',
       ])
       ->save();
+
+    // Configure the converter to render this SDC as custom element for test.
+    /** @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter */
+    $converter = $this->container->get('custom_elements.experience_builder_render_converter');
+    $converter->setSdcCustomElementComponents(['sdc.xb_test_sdc.props-no-slots']);
 
     // Generate the custom element using the CE display.
     $custom_element = $this->getCustomElementGenerator()

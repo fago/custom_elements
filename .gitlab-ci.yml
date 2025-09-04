@@ -74,3 +74,9 @@ phpunit (previous major):
   before_script:
     # Remove XB integration test file to avoid PHP fatal errors from missing traits.
     - rm -f web/modules/custom/custom_elements/tests/src/Kernel/ExperienceBuilderIntegrationTest.php
+
+# Skip XB-specific tests in PHPStan for these variants
+phpstan (previous major):
+  before_script:
+    # Remove XB integration test file to avoid PHPStan errors from missing XB classes.
+    - rm -f web/modules/custom/custom_elements/tests/src/Kernel/ExperienceBuilderIntegrationTest.php

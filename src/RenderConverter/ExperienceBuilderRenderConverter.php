@@ -16,6 +16,17 @@ class ExperienceBuilderRenderConverter {
   use CustomElementsBlockRenderHelperTrait;
 
   /**
+   * SDC component IDs that should be rendered as custom elements.
+   *
+   * By default, SDCs are rendered via twig. This associative array maps
+   * component IDs to TRUE for SDCs that should be converted to custom
+   * elements instead.
+   *
+   * @var array<string, bool>
+   */
+  protected $sdcCustomElementComponents = [];
+
+  /**
    * Converts an XB field render array to a custom elements tree.
    *
    * @param array $render_array
@@ -56,6 +67,72 @@ class ExperienceBuilderRenderConverter {
   }
 
   /**
+   * Normalizes a component ID to "module:component" format.
+   *
+   * @param string $component_id
+   *   The component ID to normalize.
+   *
+   * @return string
+   *   The normalized component ID in "module:component" format.
+   */
+  private function normalizeComponentId(string $component_id): string {
+    // Transform 'sdc.module.component' -> 'module:component'.
+    if (str_starts_with($component_id, 'sdc.')) {
+      return preg_replace('/^sdc\.([^.]+)\.(.+)$/', '$1:$2', $component_id);
+    }
+    return $component_id;
+  }
+
+  /**
+   * Sets which SDC components should be rendered as custom elements.
+   *
+   * This is useful for overriding SDCs regular twig-based rendering with a
+   * custom elements based rendering approach. Can be called multiple times
+   * to add or remove components.
+   *
+   * @param string[] $component_ids
+   *   Array of SDC component IDs to configure.
+   * @param bool $enable
+   *   TRUE to render as custom element, FALSE to render via twig (default).
+   */
+  public function setSdcCustomElementComponents(array $component_ids, bool $enable = TRUE): void {
+    foreach ($component_ids as $component_id) {
+      // Normalize to "module:component" format for internal storage.
+      $normalized_id = $this->normalizeComponentId($component_id);
+
+      if ($enable) {
+        $this->sdcCustomElementComponents[$normalized_id] = TRUE;
+      }
+      else {
+        unset($this->sdcCustomElementComponents[$normalized_id]);
+      }
+    }
+  }
+
+  /**
+   * Determines if an SDC component should be rendered as a custom element.
+   *
+   * @param string $component_id
+   *   The component ID to check.
+   *
+   * @return bool
+   *   TRUE if the component should be rendered as a custom element, FALSE if
+   *   it should be rendered via twig.
+   */
+  protected function shouldRenderSdcAsCustomElement(string $component_id): bool {
+    // Normalize component ID to "module:component" format.
+    $normalized_id = $this->normalizeComponentId($component_id);
+
+    // Non-SDC components (those without ':') always render as custom elements.
+    if (!str_contains($normalized_id, ':')) {
+      return TRUE;
+    }
+
+    // SDC components render via twig by default, unless explicitly configured.
+    return isset($this->sdcCustomElementComponents[$normalized_id]);
+  }
+
+  /**
    * Converts a component render array to custom element.
    *
    * @param array $render_array
@@ -65,6 +142,13 @@ class ExperienceBuilderRenderConverter {
    *   The custom element.
    */
   protected function convertComponent(array $render_array): CustomElement {
+    $component_id = $render_array['#component'] ?? ($render_array['#component_id'] ?? '');
+
+    // Check if this SDC should be rendered via twig or as custom element.
+    if (!$this->shouldRenderSdcAsCustomElement($component_id)) {
+      return $this->renderSdcComponentAsTwig($render_array);
+    }
+
     // Get the custom element tag for this component.
     $tag = $this->getCustomElementTag($render_array);
     $element = CustomElement::create($tag);
@@ -117,6 +201,29 @@ class ExperienceBuilderRenderConverter {
       $empty->addCacheableDependency(BubbleableMetadata::createFromRenderArray($render_array));
     }
     return $empty;
+  }
+
+  /**
+   * Renders an SDC component using twig.
+   *
+   * @param array $render_array
+   *   The component render array.
+   *
+   * @return \Drupal\custom_elements\CustomElement
+   *   The custom element wrapping the twig-rendered content.
+   */
+  protected function renderSdcComponentAsTwig(array $render_array): CustomElement {
+    // Create a drupal-markup element to wrap the rendered content.
+    $markup_element = CustomElement::create('drupal-markup');
+
+    // Use setSlotFromRenderArray which handles rendering internally.
+    // This renders the SDC component via Drupal's render system and
+    // sets it as the default slot content.
+    // For now, we keep the #slots untouched and let them render as is.
+    $markup_element->setSlotFromRenderArray('default', $render_array);
+
+    // Cache metadata is preserved automatically by setSlotFromRenderArray.
+    return $markup_element;
   }
 
   /**
