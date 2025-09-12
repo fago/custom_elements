@@ -6,20 +6,20 @@ namespace Drupal\Tests\custom_elements\Kernel;
 
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
-use Drupal\experience_builder\Entity\Component;
+use Drupal\canvas\Entity\Component;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\Tests\custom_elements\Traits\TestDebugHelperTrait;
-use Drupal\Tests\experience_builder\Traits\GenerateComponentConfigTrait;
+use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
 use Drupal\Tests\node\Traits\ContentTypeCreationTrait;
 use Drupal\Tests\node\Traits\NodeCreationTrait;
 
 /**
- * Tests integration between Custom Elements and Experience Builder.
+ * Tests integration between Custom Elements and Canvas.
  */
-class ExperienceBuilderIntegrationTest extends KernelTestBase {
+class CanvasIntegrationTest extends KernelTestBase {
 
   use ContentTypeCreationTrait;
   use TestDebugHelperTrait;
@@ -67,9 +67,9 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     'block',
     'sdc',
     'custom_elements',
-    'experience_builder',
-    'xb_test_sdc',
-    'xb_test_rendering',
+    'canvas',
+    'canvas_test_sdc',
+    'canvas_test_rendering',
   ];
 
   /**
@@ -83,22 +83,22 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     $this->installEntitySchema('node');
     $this->installConfig(['system', 'field', 'node', 'filter', 'editor']);
 
-    // Install Experience Builder config.
-    $this->installConfig(['experience_builder']);
+    // Install Canvas config.
+    $this->installConfig(['canvas']);
 
     // Create a content type.
     $this->createContentType(['type' => 'article', 'name' => 'Article']);
 
-    // Create XB component tree field.
+    // Create Canvas component tree field.
     $this->createComponentTreeField('node', 'article');
 
-    // Generate component config for XB components.
+    // Generate component config for Canvas components.
     $this->generateComponentConfig();
 
     // Debug: List all available components.
     $components = Component::loadMultiple();
     $this->debug(
-          '/tmp/xb_available_components.json', [
+          '/tmp/canvas_available_components.json', [
             'component_ids' => array_keys($components),
             'component_details' => array_map(
               function ($c) {
@@ -141,17 +141,17 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
   }
 
   /**
-   * Tests basic XB component conversion with multiple components.
+   * Tests basic Canvas component conversion with multiple components.
    */
-  public function testXbBasicComponentConversion(): void {
-    // Create a node with three XB components.
+  public function testCanvasBasicComponentConversion(): void {
+    // Create a node with three Canvas components.
     $node = Node::create([
       'type' => 'article',
       'title' => 'Test Node',
       'field_component_tree' => [
         [
           'uuid' => 'aaaaaaaa-1111-2222-3333-444444444444',
-          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_id' => 'sdc.canvas_test_sdc.props-no-slots',
           'component_version' => 'active',
           'inputs' => [
             'heading' => [
@@ -163,7 +163,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
         ],
         [
           'uuid' => 'bbbbbbbb-1111-2222-3333-444444444444',
-          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_id' => 'sdc.canvas_test_sdc.props-no-slots',
           'component_version' => 'active',
           'inputs' => [
             'heading' => [
@@ -175,7 +175,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
         ],
         [
           'uuid' => 'cccccccc-1111-2222-3333-444444444444',
-          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_id' => 'sdc.canvas_test_sdc.props-no-slots',
           'component_version' => 'active',
           'inputs' => [
             'heading' => [
@@ -189,20 +189,20 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     ]);
     $node->save();
 
-    // Get the XB field render array.
+    // Get the Canvas field render array.
     $field_items = $node->get('field_component_tree');
-    $xb_render_array = $field_items->toRenderable($node);
-    $this->assertIsArray($xb_render_array, 'XB should return render array');
+    $canvas_render_array = $field_items->toRenderable($node);
+    $this->assertIsArray($canvas_render_array, 'Canvas should return render array');
 
     /**
-     * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter
+     * @var \Drupal\custom_elements\RenderConverter\CanvasRenderConverter $converter
      */
-    $converter = $this->container->get('custom_elements.experience_builder_render_converter');
+    $converter = $this->container->get('custom_elements.canvas_render_converter');
 
     // Configure this SDC to be rendered as custom element (not twig).
-    $converter->setSdcCustomElementComponents(['sdc.xb_test_sdc.props-no-slots']);
+    $converter->setSdcCustomElementComponents(['sdc.canvas_test_sdc.props-no-slots']);
 
-    $custom_element = $converter->convertRenderArray($xb_render_array);
+    $custom_element = $converter->convertRenderArray($canvas_render_array);
 
     // Verify we get a renderless-container for multiple components.
     $this->assertInstanceOf(CustomElement::class, $custom_element);
@@ -217,27 +217,27 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     $this->assertCount(3, $normalized, 'Normalized output should have 3 components');
 
     // Verify each component in the flat array.
-    $this->assertEquals('xb-test-sdc-props-no-slots', $normalized[0]['element']);
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $normalized[0]['element']);
     $this->assertEquals('First Component', $normalized[0]['heading']);
 
-    $this->assertEquals('xb-test-sdc-props-no-slots', $normalized[1]['element']);
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $normalized[1]['element']);
     $this->assertEquals('Second Component', $normalized[1]['heading']);
 
-    $this->assertEquals('xb-test-sdc-props-no-slots', $normalized[2]['element']);
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $normalized[2]['element']);
     $this->assertEquals('Third Component', $normalized[2]['heading']);
 
-    $this->debug('/tmp/xb_conversion_test.json', [
-      'render_array' => $xb_render_array,
+    $this->debug('/tmp/canvas_conversion_test.json', [
+      'render_array' => $canvas_render_array,
       'custom_element' => $custom_element,
       'normalized' => $normalized,
     ]);
 
     // TEST SDC TWIG RENDERING: Reuse existing node to test twig rendering.
     // Switch all components to twig rendering.
-    $converter->setSdcCustomElementComponents(['sdc.xb_test_sdc.props-no-slots'], FALSE);
+    $converter->setSdcCustomElementComponents(['sdc.canvas_test_sdc.props-no-slots'], FALSE);
 
     // Convert the same render array with twig rendering.
-    $twig_elements = $converter->convertRenderArray($xb_render_array);
+    $twig_elements = $converter->convertRenderArray($canvas_render_array);
 
     // Should still be a renderless-container with three components.
     $this->assertEquals('renderless-container', $twig_elements->getTag());
@@ -265,7 +265,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
         "Twig-rendered HTML should contain heading prop value: {$prefix} Component");
 
       // Verify the component ID attribute is present.
-      $this->assertStringContainsString('data-component-id="xb_test_sdc:props-no-slots"', $html,
+      $this->assertStringContainsString('data-component-id="canvas_test_sdc:props-no-slots"', $html,
         'Twig-rendered HTML should have component ID attribute');
 
       // Verify the heading is rendered in an h1 tag (from the SDC template).
@@ -278,11 +278,11 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
   }
 
   /**
-   * Tests conversion of nested XB components with two column layout.
+   * Tests conversion of nested Canvas components with two column layout.
    */
-  public function testXbNestedComponentConversion(): void {
+  public function testCanvasNestedComponentConversion(): void {
     // Create a node with the actual two_column component from
-    // Experience Builder.
+    // Canvas.
     $node = Node::create(
           [
             'type' => 'article',
@@ -291,7 +291,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
           // Two-column layout as root component.
           [
             'uuid' => '11111111-2222-3333-4444-555555555555',
-            'component_id' => 'sdc.xb_test_sdc.two_column',
+            'component_id' => 'sdc.canvas_test_sdc.two_column',
             'component_version' => 'active',
             'inputs' => [
               'width' => [
@@ -304,7 +304,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
           // First column content - a simple props component.
           [
             'uuid' => '22222222-3333-4444-5555-666666666666',
-            'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+            'component_id' => 'sdc.canvas_test_sdc.props-no-slots',
             'component_version' => 'active',
             'parent_uuid' => '11111111-2222-3333-4444-555555555555',
             'slot' => 'column_one',
@@ -319,7 +319,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
           // Second column content - another props component.
           [
             'uuid' => '33333333-4444-5555-6666-777777777777',
-            'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+            'component_id' => 'sdc.canvas_test_sdc.props-no-slots',
             'component_version' => 'active',
             'parent_uuid' => '11111111-2222-3333-4444-555555555555',
             'slot' => 'column_two',
@@ -336,36 +336,36 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
       );
     $node->save();
 
-    // Get the XB field render array.
+    // Get the Canvas field render array.
     $field_items = $node->get('field_component_tree');
-    $xb_render_array = $field_items->toRenderable($node);
+    $canvas_render_array = $field_items->toRenderable($node);
 
-    $this->debug('/tmp/xb_debug_full.json', $xb_render_array);
+    $this->debug('/tmp/canvas_debug_full.json', $canvas_render_array);
 
     // Convert to custom element and see what happens.
     /**
-     * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter
+     * @var \Drupal\custom_elements\RenderConverter\CanvasRenderConverter $converter
      */
-    $converter = $this->container->get('custom_elements.experience_builder_render_converter');
+    $converter = $this->container->get('custom_elements.canvas_render_converter');
 
     // FIRST TEST: Configure SDCs to be rendered as custom elements (not twig).
     $converter->setSdcCustomElementComponents([
-      'sdc.xb_test_sdc.two_column',
-      'sdc.xb_test_sdc.props-no-slots',
+      'sdc.canvas_test_sdc.two_column',
+      'sdc.canvas_test_sdc.props-no-slots',
     ]);
 
-    $custom_element = $converter->convertRenderArray($xb_render_array);
+    $custom_element = $converter->convertRenderArray($canvas_render_array);
 
     $this->debug(
-          '/tmp/xb_conversion_debug.json', [
-            'render_array' => $xb_render_array,
+          '/tmp/canvas_conversion_debug.json', [
+            'render_array' => $canvas_render_array,
             'custom_element' => $custom_element,
           ]
       );
 
     // Verify the two column component was converted.
     $this->assertInstanceOf(CustomElement::class, $custom_element);
-    $this->assertEquals('xb-test-sdc-two-column', $custom_element->getTag());
+    $this->assertEquals('canvas-test-sdc-two-column', $custom_element->getTag());
 
     // Verify the width prop was converted.
     $this->assertEquals(50, $custom_element->getAttribute('width'));
@@ -379,29 +379,29 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     $this->assertNotEmpty($slots['column-one']);
     $column_one_content = $slots['column-one'][0]['content'];
     $this->assertInstanceOf(CustomElement::class, $column_one_content);
-    $this->assertEquals('xb-test-sdc-props-no-slots', $column_one_content->getTag());
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $column_one_content->getTag());
     $this->assertEquals('First Column Heading', $column_one_content->getAttribute('heading'));
 
     // Verify content in column two.
     $this->assertNotEmpty($slots['column-two']);
     $column_two_content = $slots['column-two'][0]['content'];
     $this->assertInstanceOf(CustomElement::class, $column_two_content);
-    $this->assertEquals('xb-test-sdc-props-no-slots', $column_two_content->getTag());
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $column_two_content->getTag());
     $this->assertEquals('Second Column Heading', $column_two_content->getAttribute('heading'));
 
     // SECOND TEST: Now test with all components rendered via twig.
     // Clear the custom element configuration to render all SDCs via twig.
     $converter->setSdcCustomElementComponents([
-      'sdc.xb_test_sdc.two_column',
-      'sdc.xb_test_sdc.props-no-slots',
+      'sdc.canvas_test_sdc.two_column',
+      'sdc.canvas_test_sdc.props-no-slots',
     ], FALSE);
 
     // Convert the same render array with twig rendering for all components.
-    $twig_rendered_element = $converter->convertRenderArray($xb_render_array);
+    $twig_rendered_element = $converter->convertRenderArray($canvas_render_array);
 
     $this->debug(
-          '/tmp/xb_twig_conversion_debug.json', [
-            'render_array' => $xb_render_array,
+          '/tmp/canvas_twig_conversion_debug.json', [
+            'render_array' => $canvas_render_array,
             'twig_rendered_element' => $twig_rendered_element,
           ]
       );
@@ -443,12 +443,12 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
   }
 
   /**
-   * Tests conversion of real Drupal block plugins (dynamic components) in XB.
+   * Tests real Drupal block plugins (dynamic components) in Canvas.
    *
    * Tests that blocks render as drupal-markup elements and cache metadata
    * is preserved.
    */
-  public function testXbBlockComponent(): void {
+  public function testCanvasBlockComponent(): void {
     // Create a node with a two-column layout containing the "Powered by
     // Drupal" block.
     $node = Node::create(
@@ -459,7 +459,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
           // Two-column layout as root component.
           [
             'uuid' => '77777777-8888-9999-aaaa-bbbbbbbbbbbb',
-            'component_id' => 'sdc.xb_test_sdc.two_column',
+            'component_id' => 'sdc.canvas_test_sdc.two_column',
             'component_version' => 'active',
             'inputs' => [
               'width' => [
@@ -484,7 +484,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
           // A heading component in the second column.
           [
             'uuid' => '99999999-aaaa-bbbb-cccc-dddddddddddd',
-            'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+            'component_id' => 'sdc.canvas_test_sdc.props-no-slots',
             'component_version' => 'active',
             'parent_uuid' => '77777777-8888-9999-aaaa-bbbbbbbbbbbb',
             'slot' => 'column_two',
@@ -501,37 +501,37 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
       );
     $node->save();
 
-    // Get the XB field render array.
+    // Get the Canvas field render array.
     $field_items = $node->get('field_component_tree');
-    $xb_render_array = $field_items->toRenderable($node);
+    $canvas_render_array = $field_items->toRenderable($node);
 
-    $this->debug('/tmp/xb_block_debug.json', $xb_render_array);
+    $this->debug('/tmp/canvas_block_debug.json', $canvas_render_array);
 
     /**
-     * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter
+     * @var \Drupal\custom_elements\RenderConverter\CanvasRenderConverter $converter
      */
-    $converter = $this->container->get('custom_elements.experience_builder_render_converter');
+    $converter = $this->container->get('custom_elements.canvas_render_converter');
 
     // Configure SDCs to be rendered as custom elements (not twig).
     // Note: block.system_powered_by_block is not an SDC, so it doesn't
     // need configuration.
     $converter->setSdcCustomElementComponents([
-      'sdc.xb_test_sdc.two_column',
-      'sdc.xb_test_sdc.props-no-slots',
+      'sdc.canvas_test_sdc.two_column',
+      'sdc.canvas_test_sdc.props-no-slots',
     ]);
 
-    $custom_element = $converter->convertRenderArray($xb_render_array);
+    $custom_element = $converter->convertRenderArray($canvas_render_array);
 
     $this->debug(
-          '/tmp/xb_block_conversion.json', [
-            'render_array' => $xb_render_array,
+          '/tmp/canvas_block_conversion.json', [
+            'render_array' => $canvas_render_array,
             'custom_element' => $custom_element,
           ]
       );
 
     // Verify the root structure.
     $this->assertInstanceOf(CustomElement::class, $custom_element);
-    $this->assertEquals('xb-test-sdc-two-column', $custom_element->getTag());
+    $this->assertEquals('canvas-test-sdc-two-column', $custom_element->getTag());
 
     // Get the block element from column one.
     $slots = $custom_element->getSlots();
@@ -546,31 +546,31 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
 
     // Verify cache metadata is preserved on the custom element.
     $cache_tags = $block_element->getCacheTags();
-    $this->assertContains('config:experience_builder.component.block.system_powered_by_block', $cache_tags, 'Block cache tags should be preserved');
+    $this->assertContains('config:canvas.component.block.system_powered_by_block', $cache_tags, 'Block cache tags should be preserved');
 
     // Verify the heading in column two renders normally.
     $heading_element = $slots['column-two'][0]['content'];
-    $this->assertEquals('xb-test-sdc-props-no-slots', $heading_element->getTag());
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $heading_element->getTag());
     $this->assertEquals('Content alongside the block', $heading_element->getAttribute('heading'));
   }
 
   /**
-   * Tests the Experience Builder field formatter with entity CE display.
+   * Tests the Canvas field formatter with entity CE display.
    */
-  public function testExperienceBuilderFormatter(): void {
-    // Create a node with XB content.
+  public function testCanvasFormatter(): void {
+    // Create a node with Canvas content.
     $node = Node::create([
       'type' => 'article',
-      'title' => 'Test XB Formatter',
+      'title' => 'Test Canvas Formatter',
       'field_component_tree' => [
         [
           'uuid' => '12345678-formatter-test',
-          'component_id' => 'sdc.xb_test_sdc.props-no-slots',
+          'component_id' => 'sdc.canvas_test_sdc.props-no-slots',
           'component_version' => 'active',
           'inputs' => [
             'heading' => [
               'sourceType' => 'static:field_item:string',
-              'value' => 'XB Component Heading',
+              'value' => 'Canvas Component Heading',
               'expression' => 'ℹ︎string␟value',
             ],
           ],
@@ -579,7 +579,7 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
     ]);
     $node->save();
 
-    // Configure CE display for node with XB field as slot.
+    // Configure CE display for node with Canvas field as slot.
     EntityCeDisplay::create([
       'targetEntityType' => 'node',
       'customElementName' => 'article',
@@ -594,14 +594,14 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
       ->setComponent('xb_content', [
         'field_name' => 'field_component_tree',
         'is_slot' => TRUE,
-        'formatter' => 'experience_builder',
+        'formatter' => 'canvas',
       ])
       ->save();
 
     // Configure the converter to render this SDC as custom element for test.
-    /** @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter $converter */
-    $converter = $this->container->get('custom_elements.experience_builder_render_converter');
-    $converter->setSdcCustomElementComponents(['sdc.xb_test_sdc.props-no-slots']);
+    /** @var \Drupal\custom_elements\RenderConverter\CanvasRenderConverter $converter */
+    $converter = $this->container->get('custom_elements.canvas_render_converter');
+    $converter->setSdcCustomElementComponents(['sdc.canvas_test_sdc.props-no-slots']);
 
     // Generate the custom element using the CE display.
     $custom_element = $this->getCustomElementGenerator()
@@ -609,39 +609,39 @@ class ExperienceBuilderIntegrationTest extends KernelTestBase {
 
     // Verify the node is rendered as custom element.
     $this->assertEquals('article', $custom_element->getTag());
-    $this->assertEquals('Test XB Formatter', $custom_element->getAttribute('title'));
+    $this->assertEquals('Test Canvas Formatter', $custom_element->getAttribute('title'));
 
-    // Verify XB content was added as slot.
+    // Verify Canvas content was added as slot.
     $slots = $custom_element->getSlots();
     $this->assertArrayHasKey('xb-content', $slots);
     $this->assertNotEmpty($slots['xb-content']);
 
-    $xb_element = $slots['xb-content'][0]['content'];
-    $this->assertInstanceOf(CustomElement::class, $xb_element);
-    $this->assertEquals('xb-test-sdc-props-no-slots', $xb_element->getTag());
-    $this->assertEquals('XB Component Heading', $xb_element->getAttribute('heading'));
+    $canvas_element = $slots['xb-content'][0]['content'];
+    $this->assertInstanceOf(CustomElement::class, $canvas_element);
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $canvas_element->getTag());
+    $this->assertEquals('Canvas Component Heading', $canvas_element->getAttribute('heading'));
 
     // Test formatter as attribute by updating the CE display.
     EntityCeDisplay::load('node.article.default')
       ->setComponent('xb_data', [
         'field_name' => 'field_component_tree',
         'is_slot' => FALSE,
-        'formatter' => 'experience_builder',
+        'formatter' => 'canvas',
       ])
       ->removeComponent('xb_content')
       ->save();
 
-    // Generate custom element with XB as attribute.
+    // Generate custom element with Canvas as attribute.
     $custom_element2 = $this->getCustomElementGenerator()
       ->generate($node, 'default');
 
     // Verify normalized data was added as attribute.
-    $xb_data = $custom_element2->getAttribute('xb-data');
-    $this->assertNotNull($xb_data, 'XB data attribute should be set');
-    $this->assertIsArray($xb_data);
-    $this->assertEquals('xb-test-sdc-props-no-slots', $xb_data['element']);
-    $this->assertArrayHasKey('heading', $xb_data);
-    $this->assertEquals('XB Component Heading', $xb_data['heading']);
+    $canvas_data = $custom_element2->getAttribute('xb-data');
+    $this->assertNotNull($canvas_data, 'Canvas data attribute should be set');
+    $this->assertIsArray($canvas_data);
+    $this->assertEquals('canvas-test-sdc-props-no-slots', $canvas_data['element']);
+    $this->assertArrayHasKey('heading', $canvas_data);
+    $this->assertEquals('Canvas Component Heading', $canvas_data['heading']);
 
     // Verify the slot was removed.
     $slots2 = $custom_element2->getSlots();

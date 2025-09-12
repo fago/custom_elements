@@ -8,29 +8,29 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementNormalizer;
 use Drupal\custom_elements\CustomElementsFieldFormatterBase;
-use Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter;
+use Drupal\custom_elements\RenderConverter\CanvasRenderConverter;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Plugin implementation of the 'experience_builder' formatter.
+ * Plugin implementation of the 'canvas' formatter.
  *
  * @CustomElementsFieldFormatter(
- *   id = "experience_builder",
- *   label = @Translation("Experience Builder: Component tree"),
+ *   id = "canvas",
+ *   label = @Translation("Canvas: Component tree"),
  *   field_types = {
  *     "component_tree"
  *   },
  *   weight = -10
  * )
  */
-class ExperienceBuilderFormatter extends CustomElementsFieldFormatterBase implements ContainerFactoryPluginInterface {
+class CanvasFormatter extends CustomElementsFieldFormatterBase implements ContainerFactoryPluginInterface {
 
   /**
-   * The Experience Builder render converter service.
+   * The Canvas render converter service.
    *
-   * @var \Drupal\custom_elements\RenderConverter\ExperienceBuilderRenderConverter
+   * @var \Drupal\custom_elements\RenderConverter\CanvasRenderConverter
    */
-  protected $xbConverter;
+  protected $canvasConverter;
 
   /**
    * The custom elements normalizer service.
@@ -42,9 +42,9 @@ class ExperienceBuilderFormatter extends CustomElementsFieldFormatterBase implem
   /**
    * {@inheritdoc}
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, ExperienceBuilderRenderConverter $xb_converter, CustomElementNormalizer $normalizer) {
+  public function __construct(array $configuration, $plugin_id, $plugin_definition, CanvasRenderConverter $canvas_converter, CustomElementNormalizer $normalizer) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->xbConverter = $xb_converter;
+    $this->canvasConverter = $canvas_converter;
     $this->normalizer = $normalizer;
   }
 
@@ -56,7 +56,7 @@ class ExperienceBuilderFormatter extends CustomElementsFieldFormatterBase implem
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('custom_elements.experience_builder_render_converter'),
+      $container->get('custom_elements.canvas_render_converter'),
       $container->get('custom_elements.normalizer')
     );
   }
@@ -67,10 +67,10 @@ class ExperienceBuilderFormatter extends CustomElementsFieldFormatterBase implem
   public function build(FieldItemListInterface $items, CustomElement $custom_element, $langcode = NULL) {
     // Get the render array from the field items.
     $entity = $items->getEntity();
-    $xb_render_array = $items->toRenderable($entity);
+    $canvas_render_array = $items->toRenderable($entity);
 
-    // Convert the XB render array to custom elements.
-    $converted_element = $this->xbConverter->convertRenderArray($xb_render_array, $custom_element);
+    // Convert the Canvas render array to custom elements.
+    $converted_element = $this->canvasConverter->convertRenderArray($canvas_render_array, $custom_element);
 
     if ($converted_element) {
       if ($this->isSlot()) {

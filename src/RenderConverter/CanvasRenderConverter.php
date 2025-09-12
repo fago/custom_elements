@@ -9,9 +9,9 @@ use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementsBlockRenderHelperTrait;
 
 /**
- * Service for converting Experience Builder render arrays to custom elements.
+ * Service for converting Canvas render arrays to custom elements.
  */
-class ExperienceBuilderRenderConverter {
+class CanvasRenderConverter {
 
   use CustomElementsBlockRenderHelperTrait;
 
@@ -27,10 +27,10 @@ class ExperienceBuilderRenderConverter {
   protected $sdcCustomElementComponents = [];
 
   /**
-   * Converts an XB field render array to a custom elements tree.
+   * Converts a Canvas field render array to a custom elements tree.
    *
    * @param array $render_array
-   *   The render array from an XB field.
+   *   The render array from a Canvas field.
    *
    * @return \Drupal\custom_elements\CustomElement
    *   The generated custom element. Returns an empty renderless-container
@@ -156,7 +156,7 @@ class ExperienceBuilderRenderConverter {
     // Add component props as attributes.
     if (isset($render_array['#props']) && is_array($render_array['#props'])) {
       foreach ($render_array['#props'] as $key => $value) {
-        // Skip XB internal props.
+        // Skip Canvas internal props (still use xb_ prefix for compatibility).
         if (str_starts_with($key, 'xb_')) {
           continue;
         }
