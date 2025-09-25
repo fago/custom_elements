@@ -2,9 +2,11 @@
 
 namespace Drupal\Tests\custom_elements\Kernel;
 
+use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\custom_elements\CustomElement;
+use Drupal\Tests\custom_elements\Traits\TestHelperTrait;
 
 /**
  * Tests custom elements output generation directly from CustomElement classes.
@@ -25,6 +27,8 @@ use Drupal\custom_elements\CustomElement;
  * @group custom_elements
  */
 class CustomElementBaseRenderTest extends KernelTestBase {
+
+  use TestHelperTrait;
 
   /**
    * {@inheritdoc}
@@ -456,6 +460,85 @@ class CustomElementBaseRenderTest extends KernelTestBase {
       $normalized,
       'Normalized JSON should maintain separate slot structures'
     );
+  }
+
+  /**
+   * Tests the toArray() helper method.
+   */
+  public function testToArrayHelper() {
+    // Create a custom element with slots and attributes.
+    $element = CustomElement::create('test-component');
+    $element->setAttribute('id', 'test-123');
+    $element->setAttribute('data_role', 'main');
+    $element->setSlot('header', 'Header Content');
+    $element->setSlot('body', 'Body Content');
+
+    // Test default behavior (camelCase conversion).
+    $array = $element->toArray();
+    $this->assertIsArray($array);
+    $this->assertEquals('test-component', $array['element']);
+    $this->assertEquals('test-123', $array['id']);
+    // Check that underscore is converted to camelCase.
+    $this->assertEquals('main', $array['dataRole']);
+    $this->assertArrayHasKey('header', $array);
+    $this->assertArrayHasKey('body', $array);
+
+    // Test with preserve_keys = TRUE.
+    $array_preserved = $element->toArray(TRUE);
+    $this->assertIsArray($array_preserved);
+    $this->assertEquals('test-component', $array_preserved['element']);
+    // Check that underscore was converted to dash in attribute name
+    // (this happens during setAttribute).
+    $this->assertEquals('main', $array_preserved['data-role']);
+
+    // Test with cache metadata collection.
+    $cache_metadata = new BubbleableMetadata();
+    $element->addCacheTags(['custom_element:test']);
+    $array_with_cache = $element->toArray(FALSE, $cache_metadata);
+    $this->assertIsArray($array_with_cache);
+    // Verify cache metadata was collected.
+    $this->assertContains('custom_element:test', $cache_metadata->getCacheTags());
+  }
+
+  /**
+   * Tests the toMarkup() helper method.
+   */
+  public function testToMarkupHelper() {
+    // Create a custom element with content.
+    $element = CustomElement::create('my-card');
+    $element->setAttribute('class', 'featured');
+    $element->setSlot('title', 'Test Title');
+    $element->setSlot('content', 'Test content goes here');
+
+    // Get the markup using the helper.
+    $markup = $element->toMarkup();
+
+    // Verify it returns a MarkupInterface object.
+    $this->assertInstanceOf('\Drupal\Component\Render\MarkupInterface', $markup);
+
+    // Test the actual markup output.
+    $expected = '<my-card class="featured">
+      <div slot="title">Test Title</div>
+      <div slot="content">Test content goes here</div>
+    </my-card>';
+    $this->assertMarkupEquals($expected, (string) $markup, 'Basic element markup matches expected structure');
+
+    // Test with nested custom elements.
+    $parent = CustomElement::create('parent-element');
+    $child = CustomElement::create('child-element');
+    $child->setSlot('default', 'Child content');
+    $parent->setSlotFromCustomElement('slot-name', $child);
+
+    $parent_markup = $parent->toMarkup();
+
+    // Verify nested structure.
+    // Note: default slot content is rendered directly without wrapper.
+    $expected_nested = '<parent-element>
+      <child-element slot="slot-name">
+        Child content
+      </child-element>
+    </parent-element>';
+    $this->assertMarkupEquals($expected_nested, (string) $parent_markup, 'Nested element markup matches expected structure');
   }
 
 }

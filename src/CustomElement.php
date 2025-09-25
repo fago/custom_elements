@@ -715,4 +715,65 @@ class CustomElement implements RefinableCacheableDependencyInterface {
     ];
   }
 
+  /**
+   * Generates a preview render array for the custom element.
+   *
+   * Previews are rendering the custom element in Drupal-UI context, e.g. in the
+   * administrative interface. This could be a simple markup preview, or a full
+   * client-side rendered preview using a JavaScript framework.
+   *
+   * @return array
+   *   A render array for the preview. Always returns a render array since
+   *   the markup provider is available as a fallback.
+   */
+  public function preview(): array {
+    $provider = \Drupal::service('custom_elements.preview_resolver')
+      ->getProvider(\Drupal::request());
+
+    return $provider->preview($this);
+  }
+
+  /**
+   * Converts the custom element to an array representation.
+   *
+   * @param bool $preserve_keys
+   *   (optional) Whether to preserve original key casing with underscores.
+   *   Defaults to FALSE, which converts keys to camelCase for nicer JavaScript
+   *   usage.
+   * @param \Drupal\Core\Render\BubbleableMetadata|null $cache_metadata
+   *   (optional) Object to collect cache metadata from the element and its
+   *   nested elements. If not provided, cache metadata will not be collected.
+   *
+   * @return array
+   *   Array representation of the custom element.
+   *
+   * @see \Drupal\custom_elements\CustomElementNormalizer
+   */
+  public function toArray(bool $preserve_keys = FALSE, ?BubbleableMetadata $cache_metadata = NULL): array {
+    /** @var \Drupal\custom_elements\CustomElementNormalizer $normalizer */
+    $normalizer = \Drupal::service('custom_elements.normalizer');
+    // Build context for the normalizer.
+    $context = $cache_metadata ? ['cache_metadata' => $cache_metadata] : [];
+    $context['key_casing'] = $preserve_keys ? 'ignore' : NULL;
+    return $normalizer->normalize($this, NULL, $context);
+  }
+
+  /**
+   * Converts the custom element to HTML markup.
+   *
+   * This is a shortcut for rendering the element's render array to markup-style
+   * output of the custom element. The configured markup style is applied.
+   *
+   * @return \Drupal\Component\Render\MarkupInterface
+   *   HTML markup of the custom element as a MarkupInterface object.
+   *
+   * @see template_preprocess_custom_element()
+   */
+  public function toMarkup(): MarkupInterface {
+    /** @var \Drupal\Core\Render\RendererInterface $renderer */
+    $renderer = \Drupal::service('renderer');
+    $render_array = $this->toRenderArray();
+    return $renderer->renderInIsolation($render_array);
+  }
+
 }

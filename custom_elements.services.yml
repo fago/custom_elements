@@ -7,11 +7,27 @@ services:
   custom_elements.plugin.manager.field.custom_element_formatter:
     class: Drupal\custom_elements\CustomElementsFieldFormatterPluginManager
     arguments: ['@container.namespaces', '@cache.discovery', '@module_handler', '@plugin.manager.field.field_type']
-
   custom_elements.normalizer:
     class: Drupal\custom_elements\CustomElementNormalizer
   custom_elements.canvas_render_converter:
     class: Drupal\custom_elements\RenderConverter\CanvasRenderConverter
+
+  custom_elements.preview_resolver:
+    class: Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver
+    arguments:
+      - !tagged_iterator custom_elements.preview_provider
+  # Register the markup preview provider as a fallback provider, with a low priority,
+  # so that other preview providers can take precedence if they are available.
+  custom_elements.preview_provider.default:
+    class: Drupal\custom_elements\Plugin\CustomElementsPreviewProvider\MarkupPreviewProvider
+    factory: ['@plugin.manager.custom_elements_preview_provider', 'createInstance']
+    arguments: ['markup']
+    tags:
+      - { name: custom_elements.preview_provider, priority: -100 }
+  plugin.manager.custom_elements_preview_provider:
+    class: Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderManager
+    arguments: ['@container.namespaces', '@cache.discovery', '@module_handler']
+
   custom_elements.processor.default_content_entity:
     class: Drupal\custom_elements\Processor\DefaultContentEntityProcessor
     arguments: ['@custom_elements.generator']

@@ -13,6 +13,14 @@ class CustomElementNormalizer implements NormalizerInterface {
 
   /**
    * {@inheritdoc}
+   *
+   * Supported context parameters:
+   * - 'cache_metadata' (BubbleableMetadata): Object to collect cache metadata
+   *   from the custom element and its nested elements. If not provided, a new
+   *   BubbleableMetadata instance will be created internally.
+   * - 'key_casing' (string): Controls the casing of array keys in the output.
+   *   Set to 'ignore' to preserve original key casing (with underscores).
+   *   By default, keys are converted to camelCase for nicer JavaScript usage.
    */
   public function normalize(mixed $object, ?string $format = NULL, array $context = []): array|string|int|float|bool|\ArrayObject|null {
     $cache_metadata = $context['cache_metadata'] ?? new BubbleableMetadata();
