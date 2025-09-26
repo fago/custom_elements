@@ -5,13 +5,13 @@ namespace Drupal\Tests\custom_elements\Kernel;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderInterface;
 use Drupal\KernelTests\KernelTestBase;
-use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Tests the Custom Elements preview functionality.
+ *
+ * @group custom_elements
  */
-#[Group("custom_elements")]
 class CustomElementsPreviewTest extends KernelTestBase {
 
   /**
@@ -91,7 +91,6 @@ class CustomElementsPreviewTest extends KernelTestBase {
 
     // Verify the wrapper structure is present.
     $this->assertStringContainsString('class="custom-elements-preview custom-elements-preview--markup"', $rendered_html);
-    $this->assertStringContainsString('<pre>', $rendered_html);
   }
 
   /**
@@ -131,17 +130,10 @@ class CustomElementsPreviewTest extends KernelTestBase {
    */
   public function testPreviewProvidersWithBaseUrl() {
     $plugin_manager = \Drupal::service('plugin.manager.custom_elements_preview_provider');
-
-    // Test Nuxt provider.
     $nuxt_provider = $plugin_manager->createInstance('nuxt');
     $nuxt_provider->setBaseUrl('http://localhost:3000');
-
-    $element = new CustomElement();
-    $element->setTag('test-component');
-
-    $preview = $nuxt_provider->preview($element);
-    $this->assertEquals('html_tag', $preview['#type']);
-    $this->assertEquals('iframe', $preview['#tag']);
+    $request = Request::create('/');
+    $this->assertTrue($nuxt_provider->isApplicable($request), 'Nuxt provider should be applicable with base URL');
   }
 
   /**

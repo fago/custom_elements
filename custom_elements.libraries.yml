@@ -1,4 +1,13 @@
 main:
-  version: 1.0.0
+  version: VERSION
   css: []
   js: []
+
+nuxt_preview:
+  version: VERSION
+  js:
+    js/nuxt-preview.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+    - core/once

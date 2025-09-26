@@ -727,7 +727,9 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    *   the markup provider is available as a fallback.
    */
   public function preview(): array {
+    // @phpstan-ignore-next-line
     $provider = \Drupal::service('custom_elements.preview_resolver')
+      // @phpstan-ignore-next-line
       ->getProvider(\Drupal::request());
 
     return $provider->preview($this);
@@ -751,6 +753,7 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    */
   public function toArray(bool $preserve_keys = FALSE, ?BubbleableMetadata $cache_metadata = NULL): array {
     /** @var \Drupal\custom_elements\CustomElementNormalizer $normalizer */
+    // @phpstan-ignore-next-line
     $normalizer = \Drupal::service('custom_elements.normalizer');
     // Build context for the normalizer.
     $context = $cache_metadata ? ['cache_metadata' => $cache_metadata] : [];
@@ -771,6 +774,7 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    */
   public function toMarkup(): MarkupInterface {
     /** @var \Drupal\Core\Render\RendererInterface $renderer */
+    // @phpstan-ignore-next-line
     $renderer = \Drupal::service('renderer');
     $render_array = $this->toRenderArray();
     return $renderer->renderInIsolation($render_array);

@@ -24,16 +24,17 @@ class MarkupPreviewProvider extends CustomElementsPreviewProviderBase {
    * {@inheritdoc}
    */
   public function preview(CustomElement $element): array {
+
     return [
       '#type' => 'container',
       '#attributes' => [
         'class' => ['custom-elements-preview', 'custom-elements-preview--markup'],
-        'style' => 'border: 1px solid #ddd; padding: 1rem; background: #f9f9f9;',
+        'style' => 'border: 1px solid #ddd; padding: 1rem; background: #f9f9f9; overflow: auto;',
       ],
       'content' => [
-        '#prefix' => '<pre style="white-space: pre-wrap; font-family: monospace; margin: 0;">',
+        '#prefix' => '<code style="display: block; white-space: pre;">',
         '#plain_text' => $element->toMarkup(),
-        '#suffix' => '</pre>',
+        '#suffix' => '</code>',
       ],
     ];
   }
