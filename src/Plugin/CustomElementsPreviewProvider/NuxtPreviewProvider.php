@@ -2,6 +2,7 @@
 
 namespace Drupal\custom_elements\Plugin\CustomElementsPreviewProvider;
 
+use drunomics\ServiceUtils\Core\Render\RendererTrait;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\custom_elements\CustomElement;
@@ -18,6 +19,8 @@ use Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderBase;
  */
 class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
 
+  use RendererTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -31,7 +34,27 @@ class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
 
     // Convert the custom element to JSON array representation.
     $cache_metadata = new BubbleableMetadata();
-    $element_data = $element->toArray(FALSE, $cache_metadata);
+    $cache_metadata->addCacheableDependency($element);
+
+    // Prepare slots.
+    $slots = [];
+    foreach ($element->getSortedSlots() as $slot_entry) {
+      if ($slot_entry['content'] instanceof CustomElement) {
+        $slots[$slot_entry['key']][] = $this->preview($slot_entry['content']);
+        $cache_metadata->addCacheableDependency($slot_entry['content']);
+      }
+      else {
+        $slots[$slot_entry['key']][] = [
+          '#type' => 'markup',
+          '#markup' => $slot_entry['content'],
+        ];
+      }
+    }
+    // Render each slot into markup.
+    $slot_markup = [];
+    foreach ($slots as $key => $slot) {
+      $slot_markup[$key] = $this->getrenderer()->renderInIsolation($slot);
+    }
 
     // Build the render array for the preview.
     $build = [
@@ -41,7 +64,8 @@ class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
         'id' => $element_id,
         'class' => ['nuxt-preview-container'],
         'data-component-name' => $element->getTag(),
-        'data-component-data' => json_encode($element_data),
+        'data-component-props' => json_encode($element->getAttributes()),
+        'data-component-slots' => json_encode($slot_markup),
       ],
     ];
 
@@ -51,7 +75,6 @@ class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
     // Add attachments after cache metadata to prevent overwriting.
     $build['#attached']['library'][] = 'custom_elements/nuxt_preview';
     $build['#attached']['drupalSettings']['customElementsNuxtPreview']['baseUrl'] = $this->baseUrl;
-
     return $build;
   }
 

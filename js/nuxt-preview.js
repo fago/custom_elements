@@ -21,25 +21,40 @@
         document.head.appendChild(script);
       });
 
+      // Helper function that handles both sync and async cases.
+      const onNuxtComponentPreviewReady = (callback) =>
+        window.__nuxtComponentPreviewApp
+          ? callback(window.__nuxtComponentPreviewApp)
+          : window.addEventListener(
+              'nuxt-component-preview:ready',
+              (event) => callback(event.detail.nuxtApp),
+              { once: true },
+            );
+
+      // Initialize containers. Nested components will be handled by
+      // re-attaching behaviors after rendering.
       once('nuxt-preview', '.nuxt-preview-container', context).forEach(
         (container) => {
-          // Helper function that handles both sync and async cases.
-          const onNuxtComponentPreviewReady = (callback) =>
-            window.__nuxtComponentPreviewApp
-              ? callback(window.__nuxtComponentPreviewApp)
-              : window.addEventListener(
-                  'nuxt-component-preview:ready',
-                  (event) => callback(event.detail.nuxtApp),
-                  { once: true },
-                );
-
-          // Use the helper to render the component.
-          onNuxtComponentPreviewReady((nuxtApp) => {
-            nuxtApp.$previewComponent(
+          onNuxtComponentPreviewReady(async (nuxtApp) => {
+            await nuxtApp.$previewComponent(
               container.dataset.componentName,
-              JSON.parse(container.dataset.componentData || '{}'),
+              JSON.parse(container.dataset.componentProps || '{}'),
+              JSON.parse(container.dataset.componentSlots || '{}'),
               `#${container.id}`,
             );
+
+            // Wait for DOM updates and innerHTML parsing. Add 50ms buffer to make sure things are updated in the DOM.
+            await new Promise((resolve) => {
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              );
+            });
+            await new Promise((resolve) => {
+              setTimeout(() => resolve(), 50);
+            });
+
+            // Re-attach Drupal behaviors to process nested containers.
+            Drupal.attachBehaviors(context);
           });
         },
       );
