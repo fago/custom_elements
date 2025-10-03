@@ -233,7 +233,7 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    * Sets a slot from a render array.
    *
    * The render-array is rendered into markup and the slot is set with this
-   * markup. Falling-back to adding render arrays should be avoid as much as
+   * markup. Falling-back to adding render arrays should be avoided as much as
    * possible, instead content should be rendered into nested CustomElement
    * objects.
    *

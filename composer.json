@@ -27,7 +27,8 @@
   "require-dev": {
     "drupal/crop": "^2.4",
     "drupal/entity_reference_revisions": "^1.12",
-    "drupal/canvas": "1.x-dev || 0.x-dev",
+    "drupal/canvas": "1.x-dev",
+    "drupal/canvas_extjs": "1.x-dev",
     "drupal/paragraphs": "^1.18",
     "drupal/tablefield": "^3.0"
   }

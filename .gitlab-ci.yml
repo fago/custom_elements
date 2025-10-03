@@ -58,11 +58,13 @@ composer (previous minor):
   before_script:
     # Canvas requires Drupal 11.2+, remove it for 11.1 testing
     - composer remove drupal/canvas --dev --no-update || true
+    - composer remove drupal/canvas_extjs --dev --no-update || true
 
 composer (previous major):
   before_script:
     # Canvas requires PHP 8.3+ and Drupal 11.2+, remove it for D10 testing
     - composer remove drupal/canvas --dev --no-update || true
+    - composer remove drupal/canvas_extjs --dev --no-update || true
 
 # Skip Canvas-specific tests in PHPUnit for these variants
 phpunit (previous minor):

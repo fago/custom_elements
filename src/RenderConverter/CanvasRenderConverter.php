@@ -48,6 +48,25 @@ class CanvasRenderConverter {
       }
     }
 
+    // Check if a CustomElement is already provided (e.g., from canvas_extjs).
+    if (isset($render_array['#custom_element']) && $render_array['#custom_element'] instanceof CustomElement) {
+      $custom_element = $render_array['#custom_element'];
+
+      // Process slots from render array if present.
+      // This handles slots for API output where #pre_render hasn't run yet.
+      if (!empty($render_array['#slots'])) {
+        foreach ($render_array['#slots'] as $slot_name => $slot_content) {
+          if (!is_array($slot_content)) {
+            continue;
+          }
+          // Recursively convert slot content to CustomElement.
+          $slot_element = $this->convertRenderArray($slot_content);
+          $custom_element->setSlotFromCustomElement($slot_name, $slot_element);
+        }
+      }
+      return $custom_element;
+    }
+
     // Process the render array based on its type.
     switch ($render_array['#type'] ?? '') {
       case 'component':

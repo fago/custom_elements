@@ -3,6 +3,7 @@
 namespace Drupal\custom_elements\PreviewProvider;
 
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Service for resolving which preview provider to use for a request.
@@ -34,13 +35,23 @@ class CustomElementsPreviewResolver {
   protected iterable $providers;
 
   /**
+   * The request stack.
+   *
+   * @var \Symfony\Component\HttpFoundation\RequestStack
+   */
+  protected RequestStack $requestStack;
+
+  /**
    * Constructs a CustomElementsPreviewResolver.
    *
    * @param iterable $providers
    *   The tagged preview provider services.
+   * @param \Symfony\Component\HttpFoundation\RequestStack $request_stack
+   *   The request stack service.
    */
-  public function __construct(iterable $providers = []) {
+  public function __construct(iterable $providers, RequestStack $request_stack) {
     $this->providers = $providers;
+    $this->requestStack = $request_stack;
   }
 
   /**
@@ -49,14 +60,18 @@ class CustomElementsPreviewResolver {
    * Always returns a provider since the MarkupPreviewProvider is configured
    * as a fallback that is always applicable.
    *
-   * @param \Symfony\Component\HttpFoundation\Request $request
-   *   The current request.
+   * @param \Symfony\Component\HttpFoundation\Request|null $request
+   *   (optional) The request. If not provided, the current request from the
+   *   request stack will be used.
    *
    * @return \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderInterface
    *   The preview provider. Always returns a provider since
    *   MarkupPreviewProvider acts as a fallback.
    */
-  public function getProvider(Request $request): CustomElementsPreviewProviderInterface {
+  public function getProvider(?Request $request = NULL): CustomElementsPreviewProviderInterface {
+    if (!isset($request)) {
+      $request = $this->requestStack->getCurrentRequest();
+    }
     // Check if already cached in request attributes.
     if ($request->attributes->has(self::REQUEST_ATTRIBUTE)) {
       $cached = $request->attributes->get(self::REQUEST_ATTRIBUTE);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\custom_elements\Kernel;
 
+use Drupal\canvas_extjs\Plugin\Canvas\ComponentSource\ExternalJavaScriptComponent;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\canvas\Entity\Component;
@@ -68,6 +69,7 @@ class CanvasIntegrationTest extends KernelTestBase {
     'sdc',
     'custom_elements',
     'canvas',
+    'canvas_extjs',
     'canvas_test_sdc',
     'canvas_test_rendering',
   ];
@@ -646,6 +648,82 @@ class CanvasIntegrationTest extends KernelTestBase {
     // Verify the slot was removed.
     $slots2 = $custom_element2->getSlots();
     $this->assertArrayNotHasKey('xb-content', $slots2);
+  }
+
+  /**
+   * Tests conversion of extjs components with nested slots.
+   */
+  public function testCanvasExtJsComponentConversion(): void {
+    // Create extjs test components.
+    ExternalJavaScriptComponent::createTestComponentEntities('TwoColumnLayout');
+    ExternalJavaScriptComponent::createTestComponentEntities('TestButton');
+
+    // Create a node with TwoColumnLayout containing TestButton in a slot.
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'ExtJS Component Test',
+      'field_component_tree' => [
+        // TwoColumnLayout as root.
+        [
+          'uuid' => 'eeeeeeee-ffff-0000-1111-222222222222',
+          'component_id' => 'extjs.two_column_layout',
+          'component_version' => 'active',
+          'inputs' => [
+            'width' => [
+              'sourceType' => 'static:field_item:integer',
+              'value' => 50,
+              'expression' => 'ℹ︎integer␟value',
+            ],
+          ],
+        ],
+        // TestButton in column-one slot.
+        [
+          'uuid' => 'ffffffff-0000-1111-2222-333333333333',
+          'component_id' => 'extjs.test_button',
+          'component_version' => 'active',
+          'parent_uuid' => 'eeeeeeee-ffff-0000-1111-222222222222',
+          'slot' => 'column-one',
+          'inputs' => [
+            'label' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'Nested Button',
+              'expression' => 'ℹ︎string␟value',
+            ],
+            'variant' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'success',
+              'expression' => 'ℹ︎string␟value',
+            ],
+          ],
+        ],
+      ],
+    ]);
+    $node->save();
+
+    // Get the Canvas field render array.
+    $field_items = $node->get('field_component_tree');
+    $canvas_render_array = $field_items->toRenderable($node);
+
+    /** @var \Drupal\custom_elements\RenderConverter\CanvasRenderConverter $converter */
+    $converter = $this->container->get('custom_elements.canvas_render_converter');
+    $custom_element = $converter->convertRenderArray($canvas_render_array);
+
+    // Verify the root is TwoColumnLayout.
+    $this->assertInstanceOf(CustomElement::class, $custom_element);
+    $this->assertEquals('TwoColumnLayout', $custom_element->getTag());
+    $this->assertEquals(50, $custom_element->getAttribute('width'));
+
+    // Verify slots contain nested CustomElement objects, not HTML strings.
+    $slots = $custom_element->getSlots();
+    $this->assertArrayHasKey('column-one', $slots);
+
+    $column_one_entry = $slots['column-one'][0];
+    $this->assertArrayHasKey('content', $column_one_entry);
+    $nested_element = $column_one_entry['content'];
+    $this->assertInstanceOf(CustomElement::class, $nested_element, 'Nested component should be CustomElement, not HTML string');
+    $this->assertEquals('TestButton', $nested_element->getTag());
+    $this->assertEquals('Nested Button', $nested_element->getAttribute('label'));
+    $this->assertEquals('success', $nested_element->getAttribute('variant'));
   }
 
 }

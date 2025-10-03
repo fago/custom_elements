@@ -16,6 +16,7 @@ services:
     class: Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver
     arguments:
       - !tagged_iterator custom_elements.preview_provider
+      - '@request_stack'
   # Register the markup preview provider as a fallback provider, with a low priority,
   # so that other preview providers can take precedence if they are available.
   custom_elements.preview_provider.default:
