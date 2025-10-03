@@ -295,11 +295,13 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
         // Ignore extra-fields.
         if (isset($field_definitions[$field_name])) {
           $component_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
+          // @todo Generalize the solution over at issue #3550120.
+          $is_canvas = $field_definitions[$field_name]->getType() == 'component_tree';
           $this->setComponent($component_name, [
             'field_name' => $field_name,
-            'formatter' => 'auto',
+            'formatter' => $is_canvas ? 'canvas' : 'auto',
             'weight' => $component['weight'],
-            'is_slot' => str_starts_with($field_definitions[$field_name]->getType(), 'text') ? 1 : 0,
+            'is_slot' => str_starts_with($field_definitions[$field_name]->getType(), 'text') || $is_canvas ? 1 : 0,
           ]);
         }
       }

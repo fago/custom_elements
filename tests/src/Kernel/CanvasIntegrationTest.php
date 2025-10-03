@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\custom_elements\Kernel;
 
+use Drupal\canvas\Entity\Page;
+use Drupal\canvas\Entity\VersionedConfigEntityBase;
 use Drupal\canvas_extjs\Plugin\Canvas\ComponentSource\ExternalJavaScriptComponent;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\Entity\EntityCeDisplay;
@@ -63,6 +65,8 @@ class CanvasIntegrationTest extends KernelTestBase {
     'file',
     'media',
     'link',
+    'path',
+    'path_alias',
     'layout_discovery',
     'layout_builder',
     'block',
@@ -140,6 +144,49 @@ class CanvasIntegrationTest extends KernelTestBase {
             'bundle' => $bundle,
           ]
       )->save();
+  }
+
+  /**
+   * Creates a test ExtJS component entity.
+   *
+   * @param string $component_name
+   *   The component name (e.g., 'TestButton', 'TwoColumnLayout').
+   * @param array $config
+   *   Component configuration with 'label', 'category', 'props', 'slots'.
+   */
+  protected function createExtJsComponent(string $component_name, array $config): void {
+    $snake_case_name = strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $component_name));
+    $component_id = 'extjs.' . $snake_case_name;
+
+    // Check if already exists.
+    if (Component::load($component_id)) {
+      return;
+    }
+
+    $settings = [
+      'label' => $config['label'],
+      'local_source_id' => $component_name,
+      'props' => $config['props'],
+      'slots' => $config['slots'] ?? [],
+      'prop_field_definitions' => [],
+    ];
+
+    $component = Component::create([
+      'id' => $component_id,
+      'label' => $config['label'],
+      'category' => $config['category'],
+      'source' => 'extjs',
+      'provider' => NULL,
+      'source_local_id' => $component_name,
+      'active_version' => 'v1',
+      'versioned_properties' => [
+        VersionedConfigEntityBase::ACTIVE_VERSION => ['settings' => $settings],
+      ],
+      'status' => TRUE,
+    ]);
+
+    ExternalJavaScriptComponent::ensurePropFieldDefinitions($component);
+    $component->save();
   }
 
   /**
@@ -655,8 +702,36 @@ class CanvasIntegrationTest extends KernelTestBase {
    */
   public function testCanvasExtJsComponentConversion(): void {
     // Create extjs test components.
-    ExternalJavaScriptComponent::createTestComponentEntities('TwoColumnLayout');
-    ExternalJavaScriptComponent::createTestComponentEntities('TestButton');
+    $this->createExtJsComponent('TwoColumnLayout', [
+      'label' => 'Two Column Layout',
+      'category' => 'Test Components',
+      'props' => [
+        'type' => 'object',
+        'properties' => [
+          'width' => [
+            'type' => 'integer',
+            'title' => 'Width',
+            'default' => 50,
+          ],
+        ],
+      ],
+      'slots' => [
+        'column-one' => ['title' => 'Column One'],
+        'column-two' => ['title' => 'Column Two'],
+      ],
+    ]);
+
+    $this->createExtJsComponent('TestButton', [
+      'label' => 'Test Button',
+      'category' => 'Test Components',
+      'props' => [
+        'type' => 'object',
+        'properties' => [
+          'label' => ['type' => 'string', 'default' => 'Click me'],
+          'variant' => ['type' => 'string', 'default' => 'primary'],
+        ],
+      ],
+    ]);
 
     // Create a node with TwoColumnLayout containing TestButton in a slot.
     $node = Node::create([
@@ -724,6 +799,66 @@ class CanvasIntegrationTest extends KernelTestBase {
     $this->assertEquals('TestButton', $nested_element->getTag());
     $this->assertEquals('Nested Button', $nested_element->getAttribute('label'));
     $this->assertEquals('success', $nested_element->getAttribute('variant'));
+  }
+
+  /**
+   * Tests Canvas Page entity rendering with CE generator.
+   */
+  public function testCanvasPageEntitySupport(): void {
+    // Create extjs test component.
+    $this->createExtJsComponent('TestButton', [
+      'label' => 'Test Button',
+      'category' => 'Test Components',
+      'props' => [
+        'type' => 'object',
+        'properties' => [
+          'label' => ['type' => 'string', 'default' => 'Click me'],
+          'variant' => ['type' => 'string', 'default' => 'primary'],
+        ],
+      ],
+    ]);
+
+    // Install Page entity schema.
+    $this->installEntitySchema('canvas_page');
+
+    // Create a Canvas Page with a component.
+    $page = Page::create([
+      'title' => 'Test Page',
+      'components' => [
+        [
+          'uuid' => 'page-button-uuid',
+          'component_id' => 'extjs.test_button',
+          'component_version' => 'active',
+          'inputs' => [
+            'label' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'Page Button',
+              'expression' => 'ℹ︎string␟value',
+            ],
+            'variant' => [
+              'sourceType' => 'static:field_item:string',
+              'value' => 'primary',
+              'expression' => 'ℹ︎string␟value',
+            ],
+          ],
+        ],
+      ],
+    ]);
+    $page->save();
+
+    // Generate the custom element using the auto-generated CE display.
+    $custom_element = $this->getCustomElementGenerator()
+      ->generate($page, 'full');
+
+    // The component is wrapped in drupal-markup from view() rendering.
+    // Just verify it's a CustomElement and contains our component data.
+    $this->assertInstanceOf(CustomElement::class, $custom_element);
+    $this->assertEquals('canvas-page', $custom_element->getTag());
+    $slot = $custom_element->getSlot('components');
+    $this->assertArrayHasKey('content', $slot);
+    $nested_element = $slot['content'];
+    $this->assertInstanceOf(CustomElement::class, $nested_element, 'Nested component should be CustomElement, not HTML string');
+    $this->assertEquals('TestButton', $nested_element->getTag());
   }
 
 }
