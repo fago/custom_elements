@@ -18,15 +18,16 @@ use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Field\PluginSettingsInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Routing\RedirectDestinationTrait;
 use Drupal\Core\Url;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
 use Drupal\custom_elements\CustomElementsFieldFormatterPluginManager;
-use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 use Drupal\field_ui\FieldUI;
 use Drupal\field_ui\Form\EntityDisplayFormBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 
 /**
  * Forked version of EntityDisplayFormBase class of core.
@@ -69,6 +70,20 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
   protected $customElementFormatterPluginManager;
 
   /**
+   * The custom elements display preview resolver service.
+   *
+   * @var \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver
+   */
+  protected $previewResolver;
+
+  /**
+   * The renderer service.
+   *
+   * @var \Drupal\Core\Render\RendererInterface
+   */
+  protected RendererInterface $renderer;
+
+  /**
    * Constructs a new EntityCustomElementsDisplayEditForm.
    *
    * @param \Drupal\Core\Field\FieldTypePluginManagerInterface $field_type_manager
@@ -81,6 +96,8 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    *   (optional) The entity field manager.
    * @param \Drupal\custom_elements\CustomElementsFieldFormatterPluginManager $ce_formatter_plugin_manager
    *   The custom element formatter plugin manager.
+   * @param \Drupal\Core\Render\RendererInterface $renderer
+   *   The renderer service.
    */
   public function __construct(
     FieldTypePluginManagerInterface $field_type_manager,
@@ -88,9 +105,11 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     EntityDisplayRepositoryInterface $entity_display_repository,
     EntityFieldManagerInterface $entity_field_manager,
     CustomElementsFieldFormatterPluginManager $ce_formatter_plugin_manager,
+    RendererInterface $renderer,
   ) {
     parent::__construct($field_type_manager, $plugin_manager, $entity_display_repository, $entity_field_manager);
     $this->customElementFormatterPluginManager = $ce_formatter_plugin_manager;
+    $this->renderer = $renderer;
   }
 
   /**
@@ -103,7 +122,8 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $container->get('plugin.manager.field.formatter'),
       $container->get('entity_display.repository'),
       $container->get('entity_field.manager'),
-      $container->get('custom_elements.plugin.manager.field.custom_element_formatter')
+      $container->get('custom_elements.plugin.manager.field.custom_element_formatter'),
+      $container->get('renderer')
     );
   }
 
@@ -413,6 +433,14 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         $form['modes']['display_modes_link'] = $this->getDisplayModesLink();
       }
     }
+    // Custom elements display preview.
+    $form['preview'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Preview'),
+      '#open' => FALSE,
+    ];
+
+    $form['preview']['content'] = $this->buildPreview($entity);
 
     // In overviews involving nested rows from contributed modules (i.e.
     // field_group), the 'plugin type' selects can trigger a series of changes
@@ -1172,5 +1200,143 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * {@inheritdoc}
    */
   protected function alterSettingsSummary(array &$summary, PluginSettingsInterface $plugin, FieldDefinitionInterface $field_definition) {}
+
+  /**
+   * Builds a preview of the custom elements display.
+   *
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display
+   *   The custom elements display entity.
+   *
+   * @return array
+   *   A render array containing the preview.
+   */
+  protected function buildPreview(EntityCeDisplayInterface $ce_display): array {
+    $preview = [
+      '#type' => 'container',
+      '#attributes' => ['class' => ['custom-elements-preview']],
+    ];
+
+    // Only generate preview if the display has components.
+    $components = $ce_display->getComponents();
+    if (empty($components)) {
+      $preview['message'] = [
+        '#markup' => '<p><em>' . $this->t('No fields configured for preview.') . '</em></p>',
+      ];
+      return $preview;
+    }
+
+    try {
+      $entity_type_id = $ce_display->getTargetEntityTypeId();
+      $bundle = $ce_display->getTargetBundle();
+      $sample = $this->generateSampleEntity($entity_type_id, $bundle);
+      $ce_sample = $this->getCustomElementGenerator()->generate($sample, $ce_display->getMode());
+      $provided_preview = $ce_sample->preview();
+      return $provided_preview;
+    }
+    catch (\RuntimeException $e) {
+      $preview['error'] = [
+        '#markup' => '<p><em>' . $this->t('Preview generation failed: @message', ['@message' => $e->getMessage()]) . '</em></p>',
+      ];
+    }
+
+    return $preview;
+  }
+
+  /**
+   * Generates a sample entity for the given entity type and bundle.
+   *
+   * @param string $entity_type_id
+   *   The entity type ID.
+   * @param string $bundle
+   *   The bundle name.
+   *
+   * @return \Drupal\Core\Entity\FieldableEntityInterface|null
+   *   The sample entity or NULL if generation failed.
+   */
+  protected function generateSampleEntity(string $entity_type_id, string $bundle) {
+    // Create entity with sample field values.
+    try {
+      $entity_type_definition = $this->entityTypeManager->getDefinition($entity_type_id);
+      $storage = $this->entityTypeManager->getStorage($entity_type_id);
+
+      $values = [];
+
+      // Set bundle if entity type has bundles.
+      if ($bundle_key = $entity_type_definition->getKey('bundle')) {
+        $values[$bundle_key] = $bundle;
+      }
+      // Create entity with basic required values.
+      $sample_entity = $storage->createWithSampleValues($bundle, $values);
+      // Set a temporary ID to avoid "entity cannot have a URI" errors.
+      $this->setIdOnSampleEntity($sample_entity);
+      // Generate sample values for all fields that might miss the value.
+      $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
+      foreach ($field_definitions as $field_name => $field_definition) {
+        // Skip read-only fields (like computed fields).
+        if ($field_definition->isReadOnly()) {
+          continue;
+        }
+        // Skip fields that are set already but make sure that id is set on
+        // referenced entities.
+        if (!$sample_entity->get($field_name)->isEmpty()) {
+          $sample_value = $sample_entity->get($field_name)->getValue();
+          foreach ($sample_value as $sample_value_item) {
+            if (isset($sample_value_item['entity']) && $sample_value_item['entity'] instanceof EntityInterface) {
+              $this->setIdOnSampleEntity($sample_value_item['entity']);
+            }
+          }
+          continue;
+        }
+        try {
+          $field_item_class = $field_definition->getItemDefinition()->getClass();
+          if (method_exists($field_item_class, 'generateSampleValue')) {
+            $sample_value = $field_item_class::generateSampleValue($field_definition);
+            if (isset($sample_value['entity']) && $sample_value['entity'] instanceof EntityInterface) {
+              $this->setIdOnSampleEntity($sample_value['entity']);
+            }
+            if (!empty($sample_value)) {
+              $sample_entity->set($field_name, $sample_value);
+            }
+          }
+        }
+        catch (\Exception $e) {
+          // Use default values if available, otherwise generate sample values.
+          if ($default_value = $field_definition->getDefaultValueLiteral()) {
+            $sample_entity->set($field_name, $default_value);
+          }
+          else {
+            continue;
+          }
+        }
+      }
+
+      return $sample_entity;
+    }
+    catch (\Exception $e) {
+      return NULL;
+    }
+  }
+
+  /**
+   * Set id on sample entity if it is not set.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $sample_entity
+   *   Sample entity.
+   *
+   * @return void
+   *   Sample entity with id set.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
+   * @throws \Random\RandomException
+   */
+  protected function setIdOnSampleEntity(EntityInterface $sample_entity) {
+    $entity_type_definition = $this->entityTypeManager->getDefinition($sample_entity->getEntityTypeId());
+    if ($entity_type_definition->hasKey('id')) {
+      $id_key = $entity_type_definition->getKey('id');
+      if ($sample_entity->get($id_key)->isEmpty()) {
+        $sample_entity->set($id_key, random_int(999999, 9999999));
+      }
+    }
+  }
 
 }
