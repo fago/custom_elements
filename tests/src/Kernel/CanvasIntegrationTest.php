@@ -92,6 +92,12 @@ class CanvasIntegrationTest extends KernelTestBase {
     // Install Canvas config.
     $this->installConfig(['canvas']);
 
+    // These tests expect legacy format.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'legacy')
+      ->save();
+
     // Create a content type.
     $this->createContentType(['type' => 'article', 'name' => 'Article']);
 

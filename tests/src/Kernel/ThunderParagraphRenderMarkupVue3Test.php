@@ -22,6 +22,7 @@ class ThunderParagraphRenderMarkupVue3Test extends ThunderParagraphRenderMarkupT
     parent::setUp();
     $config = $this->config('custom_elements.settings');
     $config->set('markup_style', 'vue-3');
+    $config->set('json_format', 'legacy');
     $config->save();
   }
 

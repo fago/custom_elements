@@ -59,7 +59,14 @@ function template_preprocess_custom_element(&$variables) {
   /** @var \Drupal\custom_elements\CustomElement $custom_element */
   $custom_element = $variables['custom_element'];
 
-  $markup_style = \Drupal::config('custom_elements.settings')->get('markup_style');
+  $config = \Drupal::config('custom_elements.settings');
+  $markup_style = $config->get('markup_style');
+
+  // Add config as cacheable dependency so markup is invalidated when settings
+  // change.
+  $cache_metadata = BubbleableMetadata::createFromRenderArray($variables);
+  $cache_metadata->addCacheableDependency($config);
+  $cache_metadata->applyTo($variables);
   $variables['attributes'] = new Attribute();
   foreach ($custom_element->getAttributes() as $key => $value) {
     // Take care of struct values and json-encode them as necessary.

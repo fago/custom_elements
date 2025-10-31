@@ -42,6 +42,13 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
   protected $entityDisplayRepository;
 
   /**
+   * The custom element normalizer.
+   *
+   * @var \Drupal\custom_elements\CustomElementNormalizer
+   */
+  protected CustomElementNormalizer $normalizer;
+
+  /**
    * Construct.
    *
    * @param object $configuration
@@ -54,11 +61,14 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
    *   Custom element generator.
    * @param \Drupal\Core\Entity\EntityDisplayRepositoryInterface $entity_display_repository
    *   The entity display repository.
+   * @param \Drupal\custom_elements\CustomElementNormalizer $normalizer
+   *   The custom element normalizer.
    */
-  public function __construct($configuration, $plugin_id, $plugin_definition, CustomElementGenerator $ce_generator, EntityDisplayRepositoryInterface $entity_display_repository) {
+  public function __construct($configuration, $plugin_id, $plugin_definition, CustomElementGenerator $ce_generator, EntityDisplayRepositoryInterface $entity_display_repository, CustomElementNormalizer $normalizer) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->ceGenerator = $ce_generator;
     $this->entityDisplayRepository = $entity_display_repository;
+    $this->normalizer = $normalizer;
   }
 
   /**
@@ -71,7 +81,8 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
       $plugin_id,
       $plugin_definition,
       $container->get('custom_elements.generator'),
-      $container->get('entity_display.repository')
+      $container->get('entity_display.repository'),
+      $container->get('custom_elements.normalizer')
     );
   }
 
@@ -95,19 +106,18 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
         $custom_element->setSlotFromNestedElements($this->getName(), $nested_elements);
       }
       else {
-        $normalizer = new CustomElementNormalizer();
         $context = [
           'cache_metadata' => new BubbleableMetadata(),
           'key_casing' => 'ignore',
         ];
         if ($this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1
             || !empty($this->configuration['flatten'])) {
-          $value = $normalizer->normalize($nested_elements[0], NULL, $context);
+          $value = $this->normalizer->normalize($nested_elements[0], NULL, $context);
         }
         else {
           $value = [];
           foreach ($nested_elements as $nested_element) {
-            $value[] = $normalizer->normalize($nested_element, NULL, $context);
+            $value[] = $this->normalizer->normalize($nested_element, NULL, $context);
           }
         }
         $custom_element->addCacheableDependency($context['cache_metadata']);

@@ -3,6 +3,7 @@
 namespace Drupal\custom_elements;
 
 use Drupal\Component\Render\MarkupInterface;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
@@ -10,6 +11,17 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
  * Formats a custom element structure into an array.
  */
 class CustomElementNormalizer implements NormalizerInterface {
+
+  /**
+   * Constructs a CustomElementNormalizer object.
+   *
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   The config factory.
+   */
+  public function __construct(
+    protected ConfigFactoryInterface $configFactory,
+  ) {
+  }
 
   /**
    * {@inheritdoc}
@@ -21,10 +33,29 @@ class CustomElementNormalizer implements NormalizerInterface {
    * - 'key_casing' (string): Controls the casing of array keys in the output.
    *   Set to 'ignore' to preserve original key casing (with underscores).
    *   By default, keys are converted to camelCase for nicer JavaScript usage.
+   * - 'json_format' (string): Override the configured JSON format.
+   *   Values: 'explicit' or 'legacy'.
+   *   - 'explicit': Separates props and slots:
+   *     {element, props: {...}, slots: {...}}
+   *   - 'legacy': Mixes props and slots at root:
+   *     {element, prop1, prop2, slot1}
+   *   If not provided, uses the 'json_format' setting from module
+   *   configuration (admin/config/system/custom-elements).
    */
   public function normalize(mixed $object, ?string $format = NULL, array $context = []): array|string|int|float|bool|\ArrayObject|null {
     $cache_metadata = $context['cache_metadata'] ?? new BubbleableMetadata();
-    $result = $this->normalizeCustomElement($object, $cache_metadata);
+
+    // Determine JSON format from context or config.
+    $config = $this->configFactory->get('custom_elements.settings');
+    $json_format = $context['json_format'] ?? $config->get('json_format') ?? 'explicit';
+    $context['json_format'] = $json_format;
+
+    // Add config as cacheable dependency so responses are invalidated when
+    // settings change.
+    $cache_metadata->addCacheableDependency($config);
+
+    $result = $this->normalizeCustomElement($object, $cache_metadata, $context);
+
     // By default, convert keys in the outer result array to be valid JS
     // identifiers. (Actually,
     // https://vuejs.org/guide/components/registration.html indicates that
@@ -45,17 +76,91 @@ class CustomElementNormalizer implements NormalizerInterface {
   }
 
   /**
-   * Normalize custom element.
+   * Normalize custom element in explicit format with separated props and slots.
    *
    * @param \Drupal\custom_elements\CustomElement $element
    *   The custom element.
    * @param \Drupal\Core\Render\BubbleableMetadata $cache_metadata
    *   The cache metadata.
+   * @param array $context
+   *   Normalization context.
+   *
+   * @return array
+   *   Normalized custom element with explicit props/slots structure.
+   */
+  protected function normalizeInExplicitFormat(CustomElement $element, BubbleableMetadata $cache_metadata, array $context) {
+    $result = ['element' => $element->getPrefixedTag()];
+
+    // Collect cache metadata.
+    $cache_metadata->addCacheableDependency($element);
+
+    // Normalize attributes into props object.
+    $props = $this->normalizeAttributes($element->getAttributes(), $cache_metadata);
+
+    // Normalize slots into slots object.
+    $slots = $this->normalizeSlots($element, $cache_metadata, $context);
+
+    // Special handling for "renderless-container" elements.
+    if ($element->getTag() == 'renderless-container') {
+      // Merge all slots into a single array.
+      return call_user_func_array('array_merge', array_values($slots));
+    }
+
+    // Add props and slots to result only if they're not empty.
+    if (!empty($props)) {
+      $result['props'] = $props;
+    }
+    if (!empty($slots)) {
+      $result['slots'] = $slots;
+    }
+
+    return $result;
+  }
+
+  /**
+   * Normalize custom element, respecting the configured format.
+   *
+   * This method routes to the appropriate format-specific normalization method
+   * based on the context. For backward compatibility, defaults to legacy format
+   * when called directly without context.
+   *
+   * @param \Drupal\custom_elements\CustomElement $element
+   *   The custom element.
+   * @param \Drupal\Core\Render\BubbleableMetadata $cache_metadata
+   *   The cache metadata.
+   * @param array $context
+   *   Normalization context.
    *
    * @return array
    *   Normalized custom element.
    */
-  protected function normalizeCustomElement(CustomElement $element, BubbleableMetadata $cache_metadata) {
+  protected function normalizeCustomElement(CustomElement $element, BubbleableMetadata $cache_metadata, array $context = []) {
+    // Default to legacy format for BC when called directly without context.
+    $json_format = $context['json_format'] ?? 'legacy';
+
+    // Route to format-specific method.
+    if ($json_format === 'explicit') {
+      return $this->normalizeInExplicitFormat($element, $cache_metadata, $context);
+    }
+    else {
+      return $this->normalizeInLegacyFormat($element, $cache_metadata, $context);
+    }
+  }
+
+  /**
+   * Normalize custom element in legacy format (backward compatibility).
+   *
+   * @param \Drupal\custom_elements\CustomElement $element
+   *   The custom element.
+   * @param \Drupal\Core\Render\BubbleableMetadata $cache_metadata
+   *   The cache metadata.
+   * @param array $context
+   *   Normalization context.
+   *
+   * @return array
+   *   Normalized custom element in legacy format.
+   */
+  protected function normalizeInLegacyFormat(CustomElement $element, BubbleableMetadata $cache_metadata, array $context = []) {
     $result = ['element' => $element->getPrefixedTag()];
     $result = array_merge($result, $this->normalizeAttributes($element->getAttributes(), $cache_metadata));
 
@@ -63,7 +168,7 @@ class CustomElementNormalizer implements NormalizerInterface {
     // to slots, custom elements of slots will add their metadata as well.
     $cache_metadata->addCacheableDependency($element);
 
-    $normalized_slots = $this->normalizeSlots($element, $cache_metadata);
+    $normalized_slots = $this->normalizeSlots($element, $cache_metadata, $context);
 
     // Special handling for "renderless-container" elements. Only slots are
     // output, the element itself is not rendered.
@@ -116,12 +221,16 @@ class CustomElementNormalizer implements NormalizerInterface {
    *   The element for which to normalize slots.
    * @param \Drupal\Core\Render\BubbleableMetadata $cache_metadata
    *   The cache metadata.
+   * @param array $context
+   *   Normalization context.
    *
    * @return array
    *   Normalized slots.
    */
-  protected function normalizeSlots(CustomElement $element, BubbleableMetadata $cache_metadata) {
+  protected function normalizeSlots(CustomElement $element, BubbleableMetadata $cache_metadata, array $context = []) {
     $data = [];
+    $json_format = $context['json_format'] ?? 'explicit';
+
     foreach ($element->getSortedSlotsByName() as $slot_key => $slot_entries) {
       $slot_data = [];
       foreach ($slot_entries as $index => $slot) {
@@ -129,7 +238,9 @@ class CustomElementNormalizer implements NormalizerInterface {
 
         // Handle slots set via nested custom element and markup.
         if (!empty($slot['content']) && $slot['content'] instanceof CustomElement) {
-          $slot_data[$index] = $this->normalizeCustomElement($slot['content'], $cache_metadata);
+          // Recursively normalize nested elements - normalizeCustomElement()
+          // will respect the format from context.
+          $slot_data[$index] = $this->normalizeCustomElement($slot['content'], $cache_metadata, $context);
           // Remove possible doubled slot attributes.
           unset($slot_data[$index]['slot']);
         }
@@ -142,8 +253,9 @@ class CustomElementNormalizer implements NormalizerInterface {
         $slot_data = reset($slot_data);
       }
 
-      // Default to 'content' key for default slots.
-      $data_key = $slot_key == 'default' ? 'content' : $slot_key;
+      // In explicit format, keep 'default' as 'default'
+      // In legacy format, rename 'default' to 'content'.
+      $data_key = ($json_format === 'legacy' && $slot_key == 'default') ? 'content' : $slot_key;
       $data[$data_key] = $slot_data;
     }
 

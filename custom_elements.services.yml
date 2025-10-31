@@ -9,6 +9,7 @@ services:
     arguments: ['@container.namespaces', '@cache.discovery', '@module_handler', '@plugin.manager.field.field_type']
   custom_elements.normalizer:
     class: Drupal\custom_elements\CustomElementNormalizer
+    arguments: ['@config.factory']
   custom_elements.canvas_render_converter:
     class: Drupal\custom_elements\RenderConverter\CanvasRenderConverter
 

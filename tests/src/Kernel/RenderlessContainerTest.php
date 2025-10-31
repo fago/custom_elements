@@ -28,6 +28,13 @@ class RenderlessContainerTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installConfig(['custom_elements']);
+
+    // These tests expect legacy format.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'legacy')
+      ->save();
 
     // Ensure the theme registry is rebuilt.
     $this->container->get('theme.registry')->reset();

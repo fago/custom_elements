@@ -72,10 +72,39 @@ slots may differ by various frameworks. Thus, the module supports rendering to
 different markup styles while it defaults to the Web component style syntax,
 which is supported by Vue 2 as well (via its legacy slot syntax). In addition,
 the module supports the [Vue2 and Vue 3](https://vuejs.org/v2/guide/components-slots.html#Named-Slots-Shorthand)
-syntax which can be enabled via config:
+syntax which can be enabled at "Admin > Configuration > System > Custom Elements".
 
-    drush config:set custom_elements.settings markup_style vue-3
+### JSON serialization formats
 
+For JSON API responses, the module supports two formats:
+
+**Explicit format** (default for new installs):
+```json
+{
+  "element": "article-teaser",
+  "props": {
+    "title": "Title",
+    "href": "/article/1"
+  },
+  "slots": {
+    "default": "<p>Content</p>",
+    "media": {"element": "image", "props": {"src": "/img.jpg"}}
+  }
+}
+```
+
+**Legacy format** (backward compatibility, supported in 3.x, will be removed in 4.x):
+```json
+{
+  "element": "article-teaser",
+  "title": "Title",
+  "href": "/article/1",
+  "content": "<p>Content</p>",
+  "media": {"element": "image", "src": "/img.jpg"}
+}
+```
+
+Configure via: Admin > Configuration > System > Custom Elements
 
 ## Further details
 
@@ -139,7 +168,7 @@ rendered in "Automatic processing" mode (using the "Auto" formatter).
 
 ## Upgrade from 2.x
 
-## Overview 
+## Overview
 
 3.x introduced configuration based rendering based upon Custom Elements Entity
 Displays, which is now the primary way render an entity into custom elements.
@@ -177,7 +206,7 @@ time.
   for further details.
 
 ### API changes
- 
+
 Generally, the core module and its API remain unchanged. Besides that some small API changes /
 simplifications have been applied. Please take a list of change records for details:
 

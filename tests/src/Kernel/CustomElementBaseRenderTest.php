@@ -54,6 +54,14 @@ class CustomElementBaseRenderTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installConfig(['custom_elements']);
+
+    // These tests expect legacy format.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'legacy')
+      ->save();
+
     $this->customElement = CustomElement::create('teaser-listing');
     $this->normalizer = $this->container->get('custom_elements.normalizer');
   }

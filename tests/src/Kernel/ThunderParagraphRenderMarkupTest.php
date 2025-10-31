@@ -94,6 +94,12 @@ class ThunderParagraphRenderMarkupTest extends KernelTestBase {
     //   importPartialParagraphConfig again.
     // $this->installConfig('custom_elements_thunder');
     $this->importPartialThunderConfig(['twitter', 'gallery']);
+
+    // These tests expect legacy format.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'legacy')
+      ->save();
   }
 
   /**

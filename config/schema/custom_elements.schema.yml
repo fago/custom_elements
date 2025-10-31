@@ -4,6 +4,9 @@ custom_elements.settings:
     markup_style:
       type: string
       label: 'Markup style'
+    json_format:
+      type: string
+      label: 'JSON serialization format'
 
 # Overview configuration information for custom element display mode.
 custom_elements.entity_ce_display.*.*.*:

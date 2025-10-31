@@ -55,6 +55,13 @@ class EntityReferenceCeFieldFormatterTest extends KernelTestBase {
     parent::setUp();
     $this->installEntitySchema('user');
     $this->installEntitySchema('paragraph');
+    $this->installConfig(['custom_elements']);
+
+    // These tests expect legacy format.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'legacy')
+      ->save();
   }
 
   /**

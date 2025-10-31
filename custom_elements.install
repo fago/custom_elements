@@ -135,3 +135,15 @@ function custom_elements_update_8310() {
 
   return t('Removed components from @count custom_elements displays with layout builder enabled.', ['@count' => $count]);
 }
+
+/**
+ * Set JSON format to legacy for existing installations.
+ */
+function custom_elements_update_9401() {
+  \Drupal::configFactory()
+    ->getEditable('custom_elements.settings')
+    ->set('json_format', 'legacy')
+    ->save();
+
+  return t('Custom Elements JSON format set to "legacy" for backward compatibility.');
+}
