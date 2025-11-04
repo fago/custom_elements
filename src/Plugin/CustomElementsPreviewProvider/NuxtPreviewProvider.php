@@ -63,7 +63,7 @@ class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
       '#attributes' => [
         'id' => $element_id,
         'class' => ['nuxt-preview-container'],
-        'data-component-name' => $element->getTag(),
+        'data-component-name' => $element->getPrefixedTag(),
         'data-component-props' => json_encode($element->getAttributes()),
         'data-component-slots' => json_encode($slot_markup),
       ],
