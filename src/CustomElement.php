@@ -705,14 +705,50 @@ class CustomElement implements RefinableCacheableDependencyInterface {
   /**
    * Gets a render array for rendering the custom element into markup.
    *
+   * The returned render array always includes a '#custom_element' reference
+   * to this CustomElement instance, enabling other code to detect and
+   * intelligently handle the custom element. This applies to all render
+   * variants.
+   *
+   * @param string|null $render_variant
+   *   (optional) The rendering variant to use. One of:
+   *   - NULL: Use configured default (respects default_render_variant setting)
+   *   - 'markup': Custom Elements Markup rendering (traditional)
+   *   - 'preview': Use preview provider (automatic selection)
+   *   - 'preview:<provider_id>': Use specific preview provider
+   *     (e.g., 'preview:markup', 'preview:nuxt')
+   *
    * @return array
-   *   Render array for the custom element.
+   *   Render array for the custom element. Always contains '#custom_element'
+   *   property with reference to this CustomElement instance.
    */
-  public function toRenderArray() {
-    return [
-      '#theme' => 'custom_element',
-      '#custom_element' => $this,
-    ];
+  public function toRenderArray(?string $render_variant = NULL) {
+    // Resolve NULL to configured default.
+    if ($render_variant === NULL) {
+      // @phpstan-ignore-next-line
+      $config = \Drupal::config('custom_elements.settings');
+      $render_variant = $config->get('default_render_variant') ?? 'markup';
+    }
+
+    if ($render_variant === 'markup') {
+      // Traditional markup rendering via theme system.
+      return [
+        '#theme' => 'custom_element',
+        '#custom_element' => $this,
+      ];
+    }
+    elseif ($render_variant === 'preview') {
+      // Auto-select preview provider.
+      return $this->preview();
+    }
+    elseif (strpos($render_variant, 'preview:') === 0) {
+      // Use specific preview provider.
+      $provider_id = substr($render_variant, strlen('preview:'));
+      return $this->preview($provider_id);
+    }
+    else {
+      throw new \InvalidArgumentException(sprintf('Invalid render variant: %s', $render_variant));
+    }
   }
 
   /**
@@ -722,17 +758,45 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    * administrative interface. This could be a simple markup preview, or a full
    * client-side rendered preview using a JavaScript framework.
    *
+   * @param string|null $provider_id
+   *   (optional) The preview provider plugin ID. If not provided, the provider
+   *   will be automatically selected based on the current request.
+   *
    * @return array
    *   A render array for the preview. Always returns a render array since
    *   the markup provider is available as a fallback.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\PluginException
+   *   If the specified provider plugin cannot be instantiated.
    */
-  public function preview(): array {
-    // @phpstan-ignore-next-line
-    $provider = \Drupal::service('custom_elements.preview_resolver')
+  public function preview(?string $provider_id = NULL): array {
+    if ($provider_id !== NULL) {
+      // Use specific preview provider.
+      /** @var \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderManager $manager */
       // @phpstan-ignore-next-line
-      ->getProvider(\Drupal::request());
+      $manager = \Drupal::service('plugin.manager.custom_elements_preview_provider');
 
-    return $provider->preview($this);
+      if (!$manager->hasDefinition($provider_id)) {
+        throw new \InvalidArgumentException(sprintf('Preview provider "%s" does not exist.', $provider_id));
+      }
+
+      /** @var \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderInterface $provider */
+      $provider = $manager->createInstance($provider_id);
+    }
+    else {
+      // Auto-select provider based on request.
+      // @phpstan-ignore-next-line
+      $provider = \Drupal::service('custom_elements.preview_resolver')
+        // @phpstan-ignore-next-line
+        ->getProvider();
+    }
+
+    $preview = $provider->preview($this);
+    // Attach the custom element to the preview render array to enable other
+    // code like \Drupal\custom_elements\CustomElementsBlockRenderHelperTrait
+    // to detect the custom element and intelligently handle it.
+    $preview['#custom_element'] = $this;
+    return $preview;
   }
 
   /**
@@ -776,7 +840,8 @@ class CustomElement implements RefinableCacheableDependencyInterface {
     /** @var \Drupal\Core\Render\RendererInterface $renderer */
     // @phpstan-ignore-next-line
     $renderer = \Drupal::service('renderer');
-    $render_array = $this->toRenderArray();
+    // Always use 'markup' variant - this method's contract is to return markup.
+    $render_array = $this->toRenderArray('markup');
     return $renderer->renderInIsolation($render_array);
   }
 

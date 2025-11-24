@@ -7,6 +7,9 @@ custom_elements.settings:
     json_format:
       type: string
       label: 'JSON serialization format'
+    default_render_variant:
+      type: string
+      label: 'Default render variant'
 
 # Overview configuration information for custom element display mode.
 custom_elements.entity_ce_display.*.*.*:

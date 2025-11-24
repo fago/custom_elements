@@ -35,6 +35,17 @@ class SettingsForm extends ConfigFormBase {
       '#markup' => '<div class="messages messages--warning">' . $this->t('<strong>Warning:</strong> Changing these settings may require updating your frontend application.') . '</div>',
     ];
 
+    $form['default_render_variant'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('Default render variant'),
+      '#description' => $this->t('Choose the default rendering variant for custom elements. This setting controls progressive rendering of custom elements when they are part of a traditionally rendered Drupal page.'),
+      '#options' => [
+        'markup' => $this->t('Custom Elements Markup'),
+        'preview' => $this->t('Preview Provider (automatically selected)'),
+      ],
+      '#default_value' => $config->get('default_render_variant') ?? 'markup',
+    ];
+
     $form['markup_style'] = [
       '#type' => 'radios',
       '#title' => $this->t('Markup style'),
@@ -67,6 +78,7 @@ class SettingsForm extends ConfigFormBase {
     $this->config('custom_elements.settings')
       ->set('markup_style', $form_state->getValue('markup_style'))
       ->set('json_format', $form_state->getValue('json_format'))
+      ->set('default_render_variant', $form_state->getValue('default_render_variant'))
       ->save();
 
     parent::submitForm($form, $form_state);
