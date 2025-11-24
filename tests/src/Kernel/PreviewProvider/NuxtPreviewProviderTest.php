@@ -52,13 +52,12 @@ class NuxtPreviewProviderTest extends KernelTestBase {
     $this->assertIsArray($props);
     $this->assertEquals('Test Title', $props['title']);
 
-    // Verify component slots JSON.
-    $slots = json_decode($preview['#attributes']['data-component-slots'], TRUE);
-    $this->assertIsArray($slots);
-    // The 'default' slot should be present with rendered content.
-    $this->assertArrayHasKey('default', $slots);
-    $this->assertIsString($slots['default']);
-    $this->assertStringContainsString('Test content', $slots['default']);
+    // Verify slot containers are DOM elements.
+    $this->assertArrayHasKey('slot_default', $preview, 'Default slot container should exist');
+    $this->assertEquals('html_tag', $preview['slot_default']['#type']);
+    $this->assertEquals('div', $preview['slot_default']['#tag']);
+    $this->assertContains('visually-hidden', $preview['slot_default']['#attributes']['class']);
+    $this->assertEquals('default', $preview['slot_default']['#attributes']['data-slot']);
 
     // Verify attachments.
     $this->assertArrayHasKey('#attached', $preview);
@@ -72,7 +71,9 @@ class NuxtPreviewProviderTest extends KernelTestBase {
     $this->assertStringContainsString('class="nuxt-preview-container"', $html);
     $this->assertStringContainsString('data-component-name="test-component"', $html);
     $this->assertStringContainsString('data-component-props=', $html);
-    $this->assertStringContainsString('data-component-slots=', $html);
+    $this->assertStringContainsString('class="visually-hidden"', $html);
+    $this->assertStringContainsString('data-slot="default"', $html);
+    $this->assertStringContainsString('Test content', $html);
   }
 
   /**
@@ -122,24 +123,15 @@ class NuxtPreviewProviderTest extends KernelTestBase {
     $this->assertIsArray($props, 'Props should be valid JSON');
     $this->assertEquals(50, $props['width']);
 
-    // Verify slots JSON structure.
-    $slots_json = $preview['#attributes']['data-component-slots'];
-    $this->assertIsString($slots_json, 'Slots should be JSON string');
-    $slots = json_decode($slots_json, TRUE);
-    $this->assertIsArray($slots, 'Slots should be valid JSON');
-
     // Verify slot names are kebab-case (column_one -> column-one).
-    $this->assertArrayHasKey('column-one', $slots);
-    $this->assertArrayHasKey('column-two', $slots);
+    $this->assertArrayHasKey('slot_column-one', $preview);
+    $this->assertArrayHasKey('slot_column-two', $preview);
 
-    // Verify column-one contains nested component as preview container.
-    $this->assertIsString($slots['column-one']);
-    $this->assertStringContainsString('nuxt-preview-container', $slots['column-one']);
-    $this->assertStringContainsString('data-component-name="TestButton"', $slots['column-one']);
-
-    // Verify column-two contains simple HTML content.
-    $this->assertStringContainsString('Right column', $slots['column-two']);
-    $this->assertStringContainsString('<p>', $slots['column-two'], 'HTML markup should be preserved');
+    // Verify slot containers are passed in the DOM.
+    $this->assertContains('visually-hidden', $preview['slot_column-one']['#attributes']['class']);
+    $this->assertEquals('column-one', $preview['slot_column-one']['#attributes']['data-slot']);
+    $this->assertContains('visually-hidden', $preview['slot_column-two']['#attributes']['class']);
+    $this->assertEquals('column-two', $preview['slot_column-two']['#attributes']['data-slot']);
 
     // Verify rendering works.
     $html = (string) $renderer->renderInIsolation($preview);

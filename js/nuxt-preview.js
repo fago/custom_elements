@@ -7,6 +7,9 @@
  */
 
 ((Drupal, drupalSettings, once) => {
+  let scriptLoadFailed = false;
+  const pendingErrorCallbacks = [];
+
   Drupal.behaviors.customElementsNuxtPreview = {
     attach(context, settings) {
       if (!settings.customElementsNuxtPreview?.baseUrl) {
@@ -14,101 +17,80 @@
         return;
       }
 
-      // Load the Nuxt app loader script only once globally.
+      // Load the Nuxt app loader script only once globally, so all components
+      // share the same nuxt instance.
       once('nuxt-preview-app-loader', 'head').forEach(() => {
         const script = document.createElement('script');
         script.src = `${settings.customElementsNuxtPreview.baseUrl}/nuxt-component-preview/app-loader.js`;
 
-        // Handle script loading errors.
         script.onerror = () => {
           console.error('Failed to load Nuxt preview script from:', script.src);
-          window.__nuxtComponentPreviewLoadFailed = true;
+          scriptLoadFailed = true;
+          pendingErrorCallbacks.forEach((callback) => callback());
+          pendingErrorCallbacks.length = 0;
         };
 
         document.head.appendChild(script);
       });
 
-      // Helper function that handles both sync and async cases, with timeout.
-      const onNuxtComponentPreviewReady = (
-        callback,
-        errorCallback,
-        timeout = 5000,
-      ) => {
-        if (window.__nuxtComponentPreviewLoadFailed) {
-          errorCallback();
+      const waitForNuxtApp = (onSuccess, onError) => {
+        if (scriptLoadFailed) {
+          onError();
           return;
         }
 
         if (window.__nuxtComponentPreviewApp) {
-          callback(window.__nuxtComponentPreviewApp);
+          onSuccess(window.__nuxtComponentPreviewApp);
           return;
         }
 
-        let timeoutId;
-        const handleReady = (event) => {
-          clearTimeout(timeoutId);
-          callback(event.detail.nuxtApp);
-        };
-
-        window.addEventListener('nuxt-component-preview:ready', handleReady, {
-          once: true,
-        });
-
-        // Set timeout to show error if app doesn't load.
-        timeoutId = setTimeout(() => {
-          window.removeEventListener(
-            'nuxt-component-preview:ready',
-            handleReady,
-          );
-          errorCallback();
-        }, timeout);
+        pendingErrorCallbacks.push(onError);
+        window.addEventListener(
+          'nuxt-component-preview:ready',
+          (event) => {
+            const index = pendingErrorCallbacks.indexOf(onError);
+            if (index > -1) {
+              pendingErrorCallbacks.splice(index, 1);
+            }
+            onSuccess(event.detail.nuxtApp);
+          },
+          { once: true },
+        );
       };
 
-      // Initialize containers. Nested components will be handled by
-      // re-attaching behaviors after rendering.
       once('nuxt-preview', '.nuxt-preview-container', context).forEach(
         (container) => {
           const showError = () => {
-            const errorTitle = Drupal.t('Preview Error:');
-            const errorMessage = Drupal.t(
-              'Unable to load preview scripts from the Nuxt server.',
-            );
-            const errorHint = Drupal.t(
-              'Make sure the Nuxt server is running and accessible at @url',
-              {
-                '@url': settings.customElementsNuxtPreview.baseUrl,
-              },
-            );
-
             container.innerHTML = `
-              <div style="padding: 1rem; background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 0.25rem; color: #991b1b;">
-                <strong>${errorTitle}</strong> ${errorMessage}
-                <br>
-                <small>${errorHint}</small>
-              </div>
-            `;
+            <div style="padding: 1rem; background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 0.25rem; color: #991b1b;">
+              <strong>${Drupal.t('Preview Error:')}</strong> ${Drupal.t('Unable to load preview scripts from the Nuxt server.')}
+              <br>
+              <small>${Drupal.t('Make sure the Nuxt server is running and accessible at @url', { '@url': settings.customElementsNuxtPreview.baseUrl })}</small>
+            </div>
+          `;
           };
 
-          onNuxtComponentPreviewReady(async (nuxtApp) => {
-            await nuxtApp.$previewComponent(
-              container.dataset.componentName,
-              JSON.parse(container.dataset.componentProps || '{}'),
-              JSON.parse(container.dataset.componentSlots || '{}'),
-              `#${container.id}`,
-            );
+          waitForNuxtApp(async (nuxtApp) => {
+            try {
+              // Extract slot containers (DOM elements) - only direct children
+              const slotContainers = {};
+              Array.from(container.children).forEach((child) => {
+                if (child.dataset.slot) {
+                  slotContainers[child.dataset.slot] = child;
+                }
+              });
 
-            // Wait for DOM updates and innerHTML parsing. Add 50ms buffer to make sure things are updated in the DOM.
-            await new Promise((resolve) => {
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => resolve()),
+              // Pass DOM elements as slots (not HTML strings)
+              await nuxtApp.$previewComponent(
+                container.dataset.componentName,
+                JSON.parse(container.dataset.componentProps || '{}'),
+                slotContainers,
+                `#${container.id}`,
               );
-            });
-            await new Promise((resolve) => {
-              setTimeout(() => resolve(), 50);
-            });
-
-            // Re-attach Drupal behaviors to process nested containers.
-            Drupal.attachBehaviors(context);
+            } catch (error) {
+              console.error('Component rendering failed:', error);
+              showError();
+            }
           }, showError);
         },
       );

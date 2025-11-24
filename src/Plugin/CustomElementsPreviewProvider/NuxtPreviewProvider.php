@@ -4,7 +4,6 @@ namespace Drupal\custom_elements\Plugin\CustomElementsPreviewProvider;
 
 use drunomics\ServiceUtils\Core\Render\RendererTrait;
 use Drupal\Component\Utility\Html;
-use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderBase;
 
@@ -32,31 +31,6 @@ class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
     // Generate a unique element ID for this preview container.
     $element_id = Html::getUniqueId('nuxt-preview-' . $element->getTag());
 
-    // Convert the custom element to JSON array representation.
-    $cache_metadata = new BubbleableMetadata();
-    $cache_metadata->addCacheableDependency($element);
-
-    // Prepare slots.
-    $slots = [];
-    foreach ($element->getSortedSlots() as $slot_entry) {
-      if ($slot_entry['content'] instanceof CustomElement) {
-        $slots[$slot_entry['key']][] = $this->preview($slot_entry['content']);
-        $cache_metadata->addCacheableDependency($slot_entry['content']);
-      }
-      else {
-        $slots[$slot_entry['key']][] = [
-          '#type' => 'markup',
-          '#markup' => $slot_entry['content'],
-        ];
-      }
-    }
-    // Render each slot into markup.
-    $slot_markup = [];
-    foreach ($slots as $key => $slot) {
-      $slot_markup[$key] = $this->getrenderer()->renderInIsolation($slot);
-    }
-
-    // Build the render array for the preview.
     $build = [
       '#type' => 'html_tag',
       '#tag' => 'div',
@@ -65,12 +39,37 @@ class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
         'class' => ['nuxt-preview-container'],
         'data-component-name' => $element->getPrefixedTag(),
         'data-component-props' => json_encode($element->getAttributes()),
-        'data-component-slots' => json_encode($slot_markup),
       ],
     ];
 
-    // Apply cache metadata from the element.
-    $cache_metadata->applyTo($build);
+    // Add slots, keyed with slot name.
+    foreach ($element->getSortedSlots() as $slot_entry) {
+      $slot_key = 'slot_' . $slot_entry['key'];
+      // Add wrapping div for processing slots in JavaScript. Until processed
+      // we make them visually hidden.
+      if (!isset($build[$slot_key])) {
+        $build[$slot_key] = [
+          '#type' => 'html_tag',
+          '#tag' => 'div',
+          '#attributes' => [
+            'class' => ['visually-hidden'],
+            'data-slot' => $slot_entry['key'],
+          ],
+          'content' => [],
+        ];
+      }
+      // Append content to the slot container.
+      if ($slot_entry['content'] instanceof CustomElement) {
+        $result = $this->preview($slot_entry['content']);
+        $build[$slot_key]['content'][] = $result;
+      }
+      else {
+        $build[$slot_key]['content'][] = [
+          '#type' => 'markup',
+          '#markup' => $slot_entry['content'],
+        ];
+      }
+    }
 
     // Add attachments after cache metadata to prevent overwriting.
     $build['#attached']['library'][] = 'custom_elements/nuxt_preview';

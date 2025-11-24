@@ -11,3 +11,4 @@ nuxt_preview:
     - core/drupal
     - core/drupalSettings
     - core/once
+    - system/base
