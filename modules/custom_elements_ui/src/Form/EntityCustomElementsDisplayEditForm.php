@@ -142,7 +142,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     // form can use throughout AJAX reloads. Add fake component properties that
     // are unset on save():
     // - 'name' for the editable names,
-    // - 'region' to show fields-to-delete (and to work with Core tabledrag.js)
+    // - 'region' for compatibility with Core tabledrag.js (always 'content')
     $new_components = $skip_components = $broken_components = [];
     $remove_components = array_fill_keys(array_keys($entity->getComponents()), TRUE);
     foreach ($entity->getComponents() as $component_name => $component) {
@@ -157,7 +157,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         continue;
       }
       $component['name'] = $component_name;
-      $component['region'] = 'content';
       $new_components[$component['field_name']] = $component;
     }
 
@@ -398,19 +397,19 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       ];
     }
 
-    $form['force_auto'] = [
+    // Advanced settings.
+    $form['advanced'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Advanced'),
+      '#open' => $entity->getForceAutoProcessing(),
+    ];
+
+    $form['advanced']['force_auto'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Automatic processing'),
       '#description' => $this->t('Builds the custom element with code-controlled processing logic that varies by field type. This may override the custom element name. The field table above will not be used.'),
       '#default_value' => $entity->getForceAutoProcessing(),
     ];
-    if (!$always_show_non_lb_settings) {
-      $form['force_auto']['#states'] = [
-        'visible' => [
-          ':input[name="force_layout"]' => ['checked' => FALSE],
-        ],
-      ];
-    }
 
     // Custom display settings.
     if ($this->entity->getMode() == 'default') {
@@ -702,17 +701,13 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * {@inheritdoc}
    */
   public function getRegions() {
-    // This form does not really implement regions; it shows only the "content"
-    // region. "hidden" is used for rows that will be deleted upon save.
+    // This form only uses the "content" region for all fields.
+    // Deletion is handled via Remove buttons, not regions.
     return [
       'content' => [
         'title' => $this->t('-'),
         'invisible' => TRUE,
         'message' => $this->t('No components are displayed.'),
-      ],
-      'hidden' => [
-        'title' => $this->t('Delete'),
-        'message' => '',
       ],
     ];
   }
@@ -721,8 +716,8 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * {@inheritdoc}
    */
   public function getRowRegion(&$row) {
-    // Place all rows in the "content" region, regardless whether their
-    // 'region' value is "content" or "hidden".
+    // All rows are in the 'content' region.
+    // We use Remove button for deletion instead of region-based hiding.
     return 'content';
   }
 
@@ -775,7 +770,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#title_display' => 'invisible',
       '#default_value' => $display_options['name'],
       '#size' => 20,
-      '#required' => $display_options['region'] != 'hidden',
+      '#required' => TRUE,
     ];
     $field_row['is_slot'] = [
       '#type' => 'checkbox',
@@ -845,16 +840,17 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
 
     $field_row = $this->buildFieldRowPluginForm($field_row, $field_name, $plugin, $form, $form_state);
 
-    // Use the dropdown ("hidden" value) for rows that will be deleted upon
-    // save. (Replacing this by a 'delete' button would involve replacing /
-    // altering Core 'tabledrag' related code which is still being used here.)
-    $field_row['region'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Delete @title', ['@title' => $label]),
-      '#title_display' => 'invisible',
-      '#options' => $this->getRegionOptions(),
-      '#default_value' => $display_options ? $display_options['region'] : 'hidden',
-      '#attributes' => ['class' => ['field-region']],
+    // Actions column contains the Remove button.
+    $field_row['actions'] = [
+      '#type' => 'submit',
+      '#value' => $this->t('Remove'),
+      '#name' => 'remove_' . $field_name,
+      '#submit' => ['::removeFieldSubmit'],
+      '#ajax' => [
+        'callback' => '::removeFieldAjax',
+        'wrapper' => 'field-display-overview-wrapper',
+      ],
+      '#limit_validation_errors' => [],
     ];
 
     return $field_row;
@@ -1057,7 +1053,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $options['name'] = $values['name'];
       $options['is_slot'] = (bool) $values['is_slot'];
       $options['weight'] = $values['weight'];
-      $options['region'] = $values['region'];
 
       // Update field settings only if the submit handler told us to.
       if ($form_state->get('plugin_settings_update') === $field_name) {
@@ -1084,12 +1079,58 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     if (!empty($form_values['custom_element_name'])) {
       $entity->setCustomElementName($form_values['custom_element_name']);
     }
-    if (!empty($form_values['force_auto'])) {
-      $entity->setCustomElementName($form_values['force_auto']);
+    if (isset($form_values['force_auto'])) {
+      $entity->setForceAutoProcessing($form_values['force_auto']);
     }
-    if (!empty($form_values['force_layout'])) {
+    if (isset($form_values['force_layout'])) {
       $entity->setUseLayoutBuilder($form_values['force_layout']);
     }
+  }
+
+  /**
+   * Submit handler for removing a field.
+   *
+   * @param array $form
+   *   Form elements.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   Form state.
+   */
+  public function removeFieldSubmit(array $form, FormStateInterface $form_state) {
+    $trigger = $form_state->getTriggeringElement();
+
+    // Extract field name from button name.
+    if (isset($trigger['#name']) && strpos($trigger['#name'], 'remove_') === 0) {
+      $field_name = substr($trigger['#name'], strlen('remove_'));
+
+      // Get the component name for this field.
+      $component_name = $this->getComponentNameFromFieldName($field_name, $this->entity, FALSE);
+
+      if ($component_name) {
+        // Remove the component from the entity immediately.
+        $this->entity->removeComponent($component_name);
+      }
+
+      $form_state->setRebuild();
+    }
+  }
+
+  /**
+   * AJAX callback for removing a field.
+   *
+   * @param array $form
+   *   Form elements.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   Form state.
+   *
+   * @return \Drupal\Core\Ajax\AjaxResponse
+   *   AJAX response to replace the field table and add field dropdown.
+   */
+  public function removeFieldAjax(array $form, FormStateInterface $form_state): AjaxResponse {
+    $response = new AjaxResponse();
+    $response->addCommand(new ReplaceCommand('#field-display-overview-wrapper', $form['fields']));
+    // Also update the "Add field" dropdown to show the removed field.
+    $response->addCommand(new ReplaceCommand('.js-form-item-add-select', $form['add_select']));
+    return $response;
   }
 
   /**
@@ -1097,7 +1138,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    */
   public function multistepAjax($form, FormStateInterface $form_state) {
     $trigger = $form_state->getTriggeringElement();
-    if ($trigger['#name'] == 'add_select') {
+    if (isset($trigger['#name']) && $trigger['#name'] == 'add_select') {
       // Replace the whole table. (Don't call parent, which can only handle
       // its own known '#op's.)
       $response = new AjaxResponse();
@@ -1138,10 +1179,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     // component name as defined the schema.
     $new_components = [];
     foreach ($components as $form_row_name => $component) {
-      if ($component['region'] === 'hidden') {
-        continue;
-      }
-
       $component_name = $component['name'];
       if (isset($new_components[$component_name])) {
         // Duplicate name; the first one is more likely to be the one we want.
@@ -1154,8 +1191,11 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         continue;
       }
 
+      // Remove temporary form-only properties before saving.
       unset($component['name']);
-      unset($component['region']);
+      if (isset($component['region'])) {
+        unset($component['region']);
+      }
       $new_components[$component_name] = $component;
     }
 

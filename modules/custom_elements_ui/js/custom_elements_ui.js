@@ -116,19 +116,7 @@
       const refreshRows = {};
       refreshRows[rowHandler.name] = $trigger.get(0);
 
-      // Handle region change.
-      const region = rowHandler.getRegion();
-      if (region !== rowHandler.region) {
-        const $fieldParent = $row.find('select.js-field-parent');
-        if ($fieldParent.length) {
-          // Remove parenting.
-          $fieldParent[0].value = '';
-        }
-        // Let the row handler deal with the region change.
-        $.extend(refreshRows, rowHandler.regionChange(region));
-        // Update the row region.
-        rowHandler.region = region;
-      }
+      // Region change handling removed - we don't use regions for organization.
 
       // Fields inside `.tabledrag-hide` are typically hidden. They can be
       // visible when "Show row weights" are enabled. If their value is changed
@@ -329,7 +317,8 @@
     this.tableDrag = data.tableDrag;
     this.defaultPlugin = data.defaultPlugin;
     this.$pluginSelect = $(row).find('.field-plugin-type');
-    this.$regionSelect = $(row).find('select.field-region');
+    // Region select not used - all rows in 'content' region.
+    this.$regionSelect = [];
 
     // Attach change listeners to select and input elements in the row.
     $(row)
@@ -344,12 +333,11 @@
      * Returns the region corresponding to the current form values of the row.
      *
      * @return {string}
-     *   Either 'hidden' or 'content'.
+     *   Always 'content' since we don't use regions for organization.
      */
     getRegion() {
-      if (this.$regionSelect.length) {
-        return this.$regionSelect[0].value;
-      }
+      // Region concept not used - always return 'content'.
+      return 'content';
     },
 
     /**
@@ -372,38 +360,9 @@
      *   {@link Drupal.customElementsUIOverview.AJAXRefreshRows}.
      */
     regionChange(region) {
-      // Replace dashes with underscores.
-      region = region.replace(/-/g, '_');
-
-      if (this.$regionSelect.length) {
-        // Set the region of the select list.
-        this.$regionSelect[0].value = region;
-      }
-
-      // Restore the formatter back to the default formatter only if it was
-      // disabled previously. Pseudo-fields do not have default formatters,
-      // we just return to 'visible' for those.
-      if (this.region === 'hidden') {
-        const pluginSelect =
-          typeof this.$pluginSelect.find('option')[0] !== 'undefined'
-            ? this.$pluginSelect.find('option')[0].value
-            : undefined;
-        const value =
-          typeof this.defaultPlugin !== 'undefined'
-            ? this.defaultPlugin
-            : pluginSelect;
-
-        if (typeof value !== 'undefined') {
-          if (this.$pluginSelect.length) {
-            this.$pluginSelect[0].value = value;
-          }
-        }
-      }
-
-      const refreshRows = {};
-      refreshRows[this.name] = this.$pluginSelect.get(0);
-
-      return refreshRows;
+      // Region concept not used - this is a no-op.
+      // All rows stay in 'content' region.
+      return {};
     },
   };
 })(jQuery, Drupal, drupalSettings, Drupal.debounce);
