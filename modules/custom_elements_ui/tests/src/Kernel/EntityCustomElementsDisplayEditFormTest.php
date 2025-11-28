@@ -151,11 +151,11 @@ class EntityCustomElementsDisplayEditFormTest extends KernelTestBase {
     $this->assertIsArray($preview);
     $this->assertArrayHasKey('#type', $preview);
     $this->assertEquals('container', $preview['#type']);
-    $this->assertArrayHasKey('#prefix', $preview['content']);
-    $this->assertArrayHasKey('#plain_text', $preview['content']);
-    $this->assertArrayHasKey('#suffix', $preview['content']);
+    $this->assertArrayHasKey('#prefix', $preview);
+    $this->assertArrayHasKey('#plain_text', $preview['content']['content']);
+    $this->assertArrayHasKey('#suffix', $preview);
     // Decode the var_export string to get the actual custom element HTML.
-    $custom_element_html = html_entity_decode($preview['content']['#plain_text'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $custom_element_html = html_entity_decode($preview['content']['content']['#plain_text'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
     // Verify the custom element structure.
     $this->assertStringContainsString('<node-article-test', $custom_element_html);
     $this->assertStringContainsString('</node-article-test>', $custom_element_html);

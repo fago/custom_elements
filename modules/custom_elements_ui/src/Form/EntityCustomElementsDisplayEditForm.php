@@ -439,8 +439,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#title' => $this->t('Preview'),
       '#open' => FALSE,
     ];
-
-    $form['preview']['content'] = $this->buildPreview($entity);
+    $form['preview']['content'] = $this->buildPreview($form, $form_state);
 
     // In overviews involving nested rows from contributed modules (i.e.
     // field_group), the 'plugin type' selects can trigger a series of changes
@@ -465,6 +464,19 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         'progress' => 'none',
       ],
       '#attributes' => ['class' => ['visually-hidden']],
+    ];
+    $form['preview']['preview_refresh'] = [
+      '#type' => 'submit',
+      '#op' => 'refresh_table',
+      '#submit' => ['::multistepSubmit'],
+      '#value' => $this->t('Refresh preview'),
+      // '#attributes' => ['class' => ['visually-hidden']],
+      '#ajax' => [
+        'callback' => '::buildPreviewAjax',
+        'wrapper' => 'ce-display-preview-wrapper',
+        'effect' => 'fade',
+        'progress' => 'none',
+      ],
     ];
 
     $form['actions'] = ['#type' => 'actions'];
@@ -698,7 +710,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    * @todo Redo this with UI revamp in #3455435. parent:form() currently loops
    *   through field definitions, but we likely want to loop through component
    *   names instead, so that multiple components for the same fields can be
-   *   set. This means the parameter defenition of buildFieldRow() likey isn't
+   *   set. This means the parameter definition of buildFieldRow() likely isn't
    *   good to use anymore.
    * @todo At the same time (or later?), decide whether we can support other
    *   'kinds of formatters' (like static values, #3446287) in that same loop.
@@ -1036,9 +1048,16 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
 
       $entity->setComponent($component_name, $options);
     }
-    $entity->setCustomElementName($form_values['custom_element_name']);
-    $entity->setForceAutoProcessing($form_values['force_auto']);
-    $entity->setUseLayoutBuilder($form_values['force_layout']);
+    // Sometimes during ajax form values miss the required form fields.
+    if (!empty($form_values['custom_element_name'])) {
+      $entity->setCustomElementName($form_values['custom_element_name']);
+    }
+    if (!empty($form_values['force_auto'])) {
+      $entity->setCustomElementName($form_values['force_auto']);
+    }
+    if (!empty($form_values['force_layout'])) {
+      $entity->setUseLayoutBuilder($form_values['force_layout']);
+    }
   }
 
   /**
@@ -1056,7 +1075,25 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     else {
       $response = parent::multistepAjax($form, $form_state);
     }
+    $response->addCommand(new ReplaceCommand('#ce-display-preview-wrapper', $this->buildPreview($form, $form_state)));
 
+    return $response;
+  }
+
+  /**
+   * Ajax handler for preview.
+   *
+   * @param array $form
+   *   Form elements.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   Values associated with the form.
+   *
+   * @return Drupal\Core\Ajax\AjaxResponse
+   *   Updated preview content.
+   */
+  public function buildPreviewAjax(array $form, FormStateInterface $form_state): AjaxResponse {
+    $response = new AjaxResponse();
+    $response->addCommand(new ReplaceCommand('#ce-display-preview-wrapper', $this->buildPreview($form, $form_state)));
     return $response;
   }
 
@@ -1138,7 +1175,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     ] + FieldUI::getRouteBundleParameter($entity_type, $this->entity->getTargetBundle()));
   }
 
-  /***
+  /**
    * Allows all fields and not only whose display is configurable.
    *
    * @return \Drupal\Core\Field\FieldDefinitionInterface[]
@@ -1204,17 +1241,29 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
   /**
    * Builds a preview of the custom elements display.
    *
-   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display
-   *   The custom elements display entity.
-   *
    * @return array
    *   A render array containing the preview.
    */
-  protected function buildPreview(EntityCeDisplayInterface $ce_display): array {
+  protected function buildPreview($form, FormStateInterface $form_state): array {
     $preview = [
       '#type' => 'container',
       '#attributes' => ['class' => ['custom-elements-preview']],
+      '#prefix' => '<div id="ce-display-preview-wrapper">',
+      '#suffix' => '</div>',
     ];
+    /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
+    $ce_display = clone $this->getEntity();
+    // Update the cloned entity with current form values during AJAX callbacks.
+    if ($form_state->isProcessingInput() && $form_state->getTriggeringElement()) {
+      try {
+        $this->copyFormValuesToEntity($ce_display, $form, $form_state);
+      }
+      catch (\Exception $e) {
+        // If copying form values fails, use the current entity state.
+        $this->logger('custom_elements')
+          ->warning('Error copying values: @error', ['@error' => $e->getMessage()]);
+      }
+    }
 
     // Only generate preview if the display has components.
     $components = $ce_display->getComponents();
@@ -1224,14 +1273,11 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       ];
       return $preview;
     }
-
     try {
       $entity_type_id = $ce_display->getTargetEntityTypeId();
       $bundle = $ce_display->getTargetBundle();
       $sample = $this->generateSampleEntity($entity_type_id, $bundle);
-      $ce_sample = $this->getCustomElementGenerator()->generate($sample, $ce_display->getMode());
-      $provided_preview = $ce_sample->preview();
-      return $provided_preview;
+      $preview['content'] = $this->getCustomElementGenerator()->generateWithCeDisplay($sample, $ce_display)->preview();
     }
     catch (\RuntimeException $e) {
       $preview['error'] = [
@@ -1309,7 +1355,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
           }
         }
       }
-
       return $sample_entity;
     }
     catch (\Exception $e) {

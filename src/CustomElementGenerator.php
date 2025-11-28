@@ -221,10 +221,101 @@ class CustomElementGenerator {
    *   keyed by the same value as the corresponding entities.
    */
   public function buildEntityContent(array $entities, string $viewMode, ?AccountInterface $account = NULL): array {
+    return $this->doBuildEntityContent($entities, $viewMode, NULL, $account);
+  }
+
+  /**
+   * Generates a custom element from entity, possibly after translation.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   Entity to process.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $display
+   *   View mode or ce display used for rendering field values into slots.
+   * @param string|null $langcode
+   *   (optional) For which language the entities should be rendered. Defaults
+   *   to the current content language.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   (optional) The user for which to check access when rendering fields.
+   *   Defaults to the current user.
+   *
+   * @return \Drupal\custom_elements\CustomElement
+   *   Custom element containing entity properties as attributes and slots.
+   */
+  public function generateWithCeDisplay(ContentEntityInterface $entity, EntityCeDisplayInterface $display, ?string $langcode = NULL, ?AccountInterface $account = NULL) {
+    $custom_elements = $this->generateMultipleWithCeDisplay([$entity], $display, $langcode, $account);
+    return current($custom_elements);
+  }
+
+  /**
+   * Generates custom elements from entities, possibly after translation.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface[] $entities
+   *   Entities to process.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $display
+   *   View mode or ce display used for rendering field values into slots.
+   * @param string|null $langcode
+   *   (optional) For which language the entities should be rendered. Defaults
+   *   to the current content language.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   (optional) The user for which to check access when rendering fields.
+   *   Defaults to the current user.
+   *
+   * @return \Drupal\custom_elements\CustomElement[]
+   *   Custom elements containing entities' properties as attributes and slots,
+   *   keyed by the same value as the corresponding entities.
+   */
+  public function generateMultipleWithCeDisplay(array $entities, EntityCeDisplayInterface $display, ?string $langcode = NULL, ?AccountInterface $account = NULL): array {
+    foreach ($entities as &$entity) {
+      $entity = $this->entityRepository->getTranslationFromContext($entity, $langcode);
+    }
+
+    return $this->buildEntityContentWithCeDisplay($entities, $display, $account);
+  }
+
+  /**
+   * Generates custom elements from entities.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface[] $entities
+   *   Entities to process.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display
+   *   View mode or ce display used for rendering field values into slots.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   (optional) The user for which to check access, or NULL to check access
+   *   for the current user.
+   *
+   * @return \Drupal\custom_elements\CustomElement[]
+   *   Custom elements containing entities' properties as attributes and slots,
+   *   keyed by the same value as the corresponding entities.
+   */
+  public function buildEntityContentWithCeDisplay(array $entities, EntityCeDisplayInterface $ce_display, ?AccountInterface $account = NULL): array {
+    return $this->doBuildEntityContent($entities, $ce_display->getMode(), $ce_display, $account);
+  }
+
+  /**
+   * Core implementation for building entity content into custom elements.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface[] $entities
+   *   Entities to process.
+   * @param string $viewMode
+   *   The requested view mode.
+   * @param \Drupal\custom_elements\Entity\EntityCeDisplayInterface|null $provided_display
+   *   (optional) A CE display to use. If matches entity type/bundle,
+   *   it will be used. Otherwise, appropriate displays will be loaded.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   (optional) The user for which to check access, or NULL to check access
+   *   for the current user.
+   *
+   * @return \Drupal\custom_elements\CustomElement[]
+   *   Custom elements containing entities' properties as attributes and slots,
+   *   keyed by the same value as the corresponding entities.
+   */
+  private function doBuildEntityContent(array $entities, string $viewMode, ?EntityCeDisplayInterface $provided_display, ?AccountInterface $account): array {
     // Process custom elements by bundle, because most CE displays require
     // components to be prepared by bundle. Retain original order of entities
     // in the return value.
     $custom_elements = [];
+    $entities_by_type_bundle_key = [];
+
     foreach ($entities as $key => $entity) {
       $entities_by_type_bundle_key[$entity->getEntityTypeId()][$entity->bundle()][$key] = $entity;
       $custom_elements[$key] = $this->getEntityDefaults($entity, $viewMode);
@@ -232,8 +323,19 @@ class CustomElementGenerator {
 
     foreach ($entities_by_type_bundle_key as $entity_type_id => $entities_by_bundle_key) {
       foreach ($entities_by_bundle_key as $bundle => $entities) {
-        $ce_display = $this->getEntityCeDisplay($entity_type_id, $bundle, $viewMode);
-        $ce_display->set('originalMode', $viewMode);
+        // Load the appropriate CE display for this entity type/bundle.
+        if ($provided_display
+            && $provided_display->getTargetEntityTypeId() === $entity_type_id
+            && $provided_display->getTargetBundle() === $bundle) {
+          $ce_display = $provided_display;
+        }
+        elseif (!$provided_display) {
+          $ce_display = $this->getEntityCeDisplay($entity_type_id, $bundle, $viewMode);
+          $ce_display->set('originalMode', $viewMode);
+        }
+        else {
+          throw new \LogicException('Either appropriate CE display or view mode should be provided.');
+        }
 
         // Set the custom element name and add cacheable dependencies.
         $ce_name = $ce_display->getCustomElementName();
