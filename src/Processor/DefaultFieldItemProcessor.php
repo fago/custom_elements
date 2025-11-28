@@ -36,7 +36,18 @@ class DefaultFieldItemProcessor implements CustomElementProcessorWithKeyInterfac
     $prefixed_key = $key ? "$key-" : '';
     foreach ($field_item->getProperties(TRUE) as $name => $property) {
       if ($property instanceof PrimitiveInterface) {
-        $element->setAttribute($prefixed_key . $name, $property->getValue());
+        try {
+          $element->setAttribute($prefixed_key . $name, $property->getValue());
+        }
+        catch (\AssertionError $e) {
+          // Workaround for Canvas issue #3556426: Skip properties that fail
+          // to compute due to assertion errors in Canvas computed properties.
+          if (str_contains($e->getFile(), '/canvas/')) {
+            continue;
+          }
+          // Re-throw if not from Canvas module.
+          throw $e;
+        }
       }
       elseif ($property instanceof DataReferenceInterface) {
         try {
