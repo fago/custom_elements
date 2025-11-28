@@ -18,6 +18,13 @@ services:
     arguments:
       - !tagged_iterator custom_elements.preview_provider
       - '@request_stack'
+  # Register the JSON preview provider with lowest priority.
+  custom_elements.preview_provider.json:
+    class: Drupal\custom_elements\Plugin\CustomElementsPreviewProvider\JsonPreviewProvider
+    factory: ['@plugin.manager.custom_elements_preview_provider', 'createInstance']
+    arguments: ['json']
+    tags:
+      - { name: custom_elements.preview_provider, priority: -110 }
   # Register the markup preview provider as a fallback provider, with a low priority,
   # so that other preview providers can take precedence if they are available.
   custom_elements.preview_provider.default:

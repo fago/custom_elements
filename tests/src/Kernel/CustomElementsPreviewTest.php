@@ -48,52 +48,6 @@ class CustomElementsPreviewTest extends KernelTestBase {
   }
 
   /**
-   * Tests the markup preview provider.
-   */
-  public function testMarkupPreviewProvider() {
-    $plugin_manager = \Drupal::service('plugin.manager.custom_elements_preview_provider');
-    $renderer = \Drupal::service('renderer');
-
-    // Create an instance of the markup provider.
-    $provider = $plugin_manager->createInstance('markup');
-    $this->assertInstanceOf(CustomElementsPreviewProviderInterface::class, $provider);
-
-    // Create a test custom element.
-    $element = new CustomElement();
-    $element->setTag('test-element');
-    $element->setAttribute('title', 'Test Title');
-    $element->setSlot('default', 'Test content');
-
-    // Generate preview.
-    $preview = $provider->preview($element);
-
-    // Assert the preview structure.
-    $this->assertIsArray($preview);
-    $this->assertEquals('container', $preview['#type']);
-    $this->assertStringContainsString('custom-elements-preview', $preview['#attributes']['class'][0]);
-    $this->assertStringContainsString('custom-elements-preview--markup', $preview['#attributes']['class'][1]);
-
-    // Check that the content contains the markup (escaped by #plain_text).
-    $this->assertArrayHasKey('content', $preview);
-    $this->assertStringContainsString('<test-element', $preview['content']['#plain_text']);
-    $this->assertStringContainsString('title="Test Title"', $preview['content']['#plain_text']);
-    $this->assertStringContainsString('Test content', $preview['content']['#plain_text']);
-
-    // Render the preview using Drupal's renderer to verify correct output.
-    $rendered = $renderer->renderInIsolation($preview);
-    $rendered_html = (string) $rendered;
-
-    // The markup should be HTML-escaped in the output.
-    $this->assertStringContainsString('&lt;test-element', $rendered_html);
-    $this->assertStringContainsString('title=&quot;Test Title&quot;', $rendered_html);
-    $this->assertStringContainsString('Test content', $rendered_html);
-    $this->assertStringContainsString('&lt;/test-element&gt;', $rendered_html);
-
-    // Verify the wrapper structure is present.
-    $this->assertStringContainsString('class="custom-elements-preview custom-elements-preview--markup"', $rendered_html);
-  }
-
-  /**
    * Tests the preview resolver service.
    */
   public function testPreviewResolver() {

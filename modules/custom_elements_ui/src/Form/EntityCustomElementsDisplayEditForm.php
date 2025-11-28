@@ -464,7 +464,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#title' => $this->t('Preview provider'),
       '#title_display' => 'invisible',
       '#options' => $preview_provider_options,
-      '#default_value' => $form_state->getValue('preview_provider', 'markup'),
+      '#default_value' => $form_state->getValue('preview_provider', 'json'),
       '#required' => TRUE,
       '#wrapper_attributes' => ['style' => 'margin: 0;'],
     ];
@@ -1369,7 +1369,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       // Get the selected preview provider.
       $preview_provider_id = $form_state->getValue(['preview', 'controls', 'preview_provider']);
       if (!$preview_provider_id) {
-        $preview_provider_id = $form_state->getValue('preview_provider', 'markup');
+        $preview_provider_id = $form_state->getValue('preview_provider', 'json');
       }
       $provider = $this->previewResolver->getProviderById($preview_provider_id);
       if (!$provider) {
