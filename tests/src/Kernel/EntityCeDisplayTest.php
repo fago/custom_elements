@@ -35,7 +35,9 @@ class EntityCeDisplayTest extends KernelTestBase {
     'custom_elements',
     'entity_test',
     'user',
+    'field',
     'field_test',
+    'text',
   ];
 
   /**
@@ -111,6 +113,68 @@ class EntityCeDisplayTest extends KernelTestBase {
       $formatter->settingsSummary()
     );
     $this->assertEquals('some_teaser', $formatter->getSetting('view_mode'));
+  }
+
+  /**
+   * Tests that field deletion removes component but keeps the display config.
+   */
+  public function testOnDependencyRemoval() {
+    $this->installEntitySchema('entity_test');
+    $this->installConfig(['field']);
+
+    // Create a field config.
+    $field_storage = \Drupal::entityTypeManager()->getStorage('field_storage_config')->create([
+      'field_name' => 'field_test',
+      'entity_type' => 'entity_test',
+      'type' => 'text',
+    ]);
+    $field_storage->save();
+
+    $field_config = \Drupal::entityTypeManager()->getStorage('field_config')->create([
+      'field_name' => 'field_test',
+      'entity_type' => 'entity_test',
+      'bundle' => 'entity_test',
+    ]);
+    $field_config->save();
+
+    // Create a CE display with multiple fields including the test field.
+    $ce_display = EntityCeDisplay::create([
+      'targetEntityType' => 'entity_test',
+      'customElementName' => 'test_element',
+      'bundle' => 'entity_test',
+      'mode' => 'default',
+    ]);
+    $ce_display->setComponent('name', [
+      'field_name' => 'name',
+      'is_slot' => FALSE,
+      'formatter' => 'auto',
+    ]);
+    $ce_display->setComponent('field_test', [
+      'field_name' => 'field_test',
+      'is_slot' => FALSE,
+      'formatter' => 'auto',
+    ]);
+    $ce_display->save();
+
+    // Store the ID for reloading.
+    $ce_display_id = $ce_display->id();
+
+    // Verify both components exist.
+    $this->assertNotNull($ce_display->getComponent('name'));
+    $this->assertNotNull($ce_display->getComponent('field_test'));
+
+    // Delete the field - this should trigger onDependencyRemoval.
+    $field_config->delete();
+
+    // Reload the display - it should still exist.
+    $ce_display = EntityCeDisplay::load($ce_display_id);
+    $this->assertNotNull($ce_display, 'CE display config was not deleted when field was removed.');
+
+    // The field_test component should be removed.
+    $this->assertNull($ce_display->getComponent('field_test'), 'Deleted field component was removed from display.');
+
+    // But other components should remain.
+    $this->assertNotNull($ce_display->getComponent('name'), 'Other components remain after field deletion.');
   }
 
 }

@@ -410,6 +410,27 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function onDependencyRemoval(array $dependencies) {
+    $changed = FALSE;
+    foreach ($dependencies['config'] as $entity) {
+      if ($entity->getEntityTypeId() == 'field_config') {
+        // Find and remove components that use this field.
+        $field_name = $entity->getName();
+        foreach ($this->getComponents() as $component_name => $component) {
+          if (isset($component['field_name']) && $component['field_name'] === $field_name) {
+            $this->removeComponent($component_name);
+            $changed = TRUE;
+          }
+        }
+      }
+    }
+    // Let parent handle other dependencies (modules, plugins, etc.).
+    return parent::onDependencyRemoval($dependencies) || $changed;
+  }
+
+  /**
    * Gets the entity view displays that are this entity's config dependencies.
    *
    * @return \Drupal\Core\Entity\Display\EntityDisplayInterface[]
