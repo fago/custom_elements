@@ -24,8 +24,9 @@ class JsonPreviewProvider extends CustomElementsPreviewProviderBase {
    * {@inheritdoc}
    */
   public function preview(CustomElement $element): array {
-    // Convert custom element to array for JSON encoding.
-    $data = $element->toArray(FALSE);
+    // Convert custom element to JSON-ready array.
+    // Uses the normalizer's configured json_format setting.
+    $data = $element->toJson();
 
     return [
       '#type' => 'container',

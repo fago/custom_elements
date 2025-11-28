@@ -809,19 +809,51 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    * @param \Drupal\Core\Render\BubbleableMetadata|null $cache_metadata
    *   (optional) Object to collect cache metadata from the element and its
    *   nested elements. If not provided, cache metadata will not be collected.
+   * @param bool $explicit
+   *   (optional) Whether to use explicit structure with separate 'props' and
+   *   'slots' keys. Defaults to FALSE. When TRUE, attributes are in 'props'
+   *   and slots in 'slots'. When FALSE (implicit format), attributes are
+   *   mixed at the root level with slots.
    *
    * @return array
    *   Array representation of the custom element.
    *
    * @see \Drupal\custom_elements\CustomElementNormalizer
    */
-  public function toArray(bool $preserve_keys = FALSE, ?BubbleableMetadata $cache_metadata = NULL): array {
+  public function toArray(bool $preserve_keys = FALSE, ?BubbleableMetadata $cache_metadata = NULL, bool $explicit = FALSE): array {
     /** @var \Drupal\custom_elements\CustomElementNormalizer $normalizer */
     // @phpstan-ignore-next-line
     $normalizer = \Drupal::service('custom_elements.normalizer');
     // Build context for the normalizer.
     $context = $cache_metadata ? ['cache_metadata' => $cache_metadata] : [];
     $context['key_casing'] = $preserve_keys ? 'ignore' : NULL;
+    $context['explicit'] = $explicit;
+    return $normalizer->normalize($this, NULL, $context);
+  }
+
+  /**
+   * Converts the custom element to a JSON-ready array.
+   *
+   * This method uses the normalizer's configured json_format setting
+   * (explicit vs implicit/legacy) rather than forcing a specific format.
+   *
+   * @param bool $preserve_keys
+   *   (optional) Whether to preserve original key casing with underscores.
+   *   Defaults to FALSE, which converts keys to camelCase.
+   * @param \Drupal\Core\Render\BubbleableMetadata|null $cache_metadata
+   *   (optional) Object to collect cache metadata.
+   *
+   * @return array
+   *   Array representation suitable for JSON encoding.
+   */
+  public function toJson(bool $preserve_keys = FALSE, ?BubbleableMetadata $cache_metadata = NULL): array {
+    /** @var \Drupal\custom_elements\CustomElementNormalizer $normalizer */
+    // @phpstan-ignore-next-line
+    $normalizer = \Drupal::service('custom_elements.normalizer');
+    // Build context for the normalizer.
+    $context = $cache_metadata ? ['cache_metadata' => $cache_metadata] : [];
+    $context['key_casing'] = $preserve_keys ? 'ignore' : NULL;
+    // Don't set explicit - let normalizer use its configured default.
     return $normalizer->normalize($this, NULL, $context);
   }
 

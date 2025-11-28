@@ -45,15 +45,6 @@ class CustomElementNormalizer implements NormalizerInterface {
   public function normalize(mixed $object, ?string $format = NULL, array $context = []): array|string|int|float|bool|\ArrayObject|null {
     $cache_metadata = $context['cache_metadata'] ?? new BubbleableMetadata();
 
-    // Determine JSON format from context or config.
-    $config = $this->configFactory->get('custom_elements.settings');
-    $json_format = $context['json_format'] ?? $config->get('json_format') ?? 'explicit';
-    $context['json_format'] = $json_format;
-
-    // Add config as cacheable dependency so responses are invalidated when
-    // settings change.
-    $cache_metadata->addCacheableDependency($config);
-
     $result = $this->normalizeCustomElement($object, $cache_metadata, $context);
 
     // By default, convert keys in the outer result array to be valid JS
@@ -135,20 +126,41 @@ class CustomElementNormalizer implements NormalizerInterface {
    *   Normalized custom element.
    */
   protected function normalizeCustomElement(CustomElement $element, BubbleableMetadata $cache_metadata, array $context = []) {
-    // Default to legacy format for BC when called directly without context.
-    $json_format = $context['json_format'] ?? 'legacy';
+    // Determine explicit flag from context or config.
+    if (isset($context['explicit'])) {
+      $explicit = $context['explicit'];
+    }
+    elseif (isset($context['json_format'])) {
+      // BC: Support legacy json_format context parameter.
+      $explicit = ($context['json_format'] === 'explicit');
+    }
+    else {
+      // Get from config setting.
+      $config = $this->configFactory->get('custom_elements.settings');
+      $json_format = $config->get('json_format') ?? 'explicit';
+      $explicit = ($json_format === 'explicit');
+      // Add config as cacheable dependency so responses are invalidated when
+      // settings change.
+      $cache_metadata->addCacheableDependency($config);
+    }
+
+    // Store explicit flag in context for nested normalizations.
+    $context['explicit'] = $explicit;
 
     // Route to format-specific method.
-    if ($json_format === 'explicit') {
+    if ($explicit) {
       return $this->normalizeInExplicitFormat($element, $cache_metadata, $context);
     }
     else {
-      return $this->normalizeInLegacyFormat($element, $cache_metadata, $context);
+      return $this->normalizeInImplicitFormat($element, $cache_metadata, $context);
     }
   }
 
   /**
-   * Normalize custom element in legacy format (backward compatibility).
+   * Normalize custom element in implicit format.
+   *
+   * In implicit format, attributes and slots are mixed at the root level.
+   * This is the backwards-compatible format.
    *
    * @param \Drupal\custom_elements\CustomElement $element
    *   The custom element.
@@ -158,9 +170,9 @@ class CustomElementNormalizer implements NormalizerInterface {
    *   Normalization context.
    *
    * @return array
-   *   Normalized custom element in legacy format.
+   *   Normalized custom element in implicit format.
    */
-  protected function normalizeInLegacyFormat(CustomElement $element, BubbleableMetadata $cache_metadata, array $context = []) {
+  protected function normalizeInImplicitFormat(CustomElement $element, BubbleableMetadata $cache_metadata, array $context = []) {
     $result = ['element' => $element->getPrefixedTag()];
     $result = array_merge($result, $this->normalizeAttributes($element->getAttributes(), $cache_metadata));
 
@@ -229,7 +241,9 @@ class CustomElementNormalizer implements NormalizerInterface {
    */
   protected function normalizeSlots(CustomElement $element, BubbleableMetadata $cache_metadata, array $context = []) {
     $data = [];
-    $json_format = $context['json_format'] ?? 'explicit';
+
+    // Determine if using explicit format.
+    $explicit = $context['explicit'] ?? TRUE;
 
     foreach ($element->getSortedSlotsByName() as $slot_key => $slot_entries) {
       $slot_data = [];
@@ -253,9 +267,9 @@ class CustomElementNormalizer implements NormalizerInterface {
         $slot_data = reset($slot_data);
       }
 
-      // In explicit format, keep 'default' as 'default'
-      // In legacy format, rename 'default' to 'content'.
-      $data_key = ($json_format === 'legacy' && $slot_key == 'default') ? 'content' : $slot_key;
+      // In explicit format, keep 'default' as 'default'.
+      // In implicit format, rename 'default' to 'content' for BC.
+      $data_key = (!$explicit && $slot_key == 'default') ? 'content' : $slot_key;
       $data[$data_key] = $slot_data;
     }
 
