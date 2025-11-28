@@ -146,7 +146,23 @@ class EntityCustomElementsDisplayEditFormTest extends KernelTestBase {
     $this->assertArrayHasKey('preview', $form);
     $this->assertEquals('details', $form['preview']['#type']);
     $this->assertEquals('Preview', $form['preview']['#title']);
-    // Testing the preview.
+
+    // Verify preview controls are present.
+    $this->assertArrayHasKey('controls', $form['preview']);
+    $this->assertArrayHasKey('preview_provider', $form['preview']['controls']);
+    $this->assertArrayHasKey('preview_refresh', $form['preview']['controls']);
+
+    // Initially, preview shows empty message (button not clicked yet).
+    $preview = $form['preview']['content'];
+    $this->assertIsArray($preview);
+    $this->assertArrayHasKey('message', $preview);
+
+    // Simulate clicking the Update button and rebuild the form.
+    $form_state->setTriggeringElement($form['preview']['controls']['preview_refresh']);
+    $form_state->setValue(['preview', 'controls', 'preview_provider'], 'markup');
+    $form = $this->form->form([], $form_state);
+
+    // Now the preview should contain content.
     $preview = $form['preview']['content'];
     $this->assertIsArray($preview);
     $this->assertArrayHasKey('#type', $preview);

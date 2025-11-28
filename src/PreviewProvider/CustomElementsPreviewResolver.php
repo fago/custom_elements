@@ -96,4 +96,38 @@ class CustomElementsPreviewResolver {
     return $selectedProvider;
   }
 
+  /**
+   * Gets all available preview providers.
+   *
+   * @return \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderInterface[]
+   *   Array of preview providers, keyed by provider ID.
+   */
+  public function getProviders(): array {
+    $providers = [];
+    foreach ($this->providers as $provider) {
+      if ($provider) {
+        $providers[$provider->getPluginId()] = $provider;
+      }
+    }
+    return $providers;
+  }
+
+  /**
+   * Gets a specific preview provider by ID.
+   *
+   * @param string $provider_id
+   *   The provider plugin ID.
+   *
+   * @return \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderInterface|null
+   *   The provider instance, or NULL if not found.
+   */
+  public function getProviderById(string $provider_id): ?CustomElementsPreviewProviderInterface {
+    foreach ($this->providers as $provider) {
+      if ($provider && $provider->getPluginId() === $provider_id) {
+        return $provider;
+      }
+    }
+    return NULL;
+  }
+
 }

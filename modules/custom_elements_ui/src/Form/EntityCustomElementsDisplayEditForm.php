@@ -24,6 +24,7 @@ use Drupal\Core\Url;
 use Drupal\custom_elements\CustomElementGeneratorTrait;
 use Drupal\custom_elements\CustomElementsFieldFormatterInterface;
 use Drupal\custom_elements\CustomElementsFieldFormatterPluginManager;
+use Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver;
 use Drupal\field_ui\FieldUI;
 use Drupal\field_ui\Form\EntityDisplayFormBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -98,6 +99,8 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
    *   The custom element formatter plugin manager.
    * @param \Drupal\Core\Render\RendererInterface $renderer
    *   The renderer service.
+   * @param \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver $preview_resolver
+   *   The preview resolver service.
    */
   public function __construct(
     FieldTypePluginManagerInterface $field_type_manager,
@@ -106,10 +109,12 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     EntityFieldManagerInterface $entity_field_manager,
     CustomElementsFieldFormatterPluginManager $ce_formatter_plugin_manager,
     RendererInterface $renderer,
+    CustomElementsPreviewResolver $preview_resolver,
   ) {
     parent::__construct($field_type_manager, $plugin_manager, $entity_display_repository, $entity_field_manager);
     $this->customElementFormatterPluginManager = $ce_formatter_plugin_manager;
     $this->renderer = $renderer;
+    $this->previewResolver = $preview_resolver;
   }
 
   /**
@@ -123,7 +128,8 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $container->get('entity_display.repository'),
       $container->get('entity_field.manager'),
       $container->get('custom_elements.plugin.manager.field.custom_element_formatter'),
-      $container->get('renderer')
+      $container->get('renderer'),
+      $container->get('custom_elements.preview_resolver')
     );
   }
 
@@ -347,7 +353,7 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     }
 
     $trigger = $form_state->getTriggeringElement();
-    if ($trigger && $trigger['#name'] == 'add_select') {
+    if ($trigger && isset($trigger['#name']) && $trigger['#name'] == 'add_select') {
       // Add a new field.
       $field_name = $form_state->getValue('add_select');
       $field_definition = $this->getFieldDefinitions()[$field_name];
@@ -437,8 +443,47 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
     $form['preview'] = [
       '#type' => 'details',
       '#title' => $this->t('Preview'),
-      '#open' => FALSE,
+      '#open' => TRUE,
     ];
+
+    // Get available preview providers from the resolver service.
+    $preview_provider_options = [];
+    foreach ($this->previewResolver->getProviders() as $provider_id => $provider) {
+      $plugin_definition = $provider->getPluginDefinition();
+      $preview_provider_options[$provider_id] = $plugin_definition['label'];
+    }
+
+    // Preview controls container (provider select and update button).
+    $form['preview']['controls'] = [
+      '#type' => 'container',
+      '#attributes' => [
+        'style' => 'display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;',
+      ],
+    ];
+    $form['preview']['controls']['preview_provider'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Preview provider'),
+      '#title_display' => 'invisible',
+      '#options' => $preview_provider_options,
+      '#default_value' => $form_state->getValue('preview_provider', 'markup'),
+      '#required' => TRUE,
+      '#wrapper_attributes' => ['style' => 'margin: 0;'],
+    ];
+    $form['preview']['controls']['preview_refresh'] = [
+      '#type' => 'submit',
+      '#op' => 'refresh_preview',
+      '#submit' => ['::multistepSubmit'],
+      '#value' => $this->t('Update'),
+      '#ajax' => [
+        'callback' => '::buildPreviewAjax',
+        'wrapper' => 'ce-display-preview-wrapper',
+        'effect' => 'fade',
+        'progress' => 'none',
+      ],
+      '#wrapper_attributes' => ['style' => 'margin: 0;'],
+    ];
+
+    // Preview content area (empty initially, populated on button click).
     $form['preview']['content'] = $this->buildPreview($form, $form_state);
 
     // In overviews involving nested rows from contributed modules (i.e.
@@ -464,19 +509,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
         'progress' => 'none',
       ],
       '#attributes' => ['class' => ['visually-hidden']],
-    ];
-    $form['preview']['preview_refresh'] = [
-      '#type' => 'submit',
-      '#op' => 'refresh_table',
-      '#submit' => ['::multistepSubmit'],
-      '#value' => $this->t('Refresh preview'),
-      // '#attributes' => ['class' => ['visually-hidden']],
-      '#ajax' => [
-        'callback' => '::buildPreviewAjax',
-        'wrapper' => 'ce-display-preview-wrapper',
-        'effect' => 'fade',
-        'progress' => 'none',
-      ],
     ];
 
     $form['actions'] = ['#type' => 'actions'];
@@ -1251,10 +1283,25 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#prefix' => '<div id="ce-display-preview-wrapper">',
       '#suffix' => '</div>',
     ];
+
+    // Check if preview should be generated (only when button is clicked).
+    $triggering_element = $form_state->getTriggeringElement();
+    $should_generate_preview = $triggering_element
+      && isset($triggering_element['#op'])
+      && $triggering_element['#op'] === 'refresh_preview';
+
+    // Show empty area if preview hasn't been requested yet.
+    if (!$should_generate_preview) {
+      $preview['message'] = [
+        '#markup' => '<p>' . $this->t('No preview. Select a preview provider and press <em>Update</em> to generate it.') . '</p>',
+      ];
+      return $preview;
+    }
+
     /** @var \Drupal\custom_elements\Entity\EntityCeDisplayInterface $ce_display */
     $ce_display = clone $this->getEntity();
     // Update the cloned entity with current form values during AJAX callbacks.
-    if ($form_state->isProcessingInput() && $form_state->getTriggeringElement()) {
+    if ($form_state->isProcessingInput() && $triggering_element) {
       try {
         $this->copyFormValuesToEntity($ce_display, $form, $form_state);
       }
@@ -1273,11 +1320,26 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       ];
       return $preview;
     }
+
     try {
       $entity_type_id = $ce_display->getTargetEntityTypeId();
       $bundle = $ce_display->getTargetBundle();
       $sample = $this->generateSampleEntity($entity_type_id, $bundle);
-      $preview['content'] = $this->getCustomElementGenerator()->generateWithCeDisplay($sample, $ce_display)->preview();
+
+      // Get the selected preview provider.
+      $preview_provider_id = $form_state->getValue(['preview', 'controls', 'preview_provider']);
+      if (!$preview_provider_id) {
+        $preview_provider_id = $form_state->getValue('preview_provider', 'markup');
+      }
+      $provider = $this->previewResolver->getProviderById($preview_provider_id);
+      if (!$provider) {
+        // This should actually never happen.
+        throw new \InvalidArgumentException(sprintf('Preview provider "%s" is not available as a configured service.', $preview_provider_id));
+      }
+      // Generate preview with the selected provider instance.
+      $custom_element = $this->getCustomElementGenerator()
+        ->generateWithCeDisplay($sample, $ce_display);
+      $preview['content'] = $provider->preview($custom_element);
     }
     catch (\RuntimeException $e) {
       $preview['error'] = [
