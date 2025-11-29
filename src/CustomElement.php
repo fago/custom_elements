@@ -212,6 +212,9 @@ class CustomElement implements RefinableCacheableDependencyInterface {
   /**
    * Gets a slot entry from the given slot key and index.
    *
+   * NOTE: This method only gets a single entry for the given slot key, not the
+   * complete slot! Use ::getSortedSlotsByName() to get the complete slot.
+   *
    * @param string $key
    *   Name of the slot to get.
    * @param int $index
@@ -223,6 +226,8 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    *   - weight: Slot weight
    *   - content: Slot markup (MarkupInterface) or element (CustomElement)
    *     object.
+   *
+   * @see static::getSortedSlotsByName())
    */
   public function getSlot($key, $index = 0) {
     $key = $this->fixSlotKey($key);
@@ -342,6 +347,20 @@ class CustomElement implements RefinableCacheableDependencyInterface {
       'content' => $slot,
     ];
 
+    return $this;
+  }
+
+  /**
+   * Removes all entries for the given slot.
+   *
+   * @param string $key
+   *   Name of the slot to remove.
+   *
+   * @return $this
+   */
+  public function removeSlot($key) {
+    $key = $this->fixSlotKey($key);
+    unset($this->slots[$key]);
     return $this;
   }
 
@@ -546,7 +565,7 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    * @return string
    *   The fixed slot key.
    */
-  protected function fixSlotKey($key) {
+  public static function fixSlotKey($key) {
     $key = str_replace('_', '-', $key);
     if (static::$removeFieldPrefix && strpos($key, 'field-') === 0) {
       $key = substr($key, strlen('field-'));
@@ -612,8 +631,8 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    * @param string $key
    *   Name of the attribute to get value for.
    *
-   * @return string
-   *   Value for a given attribute.
+   * @return string|null
+   *   Value for a given attribute or NULL if unset.
    */
   public function getAttribute($key) {
     return $this->attributes[$key] ?? NULL;
@@ -640,6 +659,23 @@ class CustomElement implements RefinableCacheableDependencyInterface {
     else {
       unset($this->attributes[$key]);
     }
+    return $this;
+  }
+
+  /**
+   * Removes an attribute.
+   *
+   * @param string $key
+   *   Attribute key.
+   *
+   * @return $this
+   */
+  public function removeAttribute($key) {
+    $key = str_replace('_', '-', $key);
+    if (static::$removeFieldPrefix && strpos($key, 'field-') === 0) {
+      $key = substr($key, strlen('field-'));
+    }
+    unset($this->attributes[$key]);
     return $this;
   }
 

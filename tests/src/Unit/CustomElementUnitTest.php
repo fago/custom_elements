@@ -9,8 +9,9 @@ use PHPUnit\Framework\TestCase;
  * Unit tests for the CustomElement class.
  *
  * @group custom_elements
+ * @see \Drupal\Tests\custom_elements\Kernel\CustomElementKernelTest
  */
-class CustomElementsUnitTest extends TestCase {
+class CustomElementUnitTest extends TestCase {
 
   /**
    * Verifies that addSlot() can be called multiple times on the same slot key.
@@ -52,6 +53,39 @@ class CustomElementsUnitTest extends TestCase {
     $this->assertEquals('second', (string) $element2->getSlot('field_bar', 1)['content']);
     $this->assertEquals('third', (string) $element2->getSlot('field_bar', 2)['content']);
     $this->assertNull($element2->getSlot('field_bar', 3));
+  }
+
+  /**
+   * Tests removeAttribute() and removeSlot() methods.
+   */
+  public function testRemoveAttributeAndSlot() {
+    $element = CustomElement::create('test');
+
+    // Test removeAttribute().
+    $element->setAttribute('foo', 'bar');
+    $this->assertEquals('bar', $element->getAttribute('foo'));
+    $element->removeAttribute('foo');
+    $this->assertNull($element->getAttribute('foo'));
+
+    // Test with field_ prefix removal.
+    $element->setAttribute('field_test', 'value');
+    $this->assertEquals('value', $element->getAttribute('test'));
+    $element->removeAttribute('field_test');
+    $this->assertNull($element->getAttribute('test'));
+
+    // Test removeSlot().
+    $element->addSlot('slot1', 'content1');
+    $this->assertNotNull($element->getSlot('slot1'));
+    $element->removeSlot('slot1');
+    $this->assertNull($element->getSlot('slot1'));
+
+    // Test removing slot with field_ prefix.
+    $element->addSlot('field_slot', 'content');
+    $slots_before = $element->getSlots();
+    $this->assertArrayHasKey('slot', $slots_before);
+    $element->removeSlot('field_slot');
+    $slots_after = $element->getSlots();
+    $this->assertArrayNotHasKey('slot', $slots_after);
   }
 
 }

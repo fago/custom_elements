@@ -4,6 +4,7 @@ namespace Drupal\custom_elements\Plugin\CustomElementsFieldFormatter;
 
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\custom_elements\CustomElement;
 use Drupal\custom_elements\CustomElementGenerator;
 use Drupal\custom_elements\CustomElementsFieldFormatterBase;
@@ -55,8 +56,25 @@ class AutoCeFieldFormatter extends CustomElementsFieldFormatterBase {
    * {@inheritdoc}
    */
   public function build(FieldItemListInterface $items, CustomElement $custom_element, $langcode = NULL) {
-    // Have a processor do its work; ignore our is_slot configuration value.
-    $this->ceGenerator->process($items, $custom_element, $this->getViewMode(), $this->getName());
+    $key = $this->getName();
+    $this->ceGenerator->process($items, $custom_element, $this->getViewMode(), $key);
+
+    // Post-process the result in order to respect the isSlot configuration.
+    // if isSlot is TRUE: ensure content is in slot, not attribute.
+    if ($this->isSlot() && $value = $custom_element->getAttribute($key)) {
+      $custom_element->setSlot($key, is_array($value) ? json_encode($value) : $value);
+      $custom_element->removeAttribute($key);
+    }
+    // If isSlot is FALSE: ensure content is in attribute, not slot.
+    elseif (!$this->isSlot() && $custom_element->getAttribute($key) === NULL) {
+      $cache_metadata = new BubbleableMetadata();
+      // Simply set the attribute with the normalized-slot output.
+      $array = $custom_element->toArray(FALSE, $cache_metadata, FALSE);
+      $slot_key = CustomElement::fixSlotKey($key);
+      $custom_element->setAttribute($key, $array[$slot_key] ?? NULL);
+      $custom_element->addCacheableDependency($cache_metadata);
+      $custom_element->removeSlot($key);
+    }
   }
 
   /**
