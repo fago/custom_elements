@@ -236,4 +236,32 @@ class CustomElementNormalizerExplicitFormatTest extends KernelTestBase {
     ], $normalized);
   }
 
+  /**
+   * Tests that empty div/span slots are not output in explicit format.
+   */
+  public function testEmptyDivSlotsNotOutput() {
+    $element = CustomElement::create('test-element');
+
+    // Add test-data:
+    // empty div slot (CustomElement with no content).
+    // non-empty div slot with content (CustomElement with attributes).
+    $empty_div = CustomElement::create('div');
+    $element->setSlotFromCustomElement('empty_slot', $empty_div);
+    $content_element = CustomElement::create('div');
+    $content_element->setAttribute('data', 'value');
+    $element->setSlotFromCustomElement('content_slot', $content_element);
+
+    $array = $element->toArray(FALSE, NULL, TRUE);
+    $this->assertArrayHasKey('slots', $array);
+    $this->assertArrayNotHasKey('emptySlot', $array['slots'], 'Empty div slot filtered out');
+    $this->assertArrayHasKey('contentSlot', $array['slots'], 'Slot with content is output');
+
+    // The not-empty div element should have its structure preserved.
+    $this->assertArrayHasKey('element', $array['slots']['contentSlot']);
+    $this->assertEquals('div', $array['slots']['contentSlot']['element']);
+    $this->assertArrayHasKey('props', $array['slots']['contentSlot']);
+    $this->assertArrayHasKey('data', $array['slots']['contentSlot']['props']);
+    $this->assertEquals('value', $array['slots']['contentSlot']['props']['data']);
+  }
+
 }

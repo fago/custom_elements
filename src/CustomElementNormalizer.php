@@ -267,12 +267,19 @@ class CustomElementNormalizer implements NormalizerInterface {
         $slot_data = reset($slot_data);
       }
 
+      // In explicit format, skip slots with empty div/span elements.
+      if ($explicit && is_array($slot_data) && isset($slot_data['element']) &&
+        empty($slot_data['props']) && empty($slot_data['slots']) &&
+        ($slot_data['element'] === 'div' || $slot_data['element'] === 'span')) {
+
+        continue;
+      }
+
       // In explicit format, keep 'default' as 'default'.
       // In implicit format, rename 'default' to 'content' for BC.
       $data_key = (!$explicit && $slot_key == 'default') ? 'content' : $slot_key;
       $data[$data_key] = $slot_data;
     }
-
     return $data;
   }
 
