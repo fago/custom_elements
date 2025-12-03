@@ -806,36 +806,32 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    * client-side rendered preview using a JavaScript framework.
    *
    * @param string|null $provider_id
-   *   (optional) The preview provider plugin ID. If not provided, the provider
+   *   (optional) The preview provider service ID. If not provided, the provider
    *   will be automatically selected based on the current request.
    *
    * @return array
    *   A render array for the preview. Always returns a render array since
    *   the markup provider is available as a fallback.
    *
-   * @throws \Drupal\Component\Plugin\Exception\PluginException
-   *   If the specified provider plugin cannot be instantiated.
+   * @throws \InvalidArgumentException
+   *   If the specified provider service does not exist.
    */
   public function preview(?string $provider_id = NULL): array {
-    if ($provider_id !== NULL) {
-      // Use specific preview provider.
-      /** @var \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderManager $manager */
-      // @phpstan-ignore-next-line
-      $manager = \Drupal::service('plugin.manager.custom_elements_preview_provider');
+    // @phpstan-ignore-next-line
+    $resolver = \Drupal::service('custom_elements.preview_resolver');
 
-      if (!$manager->hasDefinition($provider_id)) {
+    if ($provider_id !== NULL) {
+      // Use specific preview provider service.
+      $provider = $resolver->getProviderById($provider_id);
+
+      if (!$provider) {
         throw new \InvalidArgumentException(sprintf('Preview provider "%s" does not exist.', $provider_id));
       }
-
-      /** @var \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderInterface $provider */
-      $provider = $manager->createInstance($provider_id);
     }
     else {
       // Auto-select provider based on request.
       // @phpstan-ignore-next-line
-      $provider = \Drupal::service('custom_elements.preview_resolver')
-        // @phpstan-ignore-next-line
-        ->getProvider();
+      $provider = $resolver->getProvider();
     }
 
     $preview = $provider->preview($this);

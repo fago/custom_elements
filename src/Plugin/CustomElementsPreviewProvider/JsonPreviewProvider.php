@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @CustomElementsPreviewProvider(
  *   id = "json",
- *   label = @Translation("JSON"),
+ *   label = @Translation("JSON structure"),
  *   description = @Translation("Displays the custom element data as JSON")
  * )
  */

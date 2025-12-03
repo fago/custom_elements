@@ -30,7 +30,7 @@ class JsonPreviewProviderTest extends KernelTestBase {
 
     $definitions = $plugin_manager->getDefinitions();
     $this->assertArrayHasKey('json', $definitions);
-    $this->assertEquals('JSON', (string) $definitions['json']['label']);
+    $this->assertEquals('JSON structure', (string) $definitions['json']['label']);
 
     $provider = $plugin_manager->createInstance('json');
     $this->assertInstanceOf(CustomElementsPreviewProviderInterface::class, $provider);

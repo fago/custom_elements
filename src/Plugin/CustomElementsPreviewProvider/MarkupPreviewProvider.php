@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @CustomElementsPreviewProvider(
  *   id = "markup",
- *   label = @Translation("Markup"),
+ *   label = @Translation("Markup code"),
  *   description = @Translation("Displays the raw custom element markup")
  * )
  */

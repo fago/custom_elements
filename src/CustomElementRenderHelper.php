@@ -53,7 +53,8 @@ class CustomElementRenderHelper {
    *    The caller must add suiting cache metadata as needed.
    *
    * @param \Symfony\Component\HttpFoundation\Request|null $request
-   *   (optional) The request. If not provided, uses current request from stack.
+   *   (optional) The request. If not provided, uses current request from
+   *   stack.
    *
    * @return string
    *   The render variant. One of:

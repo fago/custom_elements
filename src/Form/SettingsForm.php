@@ -4,11 +4,39 @@ namespace Drupal\custom_elements\Form;
 
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Configure Custom Elements settings.
  */
 class SettingsForm extends ConfigFormBase {
+
+  /**
+   * The preview provider resolver.
+   *
+   * @var \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver
+   */
+  protected $previewResolver;
+
+  /**
+   * Constructs a SettingsForm object.
+   *
+   * @param \Drupal\custom_elements\PreviewProvider\CustomElementsPreviewResolver $preview_resolver
+   *   The preview provider resolver.
+   */
+  public function __construct(CustomElementsPreviewResolver $preview_resolver) {
+    $this->previewResolver = $preview_resolver;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    return new static(
+      $container->get('custom_elements.preview_resolver')
+    );
+  }
 
   /**
    * {@inheritdoc}
@@ -35,14 +63,28 @@ class SettingsForm extends ConfigFormBase {
       '#markup' => '<div class="messages messages--warning">' . $this->t('<strong>Warning:</strong> Changing these settings may require updating your frontend application.') . '</div>',
     ];
 
+    // Build options for render variant, including all available preview
+    // providers.
+    $render_variant_options = [
+      'markup' => $this->t('Custom Elements Markup'),
+    ];
+
+    // Add specific preview provider services.
+    foreach ($this->previewResolver->getProviders() as $provider) {
+      $definition = $provider->getPluginDefinition();
+      $render_variant_options['preview:' . $provider->getPluginId()] = $this->t('Preview: @label', [
+        '@label' => $definition['label'],
+      ]);
+    }
+
     $form['default_render_variant'] = [
       '#type' => 'radios',
-      '#title' => $this->t('Default render variant'),
-      '#description' => $this->t('Choose the default rendering variant for custom elements. This setting controls progressive rendering of custom elements when they are part of a traditionally rendered Drupal page.'),
-      '#options' => [
-        'markup' => $this->t('Custom Elements Markup'),
-        'preview' => $this->t('Preview Provider (automatically selected)'),
-      ],
+      '#title' => $this->t('Default rendering mode in Drupal pages'),
+      '#description' => $this->t('Choose the default rendering mode for custom elements when they are part of a traditionally rendered Drupal page. <em>Custom Elements Markup</em> renders the actual custom element tags as part of the markup. <em>Preview options</em> render a preview representation for content editing and administration interfaces. Note: This does not influence API responses of the <a href=":lupus_ce_renderer_url">Lupus Custom Elements Renderer</a> or modules that explicitly render a preview representation, e.g. <a href=":canvas_url">Canvas ExtJS</a>.', [
+        ':lupus_ce_renderer_url' => 'https://www.drupal.org/project/lupus_ce_renderer',
+        ':canvas_url' => 'https://www.drupal.org/project/canvas_extjs',
+      ]),
+      '#options' => $render_variant_options,
       '#default_value' => $config->get('default_render_variant') ?? 'markup',
     ];
 

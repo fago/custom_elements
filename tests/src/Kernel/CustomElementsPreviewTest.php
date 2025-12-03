@@ -40,7 +40,7 @@ class CustomElementsPreviewTest extends KernelTestBase {
     // Check that the markup provider is available.
     $definitions = $plugin_manager->getDefinitions();
     $this->assertArrayHasKey('markup', $definitions);
-    $this->assertEquals('Markup', (string) $definitions['markup']['label']);
+    $this->assertEquals('Markup code', (string) $definitions['markup']['label']);
 
     // Check that Nuxt provider is available.
     $this->assertArrayHasKey('nuxt', $definitions);
