@@ -66,3 +66,6 @@ services:
     class: Drupal\custom_elements\Processor\TextFieldItemProcessor
     tags:
       - { name: custom_elements_processor, priority: -50 }
+  custom_elements.render_helper:
+    class: Drupal\custom_elements\CustomElementRenderHelper
+    arguments: ['@request_stack', '@config.factory']

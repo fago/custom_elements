@@ -759,32 +759,43 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    *   property with reference to this CustomElement instance.
    */
   public function toRenderArray(?string $render_variant = NULL) {
-    // Resolve NULL to configured default.
-    if ($render_variant === NULL) {
+    if ($uses_default = $render_variant === NULL) {
       // @phpstan-ignore-next-line
-      $config = \Drupal::config('custom_elements.settings');
-      $render_variant = $config->get('default_render_variant') ?? 'markup';
+      $render_helper = \Drupal::service('custom_elements.render_helper');
+      $render_variant = $render_helper->getDefaultRenderVariant();
     }
 
     if ($render_variant === 'markup') {
       // Traditional markup rendering via theme system.
-      return [
+      $build = [
         '#theme' => 'custom_element',
         '#custom_element' => $this,
       ];
     }
     elseif ($render_variant === 'preview') {
       // Auto-select preview provider.
-      return $this->preview();
+      $build = $this->preview();
     }
     elseif (strpos($render_variant, 'preview:') === 0) {
       // Use specific preview provider.
       $provider_id = substr($render_variant, strlen('preview:'));
-      return $this->preview($provider_id);
+      $build = $this->preview($provider_id);
     }
     else {
       throw new \InvalidArgumentException(sprintf('Invalid render variant: %s', $render_variant));
     }
+
+    // When variant is using the default, add cache metadata.
+    // Note on caching: Cache metadata is handled as follows:
+    // - For API requests (when lupus_ce_renderer is installed): The
+    //   lupus_ce_renderer_content_format cache context is added at the
+    //   response level, ensuring proper cache variation.
+    // - For non-API requests: The render variant is determined by config,
+    //   so we add config cache tags here to ensure proper cache invalidation.
+    if ($uses_default) {
+      $build['#cache']['tags'][] = 'config:custom_elements.settings';
+    }
+    return $build;
   }
 
   /**

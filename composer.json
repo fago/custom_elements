@@ -29,6 +29,7 @@
     "drupal/entity_reference_revisions": "^1.12",
     "drupal/canvas": "1.x-dev",
     "drupal/canvas_extjs": "1.x-dev",
+    "drupal/lupus_ce_renderer": "^2.5.0",
     "drupal/paragraphs": "^1.18",
     "drupal/tablefield": "^3.0"
   }
