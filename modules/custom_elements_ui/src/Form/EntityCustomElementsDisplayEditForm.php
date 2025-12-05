@@ -361,7 +361,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $component_name = $field_name;
       $default_name = str_starts_with($field_name, 'field_') ? substr($field_name, strlen('field_')) : $field_name;
       $this->entity->setComponent($component_name, [
-        'region' => 'content',
         'name' => $default_name,
         'field_name' => $field_name,
         'is_slot' => str_starts_with($field_definition->getType(), 'text') ? 1 : 0,
@@ -484,31 +483,6 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
 
     // Preview content area (empty initially, populated on button click).
     $form['preview']['content'] = $this->buildPreview($form, $form_state);
-
-    // In overviews involving nested rows from contributed modules (i.e.
-    // field_group), the 'plugin type' selects can trigger a series of changes
-    // in child rows. The #ajax behavior is therefore not attached directly to
-    // the selects, but triggered by the client-side script through a hidden
-    // #ajax 'Refresh' button. A hidden 'refresh_rows' input tracks the name of
-    // affected rows.
-    // This module doesn't need that, but is still using that functionality
-    // (copied from the field_ui module), for the moment.
-    $form['refresh_rows'] = ['#type' => 'hidden'];
-    $form['refresh'] = [
-      '#type' => 'submit',
-      '#value' => $this->t('Refresh'),
-      '#op' => 'refresh_table',
-      '#submit' => ['::multistepSubmit'],
-      '#ajax' => [
-        'callback' => '::multistepAjax',
-        'wrapper' => 'field-display-overview-wrapper',
-        'effect' => 'fade',
-        // The button stays hidden, so we hide the Ajax spinner too. Ad-hoc
-        // spinners will be added manually by the client-side script.
-        'progress' => 'none',
-      ],
-      '#attributes' => ['class' => ['visually-hidden']],
-    ];
 
     $form['actions'] = ['#type' => 'actions'];
     $form['actions']['submit'] = [

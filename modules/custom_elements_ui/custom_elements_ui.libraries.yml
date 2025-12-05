@@ -1,14 +1,5 @@
 drupal.custom_elements_ui:
   version: VERSION
-  js:
-    js/custom_elements_ui.js: {}
   css:
     theme:
       css/custom_elements_ui.admin.css: {}
-  dependencies:
-    - core/jquery
-    - core/drupal
-    - core/drupalSettings
-    - core/once
-    - core/drupal.ajax
-    - core/drupal.dialog
