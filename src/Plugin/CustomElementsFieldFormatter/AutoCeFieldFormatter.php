@@ -69,7 +69,7 @@ class AutoCeFieldFormatter extends CustomElementsFieldFormatterBase {
     elseif (!$this->isSlot() && $custom_element->getAttribute($key) === NULL) {
       $cache_metadata = new BubbleableMetadata();
       // Simply set the attribute with the normalized-slot output.
-      $array = $custom_element->toArray(FALSE, $cache_metadata, FALSE);
+      $array = $custom_element->toArray(TRUE, $cache_metadata, FALSE);
       $slot_key = CustomElement::fixSlotKey($key);
       $custom_element->setAttribute($key, $array[$slot_key] ?? NULL);
       $custom_element->addCacheableDependency($cache_metadata);
