@@ -635,6 +635,10 @@ class CustomElement implements RefinableCacheableDependencyInterface {
    *   Value for a given attribute or NULL if unset.
    */
   public function getAttribute($key) {
+    $key = str_replace('_', '-', $key);
+    if (static::$removeFieldPrefix && strpos($key, 'field-') === 0) {
+      $key = substr($key, strlen('field-'));
+    }
     return $this->attributes[$key] ?? NULL;
   }
 

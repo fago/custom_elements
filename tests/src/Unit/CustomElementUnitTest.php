@@ -56,6 +56,31 @@ class CustomElementUnitTest extends TestCase {
   }
 
   /**
+   * Tests that getAttribute() normalizes keys the same way as setAttribute().
+   */
+  public function testGetAttributeNormalizesKeys() {
+    $element = CustomElement::create('test');
+
+    // Test underscore to hyphen conversion.
+    $element->setAttribute('my_attribute', 'value1');
+    // getAttribute should find it with either underscore or hyphen.
+    $this->assertEquals('value1', $element->getAttribute('my_attribute'));
+    $this->assertEquals('value1', $element->getAttribute('my-attribute'));
+
+    // Test field_ prefix removal.
+    $element->setAttribute('field_test', 'value2');
+    // Both with and without prefix should work.
+    $this->assertEquals('value2', $element->getAttribute('field_test'));
+    $this->assertEquals('value2', $element->getAttribute('test'));
+
+    // Test combined: field_ prefix + underscores.
+    $element->setAttribute('field_my_field', 'value3');
+    $this->assertEquals('value3', $element->getAttribute('field_my_field'));
+    $this->assertEquals('value3', $element->getAttribute('my_field'));
+    $this->assertEquals('value3', $element->getAttribute('my-field'));
+  }
+
+  /**
    * Tests removeAttribute() and removeSlot() methods.
    */
   public function testRemoveAttributeAndSlot() {
