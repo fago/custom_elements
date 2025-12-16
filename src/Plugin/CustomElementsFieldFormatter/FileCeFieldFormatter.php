@@ -117,7 +117,7 @@ class FileCeFieldFormatter extends CustomElementsFieldFormatterBase {
       '#default_value' => !empty($this->configuration['flatten_skip_prefix']),
       '#states' => [
         'visible' => [
-          ':input[name="fields[field_image][settings_edit_form][form][flatten]"]' => ['checked' => TRUE],
+          ':input[name="fields[' . $this->getFieldDefinition()->getName() . '][settings_edit_form][form][flatten]"]' => ['checked' => TRUE],
         ],
       ],
     ];
