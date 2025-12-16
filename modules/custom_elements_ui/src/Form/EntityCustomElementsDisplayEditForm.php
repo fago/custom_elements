@@ -758,6 +758,13 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       '#options' => $this->getApplicablePluginOptions($field_definition),
       '#title_display' => 'invisible',
       '#default_value' => $display_options['formatter'] ?? 'auto',
+      '#ajax' => [
+        'callback' => '::multistepAjax',
+        'wrapper' => 'field-display-overview-wrapper',
+        'progress' => 'none',
+      ],
+      '#op' => 'formatter_change',
+      '#field_name' => $field_name,
     ];
     if (!isset($field_row['formatter']['#options'][$field_row['formatter']['#default_value']])) {
       // Display warning, but do not prevent saving the value unmodified.
@@ -1119,8 +1126,19 @@ class EntityCustomElementsDisplayEditForm extends EntityDisplayFormBase {
       $response->addCommand(new ReplaceCommand('#field-display-overview-wrapper', $form['fields']));
       $response->addCommand(new ReplaceCommand('.js-form-item-add-select', $form['add_select']));
     }
+    elseif (isset($trigger['#op']) && $trigger['#op'] == 'formatter_change') {
+      // Formatter dropdown changed. Replace the whole table.
+      $response = new AjaxResponse();
+      $response->addCommand(new ReplaceCommand('#field-display-overview-wrapper', $form['fields']));
+    }
     else {
       $response = parent::multistepAjax($form, $form_state);
+      // Remove any TabledragWarning commands to prevent "unsaved changes"
+      // message that causes content to jump.
+      $commands = &$response->getCommands();
+      $commands = array_values(array_filter($commands, function ($command) {
+        return !isset($command['command']) || $command['command'] !== 'tabledragChanged';
+      }));
     }
     $response->addCommand(new ReplaceCommand('#ce-display-preview-wrapper', $this->buildPreview($form, $form_state)));
 
