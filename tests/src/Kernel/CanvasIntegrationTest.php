@@ -71,6 +71,7 @@ class CanvasIntegrationTest extends KernelTestBase {
     'layout_builder',
     'block',
     'sdc',
+    'datetime',
     'custom_elements',
     'canvas',
     'canvas_extjs',
@@ -350,9 +351,14 @@ class CanvasIntegrationTest extends KernelTestBase {
             'component_version' => 'active',
             'inputs' => [
               'width' => [
-                'sourceType' => 'static:field_item:integer',
+                'sourceType' => 'static:field_item:list_integer',
                 'value' => 50,
-                'expression' => 'ℹ︎integer␟value',
+                'expression' => 'ℹ︎list_integer␟value',
+                'sourceTypeSettings' => [
+                  'storage' => [
+                    'allowed_values_function' => 'canvas_load_allowed_values_for_component_prop',
+                  ],
+                ],
               ],
             ],
           ],
@@ -518,9 +524,14 @@ class CanvasIntegrationTest extends KernelTestBase {
             'component_version' => 'active',
             'inputs' => [
               'width' => [
-                'sourceType' => 'static:field_item:integer',
+                'sourceType' => 'static:field_item:list_integer',
                 'value' => 50,
-                'expression' => 'ℹ︎integer␟value',
+                'expression' => 'ℹ︎list_integer␟value',
+                'sourceTypeSettings' => [
+                  'storage' => [
+                    'allowed_values_function' => 'canvas_load_allowed_values_for_component_prop',
+                  ],
+                ],
               ],
             ],
           ],
