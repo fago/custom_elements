@@ -80,3 +80,19 @@ custom_elements.field_formatter.configuration.field:*:
       label: 'Third party settings'
       sequence:
         type: field.formatter.third_party.[%key]
+
+# Schema for entity_ce_render formatter plugin.
+custom_elements.field_formatter.configuration.entity_ce_render:
+  type: mapping
+  label: 'Entity CE render formatter settings'
+  mapping:
+    mode:
+      type: string
+      label: 'View mode'
+    flatten:
+      type: boolean
+      label: 'Flatten'
+    hide_element:
+      type: boolean
+      label: 'Hide element key'
+      nullable: true

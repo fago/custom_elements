@@ -260,7 +260,8 @@ EOF;
     $this->assertMarkupEquals($expected_markup, $tested_markup);
 
     // No slot. (Change ref-user config to is_slot = FALSE).
-    $this->changeReferenceDisplayComponent(FALSE);
+    // Use hide_element = FALSE to include element key in output.
+    $this->changeReferenceDisplayComponent(FALSE, ['hide_element' => FALSE]);
     $data = htmlspecialchars(json_encode([
       'element' => 'user',
       'name' => 'target',
@@ -324,7 +325,8 @@ EOF;
     $this->assertMarkupEquals($expected_markup, $tested_markup);
 
     // No slot: array of elements, instead of a single element.
-    $this->changeReferenceDisplayComponent(FALSE);
+    // Use hide_element = FALSE to include element key in output.
+    $this->changeReferenceDisplayComponent(FALSE, ['hide_element' => FALSE]);
     $data = htmlspecialchars(json_encode([
       ['element' => 'user', 'name' => 'target'],
     ]));
@@ -366,7 +368,8 @@ EOF;
     $this->assertMarkupEquals($expected_markup, $tested_markup);
 
     // No slot: array of elements, instead of a single element.
-    $this->changeReferenceDisplayComponent(FALSE);
+    // Use hide_element = FALSE to include element key in output.
+    $this->changeReferenceDisplayComponent(FALSE, ['hide_element' => FALSE]);
     $data = htmlspecialchars(json_encode([
       ['element' => 'user', 'name' => 'target'],
       ['element' => 'user', 'name' => 'target2'],
@@ -406,6 +409,109 @@ EOF;
     $custom_element = $this->getCustomElementGenerator()->generate($user, 'default');
     $tested_markup = $this->renderCustomElement($custom_element);
     $this->assertMarkupEquals($expected_markup, $tested_markup);
+  }
+
+  /**
+   * Tests that prop output uses implicit format even when explicit is enabled.
+   *
+   * When entity references are output as props (not slots), they should use
+   * implicit/flat format without the props wrapper, regardless of the global
+   * json_format setting.
+   */
+  public function testPropOutputUsesImplicitFormat() {
+    // Switch to explicit format globally.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'explicit')
+      ->save();
+
+    $referrer = $this->setupUser();
+
+    // Configure as prop (not slot), with hide_element = TRUE (new default).
+    $this->changeReferenceDisplayComponent(FALSE, ['hide_element' => TRUE]);
+
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $normalized = $custom_element->toArray();
+
+    // The ref-user prop should use implicit format (flat, no props wrapper).
+    $this->assertArrayHasKey('refUser', $normalized);
+    $ref_user_value = $normalized['refUser'];
+
+    // Should NOT have 'props' wrapper (implicit format).
+    $this->assertArrayNotHasKey('props', $ref_user_value);
+    // Should have the 'name' attribute directly.
+    $this->assertArrayHasKey('name', $ref_user_value);
+    $this->assertEquals('target', $ref_user_value['name']);
+    // Element key should be hidden when hide_element is TRUE.
+    $this->assertArrayNotHasKey('element', $ref_user_value);
+  }
+
+  /**
+   * Tests multi-value prop output uses implicit format.
+   */
+  public function testMultiValuePropOutputUsesImplicitFormat() {
+    // Switch to explicit format globally.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'explicit')
+      ->save();
+
+    $referrer = $this->setupUser(TRUE, TRUE);
+
+    // Configure as prop (not slot), with hide_element = TRUE.
+    $this->changeReferenceDisplayComponent(FALSE, ['hide_element' => TRUE]);
+
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $normalized = $custom_element->toArray();
+
+    // The ref-user prop should be an array with implicit format elements.
+    $this->assertArrayHasKey('refUser', $normalized);
+    $ref_user_value = $normalized['refUser'];
+
+    $this->assertIsArray($ref_user_value);
+    $this->assertCount(2, $ref_user_value);
+
+    // Each element should use implicit format (no props wrapper).
+    foreach ($ref_user_value as $item) {
+      $this->assertArrayNotHasKey('props', $item);
+      $this->assertArrayHasKey('name', $item);
+      // Element key should be hidden when hide_element is TRUE.
+      $this->assertArrayNotHasKey('element', $item);
+    }
+  }
+
+  /**
+   * Tests hide_element configuration option.
+   */
+  public function testHideElementConfiguration() {
+    // Switch to explicit format globally.
+    \Drupal::configFactory()
+      ->getEditable('custom_elements.settings')
+      ->set('json_format', 'explicit')
+      ->save();
+
+    $referrer = $this->setupUser();
+
+    // Configure as prop with hide_element = FALSE.
+    $this->changeReferenceDisplayComponent(FALSE, ['hide_element' => FALSE]);
+
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $normalized = $custom_element->toArray();
+
+    $ref_user_value = $normalized['refUser'];
+    // Element key should be present when hide_element is FALSE.
+    $this->assertArrayHasKey('element', $ref_user_value);
+    $this->assertEquals('user', $ref_user_value['element']);
+
+    // Configure as prop with hide_element = TRUE.
+    $this->changeReferenceDisplayComponent(FALSE, ['hide_element' => TRUE]);
+
+    $custom_element = $this->getCustomElementGenerator()->generate($referrer, 'full');
+    $normalized = $custom_element->toArray();
+
+    $ref_user_value = $normalized['refUser'];
+    // Element key should be hidden when hide_element is TRUE.
+    $this->assertArrayNotHasKey('element', $ref_user_value);
   }
 
 }

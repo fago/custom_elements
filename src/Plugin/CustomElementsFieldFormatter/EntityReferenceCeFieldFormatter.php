@@ -106,18 +106,32 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
         $custom_element->setSlotFromNestedElements($this->getName(), $nested_elements);
       }
       else {
+        // Use implicit format for nested elements in props - explicit format
+        // with props/slots separation doesn't make sense for nested elements
+        // that are output as prop values.
         $context = [
           'cache_metadata' => new BubbleableMetadata(),
           'key_casing' => 'ignore',
+          'explicit' => FALSE,
         ];
-        if ($this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1
-            || !empty($this->configuration['flatten'])) {
+        // NULL means FALSE for backwards compatibility with existing config.
+        $hide_element = $this->configuration['hide_element'] ?? FALSE;
+        $is_single_value = $this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() == 1
+            || !empty($this->configuration['flatten']);
+        if ($is_single_value) {
           $value = $this->normalizer->normalize($nested_elements[0], NULL, $context);
+          if ($hide_element) {
+            unset($value['element']);
+          }
         }
         else {
           $value = [];
           foreach ($nested_elements as $nested_element) {
-            $value[] = $this->normalizer->normalize($nested_element, NULL, $context);
+            $normalized = $this->normalizer->normalize($nested_element, NULL, $context);
+            if ($hide_element) {
+              unset($normalized['element']);
+            }
+            $value[] = $normalized;
           }
         }
         $custom_element->addCacheableDependency($context['cache_metadata']);
@@ -146,6 +160,7 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
     return parent::defaultConfiguration() + [
       'mode' => $this->getViewMode(),
       'flatten' => FALSE,
+      'hide_element' => TRUE,
     ];
   }
 
@@ -166,6 +181,12 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
       '#title' => $this->t('Flatten'),
       '#default_value' => $this->configuration['flatten'],
     ];
+    $form['hide_element'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Hide element key'),
+      '#description' => $this->t('Hide the "element" key in the output. Only applies when configured as prop, not as slot.'),
+      '#default_value' => $this->configuration['hide_element'],
+    ];
     return $form;
   }
 
@@ -175,6 +196,7 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
     $this->configuration['mode'] = $form_state->getValue('mode');
     $this->configuration['flatten'] = $form_state->getValue('flatten') ?? FALSE;
+    $this->configuration['hide_element'] = (bool) $form_state->getValue('hide_element');
   }
 
   /**
@@ -189,6 +211,9 @@ class EntityReferenceCeFieldFormatter extends CustomElementsFieldFormatterBase {
       if ($this->getFieldDefinition()->getFieldStorageDefinition()->getCardinality() != 1) {
         $summary[] = $this->t('Only the first field value is output.');
       }
+    }
+    if (!empty($this->configuration['hide_element'])) {
+      $summary[] = $this->t('Hide element key in output.');
     }
     return $summary;
   }
