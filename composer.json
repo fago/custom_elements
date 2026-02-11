@@ -21,7 +21,6 @@
     }
   },
   "require": {
-    "drupal/core": "^10 || ^11",
     "drunomics/service-utils": "*"
   },
   "require-dev": {
