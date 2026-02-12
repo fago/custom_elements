@@ -5,6 +5,7 @@ namespace Drupal\custom_elements\Plugin\CustomElementsPreviewProvider;
 use drunomics\ServiceUtils\Core\Render\RendererTrait;
 use Drupal\Component\Utility\Html;
 use Drupal\custom_elements\CustomElement;
+use Drupal\custom_elements\PreviewProvider\ComponentIndexProviderInterface;
 use Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderBase;
 
 /**
@@ -16,7 +17,7 @@ use Drupal\custom_elements\PreviewProvider\CustomElementsPreviewProviderBase;
  *   description = @Translation("Generates a preview using the Nuxt component-preview module")
  * )
  */
-class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
+class NuxtPreviewProvider extends CustomElementsPreviewProviderBase implements ComponentIndexProviderInterface {
 
   use RendererTrait;
 
@@ -75,6 +76,16 @@ class NuxtPreviewProvider extends CustomElementsPreviewProviderBase {
     $build['#attached']['library'][] = 'custom_elements/nuxt_preview';
     $build['#attached']['drupalSettings']['customElementsNuxtPreview']['baseUrl'] = $this->baseUrl;
     return $build;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getComponentIndexUrl(): ?string {
+    if (empty($this->baseUrl)) {
+      return NULL;
+    }
+    return rtrim($this->baseUrl, '/') . '/nuxt-component-preview/component-index.json';
   }
 
 }
