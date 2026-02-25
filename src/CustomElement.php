@@ -266,8 +266,12 @@ class CustomElement implements RefinableCacheableDependencyInterface {
     $markup = DeprecationHelper::backwardsCompatibleCall(
       currentVersion: \Drupal::VERSION,
       deprecatedVersion: '10.3',
-      currentCallable: fn() => $renderer->renderInIsolation($build),
-      deprecatedCallable: fn() => $renderer->renderPlain($build),
+      currentCallable: function () use ($renderer, &$build) {
+        return $renderer->renderInIsolation($build);
+      },
+      deprecatedCallable: function () use ($renderer, &$build) {
+        return $renderer->renderPlain($build);
+      },
     );
     // Add cache metadata as needed from the cache metadata attached to the
     // render array.
