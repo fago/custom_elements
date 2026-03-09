@@ -20,8 +20,14 @@
       // Load the Nuxt app loader script only once globally, so all components
       // share the same nuxt instance.
       once('nuxt-preview-app-loader', 'head').forEach(() => {
+        const { baseUrl } = settings.customElementsNuxtPreview;
         const script = document.createElement('script');
-        script.src = `${settings.customElementsNuxtPreview.baseUrl}/nuxt-component-preview/app-loader.js`;
+        script.src = `${baseUrl}/nuxt-component-preview/app-loader.js`;
+
+        // Pass cdnURL and buildAssetsDir via data attributes so app-loader.js
+        // can resolve asset paths dynamically (e.g. for lupus_csr themes).
+        script.setAttribute('data-cdn-url', baseUrl);
+        script.setAttribute('data-build-assets-dir', `${baseUrl}/_nuxt/`);
 
         script.onerror = () => {
           console.error('Failed to load Nuxt preview script from:', script.src);
