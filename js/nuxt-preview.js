@@ -27,7 +27,7 @@
         // Pass cdnURL and buildAssetsDir via data attributes so app-loader.js
         // can resolve asset paths dynamically (e.g. for lupus_csr themes).
         script.setAttribute('data-cdn-url', baseUrl);
-        script.setAttribute('data-build-assets-dir', `${baseUrl}/_nuxt/`);
+        script.setAttribute('data-build-assets-dir', '/_nuxt/');
 
         script.onerror = () => {
           console.error('Failed to load Nuxt preview script from:', script.src);
