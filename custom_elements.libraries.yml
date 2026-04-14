@@ -3,11 +3,20 @@ main:
   css: []
   js: []
 
+nuxt_app_loader:
+  header: true
+  version: VERSION
+  js:
+    js/nuxt-app-loader.js: {}
+  dependencies:
+    - core/drupalSettings
+
 nuxt_preview:
   version: VERSION
   js:
     js/nuxt-preview.js: {}
   dependencies:
+    - custom_elements/nuxt_app_loader
     - core/drupal
     - core/drupalSettings
     - core/once

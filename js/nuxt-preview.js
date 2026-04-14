@@ -4,43 +4,22 @@
  *
  * Integrates with the NuxtPreviewProvider PHP plugin to render
  * custom elements using the Nuxt component-preview module.
+ *
+ * The app-loader script is loaded in <head> by nuxt-app-loader.js. This
+ * behavior waits for the Nuxt app to be ready, then renders components.
  */
 
-((Drupal, drupalSettings, once) => {
-  let scriptLoadFailed = false;
-  const pendingErrorCallbacks = [];
+((Drupal, once) => {
+  const NUXT_READY_TIMEOUT = 10000;
 
   Drupal.behaviors.customElementsNuxtPreview = {
     attach(context, settings) {
       if (!settings.customElementsNuxtPreview?.baseUrl) {
-        console.error('Nuxt preview baseUrl not configured');
         return;
       }
 
-      // Load the Nuxt app loader script only once globally, so all components
-      // share the same nuxt instance.
-      once('nuxt-preview-app-loader', 'head').forEach(() => {
-        const { baseUrl } = settings.customElementsNuxtPreview;
-        const script = document.createElement('script');
-        script.src = `${baseUrl}/nuxt-component-preview/app-loader.js`;
-
-        // Pass cdnURL and buildAssetsDir via data attributes so app-loader.js
-        // can resolve asset paths dynamically (e.g. for lupus_csr themes).
-        script.setAttribute('data-cdn-url', baseUrl);
-        script.setAttribute('data-build-assets-dir', '/_nuxt/');
-
-        script.onerror = () => {
-          console.error('Failed to load Nuxt preview script from:', script.src);
-          scriptLoadFailed = true;
-          pendingErrorCallbacks.forEach((callback) => callback());
-          pendingErrorCallbacks.length = 0;
-        };
-
-        document.head.appendChild(script);
-      });
-
       const waitForNuxtApp = (onSuccess, onError) => {
-        if (scriptLoadFailed) {
+        if (window.__nuxtComponentPreviewFailed) {
           onError();
           return;
         }
@@ -50,14 +29,17 @@
           return;
         }
 
-        pendingErrorCallbacks.push(onError);
+        // Set a timeout in case Nuxt never initializes.
+        const timeout = setTimeout(() => {
+          if (!window.__nuxtComponentPreviewApp) {
+            onError();
+          }
+        }, NUXT_READY_TIMEOUT);
+
         window.addEventListener(
           'nuxt-component-preview:ready',
           (event) => {
-            const index = pendingErrorCallbacks.indexOf(onError);
-            if (index > -1) {
-              pendingErrorCallbacks.splice(index, 1);
-            }
+            clearTimeout(timeout);
             onSuccess(event.detail.nuxtApp);
           },
           { once: true },
@@ -94,15 +76,23 @@
                 `#${container.id}`,
               );
 
-              // Remove hydration hold template after rendering. The hold
-              // (a sibling after the container) delays canvas iframe swap
-              // until rendering completes.
-              if (
-                container.nextElementSibling?.matches(
-                  'template[data-ce-hydration-hold]',
-                )
-              ) {
-                container.nextElementSibling.remove();
+              // Remove hydration hold template after rendering. On fast
+              // loads (prod), add a short delay to ensure the browser has
+              // painted before the iframe swap. On slower loads (dev), the
+              // browser has already had time to paint.
+              const removeHold = () => {
+                if (
+                  container.nextElementSibling?.matches(
+                    'template[data-ce-hydration-hold]',
+                  )
+                ) {
+                  container.nextElementSibling.remove();
+                }
+              };
+              if (performance.now() < 500) {
+                setTimeout(removeHold, 30);
+              } else {
+                removeHold();
               }
             } catch (error) {
               console.error('Component rendering failed:', error);
@@ -113,4 +103,4 @@
       );
     },
   };
-})(Drupal, drupalSettings, once);
+})(Drupal, once);
