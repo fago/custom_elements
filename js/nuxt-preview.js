@@ -93,6 +93,17 @@
                 slotContainers,
                 `#${container.id}`,
               );
+
+              // Remove hydration hold template after rendering. The hold
+              // (a sibling after the container) delays canvas iframe swap
+              // until rendering completes.
+              if (
+                container.nextElementSibling?.matches(
+                  'template[data-ce-hydration-hold]',
+                )
+              ) {
+                container.nextElementSibling.remove();
+              }
             } catch (error) {
               console.error('Component rendering failed:', error);
               showError();
