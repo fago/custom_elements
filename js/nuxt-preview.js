@@ -76,10 +76,9 @@
                 `#${container.id}`,
               );
 
-              // Remove hydration hold template after rendering. On fast
-              // loads (prod), add a short delay to ensure the browser has
-              // painted before the iframe swap. On slower loads (dev), the
-              // browser has already had time to paint.
+              // Remove hydration-hold template after rendering with a
+              // short fixed delay to give the browser time to finish
+              // re-painting before canvas swaps iframes.
               const removeHold = () => {
                 if (
                   container.nextElementSibling?.matches(
@@ -89,11 +88,8 @@
                   container.nextElementSibling.remove();
                 }
               };
-              if (performance.now() < 500) {
-                setTimeout(removeHold, 30);
-              } else {
-                removeHold();
-              }
+              // 70ms delay.
+              setTimeout(removeHold, 70);
             } catch (error) {
               console.error('Component rendering failed:', error);
               showError();
