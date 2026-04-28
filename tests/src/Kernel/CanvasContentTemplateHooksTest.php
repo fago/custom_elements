@@ -93,7 +93,7 @@ class CanvasContentTemplateHooksTest extends KernelTestBase {
     $template->setStatus(TRUE)->save();
     $this->assertSame('canvas-node-article-full', $this->loadName());
 
-    // Resave without status change while active — idempotent, no CE display save.
+    // Resave while active — idempotent, CE display tag still invalidated.
     $template->save();
     $this->assertSame('canvas-node-article-full', $this->loadName());
 
@@ -112,11 +112,11 @@ class CanvasContentTemplateHooksTest extends KernelTestBase {
       ->setCustomElementName('my-custom-tag')
       ->save();
     $template2 = $this->createTemplate(TRUE);
-    $this->assertSame('my-custom-tag', $this->loadName(), 'Custom name preserved on enable');
+    $this->assertSame('my-custom-tag', $this->loadName(), 'Preserved on enable');
     $template2->setStatus(FALSE)->save();
-    $this->assertSame('my-custom-tag', $this->loadName(), 'Custom name preserved on disable');
+    $this->assertSame('my-custom-tag', $this->loadName(), 'Preserved on disable');
     $template2->delete();
-    $this->assertSame('my-custom-tag', $this->loadName(), 'Custom name preserved on delete');
+    $this->assertSame('my-custom-tag', $this->loadName(), 'Preserved on delete');
   }
 
   /**

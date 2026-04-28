@@ -96,7 +96,7 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
   protected ModuleHandlerInterface $moduleHandler;
 
   /**
-   * Computes the default custom element tag name for an entity type/bundle/mode.
+   * Computes the default custom element tag name for an entity type/bundle.
    *
    * The formula is: {entityTypeId}[-{bundle}][-{viewMode}], where the bundle
    * segment is omitted when the entity type has no bundle key, and the view

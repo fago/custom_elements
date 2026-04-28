@@ -132,7 +132,7 @@ final class CanvasContentTemplateHooks {
   }
 
   /**
-   * Computes the auto-derived default CE display tag name for a ContentTemplate.
+   * Computes the default CE display tag name for a ContentTemplate.
    *
    * @param \Drupal\Core\Entity\ConfigEntityInterface $entity
    *   A ContentTemplate config entity.
