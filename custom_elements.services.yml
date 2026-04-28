@@ -1,7 +1,10 @@
 services:
+  Drupal\custom_elements\Hook\CanvasContentTemplateHooks:
+    arguments: ['@entity_type.manager']
+
   custom_elements.generator:
     class: Drupal\custom_elements\CustomElementGenerator
-    arguments: ['@module_handler', '@entity.repository', '@entity_type.manager']
+    arguments: ['@module_handler', '@entity.repository', '@entity_type.manager', '@custom_elements.canvas_render_converter']
     tags:
       - { name: service_collector, tag: custom_elements_processor, call: addProcessor }
   custom_elements.plugin.manager.field.custom_element_formatter:
