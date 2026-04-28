@@ -93,7 +93,7 @@ class CanvasContentTemplateHooksTest extends KernelTestBase {
     $template->setStatus(TRUE)->save();
     $this->assertSame('canvas-node-article-full', $this->loadName());
 
-    // Save again without status change — no-op.
+    // Resave without status change while active — idempotent, no CE display save.
     $template->save();
     $this->assertSame('canvas-node-article-full', $this->loadName());
 
@@ -131,6 +131,10 @@ class CanvasContentTemplateHooksTest extends KernelTestBase {
 
     // Insert with status=FALSE — CE display still not created.
     $template = $this->createTemplate(FALSE);
+    $this->assertNull(EntityCeDisplay::load('node.article.full'));
+
+    // Resave while still disabled — still not created.
+    $template->save();
     $this->assertNull(EntityCeDisplay::load('node.article.full'));
 
     // Enable — CE display created with canvas-prefixed name.

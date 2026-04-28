@@ -46,7 +46,11 @@ final class CanvasContentTemplateHooks {
   public function update(EntityInterface $entity): void {
     $was = $entity->original?->status() ?? FALSE;
     $is = $entity->status();
-    if (!$was && $is) {
+    if ($is) {
+      // Always ensure the prefix is applied while the template is active.
+      // applyCanvasPrefix() is idempotent, so saves only happen when needed.
+      // This also handles pre-existing active templates on first resave, e.g.
+      // after a code deployment adds this feature.
       $this->applyCanvasPrefix($entity);
     }
     elseif ($was && !$is) {
