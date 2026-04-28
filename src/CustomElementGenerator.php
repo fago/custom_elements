@@ -12,6 +12,7 @@ use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\custom_elements\Entity\EntityCeDisplay;
 use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 use Drupal\custom_elements\Processor\CustomElementProcessorInterface;
 use Drupal\custom_elements\RenderConverter\CanvasRenderConverter;
@@ -154,13 +155,12 @@ class CustomElementGenerator {
     // By default output tags like {entity}-{bundle}-{view_mode} or
     // {entity}-{view_mode} if the entity type does not make use of
     // bundles.
-    $tag = $entity->getEntityTypeId();
-    if (!empty($entity->getEntityType()->getKeys()['bundle'])) {
-      $tag .= '-' . $entity->bundle();
-    }
-    if ($viewMode != 'default') {
-      $tag .= '-' . $viewMode;
-    }
+    $tag = EntityCeDisplay::getDefaultCustomElementName(
+      $entity->getEntityTypeId(),
+      $entity->bundle(),
+      $viewMode,
+      $this->entityTypeManager
+    );
     $custom_element->setTag($tag);
     $custom_element->setTagPrefix('');
 

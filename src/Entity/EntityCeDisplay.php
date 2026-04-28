@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityDisplayBase;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultLazyPluginCollection as DefaultLazyPluginCollectionAlias;
@@ -93,6 +94,37 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
    * The module handler.
    */
   protected ModuleHandlerInterface $moduleHandler;
+
+  /**
+   * Computes the default custom element tag name for an entity type/bundle/mode.
+   *
+   * The formula is: {entityTypeId}[-{bundle}][-{viewMode}], where the bundle
+   * segment is omitted when the entity type has no bundle key, and the view
+   * mode segment is omitted when the view mode is 'default'.
+   *
+   * @param string $entityTypeId
+   *   The entity type ID (e.g. 'node').
+   * @param string $bundle
+   *   The bundle (e.g. 'article').
+   * @param string $viewMode
+   *   The view mode (e.g. 'full' or 'default').
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager, used to check for a bundle key.
+   *
+   * @return string
+   *   The derived default tag name, e.g. 'node-article' or 'node-article-full'.
+   */
+  public static function getDefaultCustomElementName(string $entityTypeId, string $bundle, string $viewMode, EntityTypeManagerInterface $entityTypeManager): string {
+    $entity_type = $entityTypeManager->getDefinition($entityTypeId);
+    $tag = $entityTypeId;
+    if (!empty($entity_type->getKeys()['bundle'])) {
+      $tag .= '-' . $bundle;
+    }
+    if ($viewMode !== 'default') {
+      $tag .= '-' . $viewMode;
+    }
+    return $tag;
+  }
 
   /**
    * {@inheritdoc}
