@@ -229,4 +229,52 @@ class CanvasContentTemplateRenderTest extends KernelTestBase {
     $this->assertContains('config:content_template_list', $element->getCacheTags());
   }
 
+  /**
+   * Tests rendering via a content template in the teaser view mode.
+   *
+   * Verifies the tag formula produces the correct `-teaser` suffix and that
+   * the rendering path works identically for non-full view modes.
+   */
+  public function testContentTemplateRenderingTeaserViewMode(): void {
+    $this->createTestButton();
+
+    EntityCeDisplay::create([
+      'targetEntityType' => 'node',
+      'bundle' => 'article',
+      'mode' => 'teaser',
+    ])->save();
+    $this->assertSame('node-article-teaser', EntityCeDisplay::load('node.article.teaser')->getCustomElementName());
+
+    $template = ContentTemplate::create([
+      'content_entity_type_id' => 'node',
+      'content_entity_type_bundle' => 'article',
+      'content_entity_type_view_mode' => 'teaser',
+      'status' => TRUE,
+    ]);
+    $template->setComponentTree([
+      [
+        'uuid' => 'bbbbbbbb-2222-3333-4444-555555555555',
+        'component_id' => 'extjs.test_button',
+        'component_version' => Component::load('extjs.test_button')->getActiveVersion(),
+        'inputs' => ['label' => 'Teaser label'],
+      ],
+    ]);
+    $template->save();
+
+    $reloaded = EntityCeDisplay::load('node.article.teaser');
+    $this->assertSame('canvas-node-article-teaser', $reloaded->getCustomElementName());
+
+    $node = Node::create(['type' => 'article', 'title' => 'Teaser node', 'status' => TRUE]);
+    $node->save();
+    $this->setUpCurrentUser(permissions: ['access content']);
+
+    $element = $this->getCustomElementGenerator()->generate($node, 'teaser');
+
+    $this->assertSame('canvas-node-article-teaser', $element->getTag());
+    $components_slot = $element->getSlot('components');
+    $this->assertNotEmpty($components_slot);
+    $this->assertSame('TestButton', ($components_slot['content'] ?? NULL)?->getTag());
+    $this->assertContains('config:content_template_list', $element->getCacheTags());
+  }
+
 }
