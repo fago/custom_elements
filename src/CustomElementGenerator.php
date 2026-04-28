@@ -356,27 +356,20 @@ class CustomElementGenerator {
           $custom_elements[$key]->setTag($ce_name);
         }
 
-        if ($entity_view_display = $this->checkLayoutBuilderDisplay($ce_display, current($entities))) {
-          // Build the layout builder content for the entities.
+        if ($content_template = $this->checkContentTemplate(current($entities), $viewMode)) {
+          // Canvas content templates take priority over Layout Builder —
+          // mirrors ContentTemplateAwareViewBuilder replacing the display.
+          // @see \Drupal\canvas\EntityHandlers\ContentTemplateAwareViewBuilder
           foreach ($entities as $key => $entity) {
-            $this->buildLayoutBuilderContent($entity, $custom_elements[$key], $entity_view_display);
+            $this->buildContentTemplateContent($entity, $custom_elements[$key], $content_template);
           }
           // Additionally process fields according to CE display.
           $this->buildEntityComponentFields($entities, $custom_elements, $ce_display, $account);
         }
-        elseif ($content_template = $this->checkContentTemplate(current($entities), $viewMode)) {
-          // Render the canvas content template into a 'components' slot, and
-          // ensure the tag carries a `canvas-` prefix so the frontend can
-          // dispatch to a canvas-aware component. Idempotent: if the CE
-          // display name was already auto-derived with the prefix (or set
-          // manually with one), we don't double-prefix.
-          // @see \Drupal\canvas\EntityHandlers\ContentTemplateAwareViewBuilder
+        elseif ($entity_view_display = $this->checkLayoutBuilderDisplay($ce_display, current($entities))) {
+          // Build the layout builder content for the entities.
           foreach ($entities as $key => $entity) {
-            $tag = $custom_elements[$key]->getTag();
-            if (!str_starts_with($tag, 'canvas-')) {
-              $custom_elements[$key]->setTag('canvas-' . $tag);
-            }
-            $this->buildContentTemplateContent($entity, $custom_elements[$key], $content_template);
+            $this->buildLayoutBuilderContent($entity, $custom_elements[$key], $entity_view_display);
           }
           // Additionally process fields according to CE display.
           $this->buildEntityComponentFields($entities, $custom_elements, $ce_display, $account);

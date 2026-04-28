@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\custom_elements\Hook;
+
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
+
+/**
+ * Keeps the EntityCeDisplay custom element name in sync with canvas templates.
+ *
+ * When a ContentTemplate becomes active for a given entity_type/bundle/
+ * view_mode, the corresponding EntityCeDisplay tag is prefixed with `canvas-`
+ * so the frontend dispatches to a canvas-aware component. The prefix is
+ * removed when the template is disabled or deleted.
+ *
+ * Only CE displays whose name matches the auto-derived default are touched;
+ * editor-customized names are left unchanged.
+ *
+ * Canvas is an optional dependency — these hooks only fire when the
+ * `content_template` entity type exists (i.e. canvas is installed).
+ */
+final class CanvasContentTemplateHooks {
+
+  public function __construct(
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  #[Hook('content_template_insert')]
+  public function insert(EntityInterface $entity): void {
+    if ($entity->status()) {
+      $this->applyCanvasPrefix($entity);
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[Hook('content_template_update')]
+  public function update(EntityInterface $entity): void {
+    $was = $entity->original?->status() ?? FALSE;
+    $is = $entity->status();
+    if (!$was && $is) {
+      $this->applyCanvasPrefix($entity);
+    }
+    elseif ($was && !$is) {
+      $this->removeCanvasPrefix($entity);
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[Hook('content_template_delete')]
+  public function delete(EntityInterface $entity): void {
+    $this->removeCanvasPrefix($entity);
+  }
+
+  /**
+   * Applies the `canvas-` prefix to the matching EntityCeDisplay.
+   *
+   * Creates the CE display if it does not exist yet so that the first render
+   * already uses the correct canvas-prefixed tag.
+   */
+  private function applyCanvasPrefix(EntityInterface $entity): void {
+    $default_name = $this->getDefaultName($entity);
+    $canvas_name = 'canvas-' . $default_name;
+
+    $ce_display = $this->loadCeDisplay($entity);
+    if ($ce_display === NULL) {
+      // CE display has never been rendered/saved yet. Create it now with the
+      // canvas-prefixed name so the first render uses the correct tag.
+      $this->entityTypeManager->getStorage('entity_ce_display')->create([
+        'targetEntityType' => $entity->get('content_entity_type_id'),
+        'bundle' => $entity->get('content_entity_type_bundle'),
+        'mode' => $entity->get('content_entity_type_view_mode'),
+        'customElementName' => $canvas_name,
+        'status' => TRUE,
+      ])->save();
+      return;
+    }
+
+    if ($ce_display->getCustomElementName() === $default_name) {
+      $ce_display->setCustomElementName($canvas_name);
+      $ce_display->save();
+    }
+  }
+
+  /**
+   * Restores the default (non-canvas-prefixed) name on the EntityCeDisplay.
+   */
+  private function removeCanvasPrefix(EntityInterface $entity): void {
+    $ce_display = $this->loadCeDisplay($entity);
+    if ($ce_display === NULL) {
+      return;
+    }
+
+    $default_name = $this->getDefaultName($entity);
+    if ($ce_display->getCustomElementName() === 'canvas-' . $default_name) {
+      $ce_display->setCustomElementName($default_name);
+      $ce_display->save();
+    }
+  }
+
+  /**
+   * Loads the EntityCeDisplay for the entity type/bundle/view_mode.
+   */
+  private function loadCeDisplay(EntityInterface $entity): ?EntityCeDisplayInterface {
+    $id = $entity->get('content_entity_type_id')
+      . '.' . $entity->get('content_entity_type_bundle')
+      . '.' . $entity->get('content_entity_type_view_mode');
+    $display = $this->entityTypeManager->getStorage('entity_ce_display')->load($id);
+    return $display instanceof EntityCeDisplayInterface ? $display : NULL;
+  }
+
+  /**
+   * Computes the auto-derived default CE display tag name for a template.
+   *
+   * Mirrors the formula in CustomElementGenerator::getEntityDefaults():
+   * {entityType}[-{bundle}][-{viewMode}].
+   */
+  private function getDefaultName(EntityInterface $entity): string {
+    $entity_type_id = (string) $entity->get('content_entity_type_id');
+    $bundle = (string) $entity->get('content_entity_type_bundle');
+    $view_mode = (string) $entity->get('content_entity_type_view_mode');
+
+    $entity_type = $this->entityTypeManager->getDefinition($entity_type_id);
+    $tag = $entity_type_id;
+    if (!empty($entity_type->getKeys()['bundle'])) {
+      $tag .= '-' . $bundle;
+    }
+    if ($view_mode !== 'default') {
+      $tag .= '-' . $view_mode;
+    }
+    return $tag;
+  }
+
+}

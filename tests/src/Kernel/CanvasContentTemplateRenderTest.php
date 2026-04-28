@@ -27,7 +27,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  *
  * @group custom_elements
  */
-class ContentTemplateIntegrationTest extends KernelTestBase {
+class CanvasContentTemplateRenderTest extends KernelTestBase {
 
   use ContentTypeCreationTrait;
   use GenerateComponentConfigTrait;
@@ -140,47 +140,19 @@ class ContentTemplateIntegrationTest extends KernelTestBase {
    * assertions amortises that cost.
    *
    * Asserts:
-   * - When a ContentTemplate is enabled for entity_type.bundle.view_mode,
-   *   `/ce-api`-equivalent rendering produces a `canvas-`-prefixed entity tag.
+   * - hook_content_template_insert applies `canvas-` prefix to the CE display.
+   * - Rendering produces the canvas-prefixed entity tag.
    * - The converted template tree appears in the `components` slot.
    * - CE-display-configured fields (e.g. `title`) are layered alongside —
    *   same coexistence as the Layout Builder integration.
-   * - Init-time prefix on the EntityCeDisplay reflects the template state at
-   *   CE-display auto-derivation time.
+   * - Entity-field prop source resolves against the entity.
    * - Cache tags include the content_template list tag.
    */
   public function testContentTemplateRenderingAndCoexistence(): void {
     $this->createTestButton();
 
-    // Save the ContentTemplate before the CE display so the CE display's
-    // auto-derived `customElementName` picks up the `canvas-` prefix at
-    // init() time. The template references the entity title via an
-    // entity-field prop source — proves the entity is passed correctly.
-    $template = ContentTemplate::create([
-      'content_entity_type_id' => 'node',
-      'content_entity_type_bundle' => 'article',
-      'content_entity_type_view_mode' => 'full',
-      'status' => TRUE,
-    ]);
-    $template->setComponentTree([
-      [
-        'uuid' => 'aaaaaaaa-1111-2222-3333-444444444444',
-        'component_id' => 'extjs.test_button',
-        'component_version' => Component::load('extjs.test_button')->getActiveVersion(),
-        // Entity-field prop source: proves the entity is passed through and
-        // its translated values resolve correctly at render time.
-        'inputs' => [
-          'label' => [
-            'sourceType' => 'entity-field',
-            'expression' => 'ℹ︎␜entity:node:article␝title␞␟value',
-          ],
-        ],
-      ],
-    ]);
-    $template->save();
-
-    // Configure CE display so `title` is exposed as an attribute alongside
-    // the canvas-rendered components slot (the LB-style coexistence).
+    // Save the CE display first (plain default name) — the hook will update it
+    // when the template is saved below.
     EntityCeDisplay::create([
       'targetEntityType' => 'node',
       'bundle' => 'article',
@@ -192,9 +164,34 @@ class ContentTemplateIntegrationTest extends KernelTestBase {
         'formatter' => 'flattened',
       ])
       ->save();
+    $this->assertSame('node-article-full', EntityCeDisplay::load('node.article.full')->getCustomElementName());
 
-    // Init-time prefix: the auto-derived customElementName carries `canvas-`
-    // because a template was active when the display was saved.
+    // Saving the template triggers hook_content_template_insert which updates
+    // the CE display name to the canvas-prefixed default.
+    $template = ContentTemplate::create([
+      'content_entity_type_id' => 'node',
+      'content_entity_type_bundle' => 'article',
+      'content_entity_type_view_mode' => 'full',
+      'status' => TRUE,
+    ]);
+    $template->setComponentTree([
+      [
+        'uuid' => 'aaaaaaaa-1111-2222-3333-444444444444',
+        'component_id' => 'extjs.test_button',
+        'component_version' => Component::load('extjs.test_button')->getActiveVersion(),
+        // Entity-field prop source: proves the entity is passed through
+        // canvas hydration correctly.
+        'inputs' => [
+          'label' => [
+            'sourceType' => 'entity-field',
+            'expression' => 'ℹ︎␜entity:node:article␝title␞␟value',
+          ],
+        ],
+      ],
+    ]);
+    $template->save();
+
+    // Hook applied the canvas- prefix to the CE display.
     $reloaded = EntityCeDisplay::load('node.article.full');
     $this->assertSame('canvas-node-article-full', $reloaded->getCustomElementName());
 
@@ -211,8 +208,7 @@ class ContentTemplateIntegrationTest extends KernelTestBase {
 
     $element = $this->getCustomElementGenerator()->generate($node, 'full');
 
-    // Tag stays `canvas-` prefixed at runtime (idempotent: reuses the
-    // already-prefixed CE display name).
+    // Rendering uses the hook-managed canvas-prefixed tag from the CE display.
     $this->assertSame('canvas-node-article-full', $element->getTag());
 
     // CE-display field still layers alongside.

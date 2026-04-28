@@ -1,4 +1,7 @@
 services:
+  Drupal\custom_elements\Hook\CanvasContentTemplateHooks:
+    arguments: ['@entity_type.manager']
+
   custom_elements.generator:
     class: Drupal\custom_elements\CustomElementGenerator
     arguments: ['@module_handler', '@entity.repository', '@entity_type.manager', '@custom_elements.canvas_render_converter']
