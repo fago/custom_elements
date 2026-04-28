@@ -3,6 +3,7 @@
 namespace Drupal\custom_elements;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
@@ -13,6 +14,7 @@ use Drupal\Core\Render\Element;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\custom_elements\Entity\EntityCeDisplayInterface;
 use Drupal\custom_elements\Processor\CustomElementProcessorInterface;
+use Drupal\custom_elements\RenderConverter\CanvasRenderConverter;
 
 /**
  * Service to preprocess template variables for custom elements.
@@ -58,6 +60,13 @@ class CustomElementGenerator {
   protected $sortedProcessors;
 
   /**
+   * The Canvas render converter, used when rendering content templates.
+   *
+   * @var \Drupal\custom_elements\RenderConverter\CanvasRenderConverter
+   */
+  protected CanvasRenderConverter $canvasRenderConverter;
+
+  /**
    * CustomElementGenerator constructor.
    *
    * @param \Drupal\Core\Extension\ModuleHandlerInterface $moduleHandler
@@ -66,11 +75,14 @@ class CustomElementGenerator {
    *   The entity repository.
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
    *   The entity type manager.
+   * @param \Drupal\custom_elements\RenderConverter\CanvasRenderConverter $canvas_render_converter
+   *   The Canvas render converter.
    */
-  public function __construct(ModuleHandlerInterface $moduleHandler, EntityRepositoryInterface $entity_repository, EntityTypeManagerInterface $entity_type_manager) {
+  public function __construct(ModuleHandlerInterface $moduleHandler, EntityRepositoryInterface $entity_repository, EntityTypeManagerInterface $entity_type_manager, CanvasRenderConverter $canvas_render_converter) {
     $this->moduleHandler = $moduleHandler;
     $this->entityRepository = $entity_repository;
     $this->entityTypeManager = $entity_type_manager;
+    $this->canvasRenderConverter = $canvas_render_converter;
   }
 
   /**
@@ -352,6 +364,23 @@ class CustomElementGenerator {
           // Additionally process fields according to CE display.
           $this->buildEntityComponentFields($entities, $custom_elements, $ce_display, $account);
         }
+        elseif ($content_template = $this->checkContentTemplate(current($entities), $viewMode)) {
+          // Render the canvas content template into a 'components' slot, and
+          // ensure the tag carries a `canvas-` prefix so the frontend can
+          // dispatch to a canvas-aware component. Idempotent: if the CE
+          // display name was already auto-derived with the prefix (or set
+          // manually with one), we don't double-prefix.
+          // @see \Drupal\canvas\EntityHandlers\ContentTemplateAwareViewBuilder
+          foreach ($entities as $key => $entity) {
+            $tag = $custom_elements[$key]->getTag();
+            if (!str_starts_with($tag, 'canvas-')) {
+              $custom_elements[$key]->setTag('canvas-' . $tag);
+            }
+            $this->buildContentTemplateContent($entity, $custom_elements[$key], $content_template);
+          }
+          // Additionally process fields according to CE display.
+          $this->buildEntityComponentFields($entities, $custom_elements, $ce_display, $account);
+        }
         elseif ($ce_display->getForceAutoProcessing()) {
           // Only do auto-processing on entity-level; skip processing of
           // display components. This was default behaviour in 2.x.
@@ -485,6 +514,61 @@ class CustomElementGenerator {
     $custom_element->setSlotFromNestedElements('sections', $section_elements);
     $custom_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build));
     $custom_element->addCacheableDependency($display);
+  }
+
+  /**
+   * Checks for a Canvas content template active for the given entity / mode.
+   *
+   * Returns the template iff one exists and is enabled. Mirrors how Canvas's
+   * own view builder (ContentTemplateAwareViewBuilder) decides to take over
+   * rendering. Canvas is an optional dependency, so we only look up the
+   * template when its entity type is registered.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity to check.
+   * @param string $viewMode
+   *   The requested view mode.
+   *
+   * @return \Drupal\Core\Entity\Display\EntityViewDisplayInterface|null
+   *   The active content template, or NULL if none applies. Typed against
+   *   the core interface to avoid a hard reference to the canvas class.
+   */
+  protected function checkContentTemplate(EntityInterface $entity, string $viewMode): ?EntityViewDisplayInterface {
+    if (!$this->entityTypeManager->hasDefinition('content_template')) {
+      return NULL;
+    }
+    $id = $entity->getEntityTypeId() . '.' . $entity->bundle() . '.' . $viewMode;
+    $template = $this->entityTypeManager->getStorage('content_template')->load($id);
+    if ($template instanceof EntityViewDisplayInterface && $template->status()) {
+      return $template;
+    }
+    return NULL;
+  }
+
+  /**
+   * Builds an entity's content via a Canvas content template.
+   *
+   * Renders the template into a `components` slot on the entity's custom
+   * element. Subsequent processing of CE-display-configured fields runs as
+   * usual, layering attributes/slots alongside — same coexistence as the
+   * Layout Builder integration.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity.
+   * @param \Drupal\custom_elements\CustomElement $custom_element
+   *   The custom element representing the entity.
+   * @param \Drupal\Core\Entity\Display\EntityViewDisplayInterface $template
+   *   The active content template (a canvas ContentTemplate).
+   */
+  protected function buildContentTemplateContent(EntityInterface $entity, CustomElement $custom_element, EntityViewDisplayInterface $template): void {
+    $build = $template->build($entity);
+    $components_element = $this->canvasRenderConverter->convertRenderArray($build);
+    $custom_element->setSlotFromCustomElement('components', $components_element);
+    $custom_element->addCacheableDependency($template);
+    $custom_element->addCacheableDependency(BubbleableMetadata::createFromRenderArray($build));
+    // Invalidate when content templates are added or removed for this bundle,
+    // matching ContentTemplateAwareViewBuilder::getBuildDefaults().
+    $custom_element->addCacheTags($this->entityTypeManager->getStorage('content_template')->getEntityType()->getListCacheTags());
   }
 
   /**

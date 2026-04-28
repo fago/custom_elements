@@ -276,7 +276,19 @@ class EntityCeDisplay extends EntityDisplayBase implements EntityCeDisplayInterf
 
     if (!$this->getCustomElementName()) {
       $custom_element = $this->getCustomElementGenerator()->getViewModeDefaults($this->targetEntityType, $this->bundle, $this->mode);
-      $this->setCustomElementName($custom_element->getPrefixedTag());
+      $tag = $custom_element->getPrefixedTag();
+      // When a Canvas content template is active for this entity type / bundle
+      // / view mode, the tag is auto-prefixed with `canvas-` so the frontend
+      // can dispatch to a canvas-aware component (e.g. `canvas--default.vue`).
+      // Canvas is optional, hence the entity-type-existence guard.
+      // @see \Drupal\custom_elements\CustomElementGenerator::checkContentTemplate
+      if (\Drupal::entityTypeManager()->hasDefinition('content_template')) {
+        $template = \Drupal::entityTypeManager()->getStorage('content_template')->load("$this->targetEntityType.$this->bundle.$this->mode");
+        if ($template && $template->status()) {
+          $tag = 'canvas-' . $tag;
+        }
+      }
+      $this->setCustomElementName($tag);
     }
 
     $initialized = !empty($this->content) || $this->forceAutoProcessing || $this->getUseLayoutBuilder();
